@@ -150,7 +150,7 @@ ANATOMY_MAGIC="$(timeout 20s curl --fail --silent --show-error --location --rang
   -H "Origin: https://$APP_HOST" -D "$ANATOMY_HEADERS" "$ANATOMY_MODEL_URL")" \
   || die "Skeleton model is not reachable from $ANATOMY_MODEL_URL"
 [[ "$ANATOMY_MAGIC" == "glTF" ]] || die 'Skeleton asset did not return a valid GLB header.'
-ANATOMY_ACAO="$(awk 'BEGIN{IGNORECASE=1} /^access-control-allow-origin:/ {sub(/^[^:]+:[[:space:]]*/, ""); gsub(/\r/, ""); print; exit}' "$ANATOMY_HEADERS")"
+ANATOMY_ACAO="$(awk 'tolower($0) ~ /^access-control-allow-origin:/ {sub(/^[^:]+:[[:space:]]*/, ""); gsub(/\r/, ""); print; exit}' "$ANATOMY_HEADERS")"
 rm -f "$ANATOMY_HEADERS"
 [[ "$ANATOMY_ACAO" == "https://$APP_HOST" || "$ANATOMY_ACAO" == "*" ]] \
   || die "Skeleton asset CORS does not allow https://$APP_HOST (Access-Control-Allow-Origin='$ANATOMY_ACAO')."
