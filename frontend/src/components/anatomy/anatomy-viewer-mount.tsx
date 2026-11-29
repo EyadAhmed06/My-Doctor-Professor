@@ -92,10 +92,10 @@ export function AnatomyViewerMount({
     setDefer3D(window.matchMedia("(max-width: 700px), (pointer: coarse)").matches);
   }, []);
 
-  // Keep a missing CDN/S3 object from reaching GLTFLoader. A Next.js/S3 error page starts
-  // with '<', which GLTFLoader then reports as a misleading JSON parse failure. HEAD is cheap,
-  // verifies status/content type before the multi-megabyte download begins, and lets the UI
-  // degrade to the static poster instead of replacing the page with an error state.
+  // Probe the first bytes with GET instead of HEAD. Some object stores/CDNs are configured
+  // to allow cross-origin GET while rejecting or omitting CORS headers on HEAD; in that case
+  // the old probe declared a perfectly healthy model unavailable before GLTFLoader ever ran.
+  // A four-byte range is enough to verify the GLB magic without downloading the model twice.
   useEffect(() => {
     if (!supported || defer3D) {
       setAssetProbe({ state: "idle" });
@@ -108,7 +108,8 @@ export function AnatomyViewerMount({
     (async () => {
       try {
         const response = await fetch(url, {
-          method: "HEAD",
+          method: "GET",
+          headers: { Range: "bytes=0-3" },
           cache: "no-store",
           signal: controller.signal,
         });
@@ -119,8 +120,10 @@ export function AnatomyViewerMount({
           throw new Error(`unexpected ${contentType || "response type"}`);
         }
 
-        const contentLength = Number(response.headers.get("content-length") || "0");
-        if (contentLength > 0 && contentLength < 12) throw new Error("model response is too small");
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        if (bytes.length < 4 || String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) !== "glTF") {
+          throw new Error("model response is not a GLB");
+        }
 
         setAssetProbe({ state: "ready" });
       } catch (error) {
