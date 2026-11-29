@@ -113,20 +113,14 @@ Structures are bucketed into bone / muscle / artery / vein / nerve / ligaments f
 names, and `.r` / `.l` become `(right)` / `(left)`. Open3Dmodel's naming is good, so nothing
 is invented — only tidied.
 
-## Known CSP issue: embedded textures are blocked
+## CSP handling for embedded textures
 
-three.js loads embedded glTF textures through `blob:` URLs, and our `connect-src` does not
-list `blob:`, so **texture loading fails in production** — about 56 console violations per
-model load, and affected materials render untextured.
+three.js can resolve embedded glTF textures through `blob:` URLs. The anatomy routes therefore
+include `blob:` in `connect-src`, alongside the configured anatomy asset origin. This exception
+is scoped to `/anatomy`; the rest of the application keeps the stricter policy.
 
-```
-connect-src 'self' blob: <existing origins…>
-```
-
-`img-src` and `media-src` already include `blob:`; `connect-src` does not. Nothing here has
-been changed. Measured visual cost: small. Geometry and lighting carry most of the look, and
-the muscle textures are stripped for licensing anyway — a CSP-enforced and a CSP-bypassed
-render of the skull are near-identical.
+The muscle textures listed above are still stripped for licensing reasons. The `blob:` allowance
+only prevents the browser from rejecting permitted embedded textures that remain in a model.
 
 ## Measuring
 
