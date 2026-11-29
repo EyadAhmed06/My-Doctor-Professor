@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   release:
-    if: ${{ inputs.confirm == 'DEPLOY' }}
+    if: ${{ inputs.confirm == 'DEPLOY' && github.ref == 'refs/heads/agent/phase1-interactions' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     environment: production
@@ -71,7 +71,9 @@ jobs:
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_PRODUCTION_DEPLOY_ROLE_ARN }}
-          aws-region: eu-south-1
+          aws-region: eu-north-1
+          allowed-account-ids: '366586217120'
+          role-duration-seconds: 7200
 
       - name: Validate production target and installed SSM agent
         env:
