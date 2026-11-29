@@ -75,9 +75,29 @@ else
  printf '/dev/mock 50000000 100 40000000 1%% /\n'
 fi
 """
+CURL = r"""#!/usr/bin/env bash
+set -eu
+headers=""
+args=("$@")
+for ((i=0; i<${#args[@]}; i++)); do
+  if [[ "${args[$i]}" == "-D" ]]; then headers="${args[$((i+1))]}"; fi
+done
+if [[ "$*" == *"assets.example.test/anatomy/skeleton.glb"* ]]; then
+  if [[ -n "$headers" ]]; then
+    if [[ "${ANATOMY_CORS_BAD:-0}" == 1 ]]; then
+      printf 'HTTP/2 206\r\nAccess-Control-Allow-Origin: https://wrong.example\r\n\r\n' > "$headers"
+    else
+      printf 'HTTP/2 206\r\nAccess-Control-Allow-Origin: https://example.test\r\n\r\n' > "$headers"
+    fi
+  fi
+  if [[ "${ANATOMY_BAD_GLTF:-0}" == 1 ]]; then printf 'nope'; else printf 'glTF'; fi
+else
+  printf 'ready'
+fi
+"""
 
 class DeploymentTests(unittest.TestCase):
-    def run_deploy(self, failure="", low_disk=False, memory="1", no_pending=False):
+    def run_deploy(self, failure="", low_disk=False, memory="1", no_pending=False, bad_anatomy_cors=False):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             source, stack, binaries = root / "source", root / "stack", root / "bin"
@@ -95,7 +115,7 @@ class DeploymentTests(unittest.TestCase):
             path.write_text(text)
             for name, body in {"docker": DOCKER, "git": GIT, "timeout": TIMEOUT,
                                "df": DF, "sleep": "#!/bin/sh\nexit 0\n",
-                               "curl": "#!/bin/sh\nprintf 'ready'\n"}.items():
+                               "curl": CURL}.items():
                 tool = binaries / name
                 tool.write_text(body)
                 tool.chmod(0o755)
@@ -103,6 +123,7 @@ class DeploymentTests(unittest.TestCase):
                        TEST_ROOT=str(root), TEST_LOG=str(root / "calls"),
                        FAIL_STAGE=failure, DISK_LOW=str(int(low_disk)),
                        NO_PENDING_MIGRATIONS=str(int(no_pending)),
+                       ANATOMY_CORS_BAD=str(int(bad_anatomy_cors)),
                        MDP_MIN_AVAILABLE_MEMORY_MB=memory)
             result = subprocess.run(["bash", str(path), "abcdef12"], env=env,
                                     capture_output=True, text=True, timeout=20)
@@ -162,6 +183,12 @@ class DeploymentTests(unittest.TestCase):
         self.assertIn("restoring previous application images", result.stderr)
         self.assertIn("backend=mdp-backend:rollback-", calls)
         self.assertIn("rm mdp-production-migrate", calls)
+
+    def test_anatomy_cors_blocks_build_before_mutation(self):
+        result, calls = self.run_deploy(bad_anatomy_cors=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Skeleton asset CORS does not allow https://example.test", result.stderr)
+        self.assertNotIn("build -t", calls)
 
     def test_capacity_guards_block_build(self):
         for options in ({"low_disk": True}, {"memory": "999999999"}):
