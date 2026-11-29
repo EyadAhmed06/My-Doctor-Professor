@@ -141,6 +141,21 @@ done
 check_memory
 export APP_HOST="$(env_value APP_HOST "$STACK_DIR/deploy.env")"
 [[ -n $APP_HOST ]] || die 'APP_HOST missing from deploy.env.'
+
+stage=anatomy-assets-check
+ANATOMY_MODEL_URL="${ANATOMY_BASE%/}/anatomy/skeleton.glb"
+ANATOMY_HEADERS="/tmp/mdp-anatomy-${STAMP}.headers"
+rm -f "$ANATOMY_HEADERS"
+ANATOMY_MAGIC="$(timeout 20s curl --fail --silent --show-error --location --range 0-3 \
+  -H "Origin: https://$APP_HOST" -D "$ANATOMY_HEADERS" "$ANATOMY_MODEL_URL")" \
+  || die "Skeleton model is not reachable from $ANATOMY_MODEL_URL"
+[[ "$ANATOMY_MAGIC" == "glTF" ]] || die 'Skeleton asset did not return a valid GLB header.'
+ANATOMY_ACAO="$(awk 'tolower($0) ~ /^access-control-allow-origin:/ {sub(/^[^:]+:[[:space:]]*/, ""); gsub(/\r/, ""); print; exit}' "$ANATOMY_HEADERS")"
+rm -f "$ANATOMY_HEADERS"
+[[ "$ANATOMY_ACAO" == "https://$APP_HOST" || "$ANATOMY_ACAO" == "*" ]] \
+  || die "Skeleton asset CORS does not allow https://$APP_HOST (Access-Control-Allow-Origin='$ANATOMY_ACAO')."
+printf 'Anatomy skeleton GLB and browser CORS verified for https://%s.\n' "$APP_HOST"
+
 for cert in ca.crt server.crt server.key; do
   [[ -s "$STACK_DIR/config/postgres-certs/$cert" ]] || die "Missing PostgreSQL certificate: $cert"
 done

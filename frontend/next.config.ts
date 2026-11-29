@@ -78,7 +78,10 @@ const anatomySecurityHeaders = [
   ...baseSecurityHeaders,
   ...productionOnly(buildContentSecurityPolicy({
     wasm: true,
-    extraConnect: anatomyAssetOrigin ? ` ${anatomyAssetOrigin}` : "",
+    // GLTFLoader resolves embedded glTF images through blob: URLs. Keep this grant scoped to
+    // anatomy routes; without it some browser/three.js combinations reject the model while
+    // resolving its textures even though the .glb itself downloaded successfully.
+    extraConnect: ` blob:${anatomyAssetOrigin ? ` ${anatomyAssetOrigin}` : ""}`,
     extraImg: anatomyAssetOrigin ? ` ${anatomyAssetOrigin}` : "",
   })),
 ];
