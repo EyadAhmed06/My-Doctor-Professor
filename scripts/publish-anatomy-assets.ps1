@@ -5,7 +5,7 @@ param(
   [string]$Region = "eu-central-1",
   [string]$Repository = "EyadAhmed06/My-Doctor-Professor",
   [string]$DeployBranch = "agent/phase1-interactions",
-  [string]$AppOrigin = "https://18-102-130-45.sslip.io",
+  [string]$AppOrigin = "https://mydocprof.com",
   [switch]$NoDeploy
 )
 
