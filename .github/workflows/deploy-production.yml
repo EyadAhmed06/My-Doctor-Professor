@@ -1,7 +1,8 @@
 name: Production Deployment
 
-# Manual-only until the full production path is verified.
 on:
+  push:
+    branches: [agent/phase1-interactions]
   workflow_dispatch:
     inputs:
       confirm:
@@ -16,6 +17,7 @@ on:
 permissions:
   contents: read
   actions: read
+  pull-requests: read
   id-token: write
 
 concurrency:
@@ -23,50 +25,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
-    if: ${{ inputs.confirm == 'DEPLOY' && github.ref == 'refs/heads/agent/phase1-interactions' }}
+  gate:
+    if: ${{ github.event_name == 'push' || (inputs.confirm == 'DEPLOY' && github.ref == 'refs/heads/agent/phase1-interactions') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
-    environment: production
+    timeout-minutes: 55
+    outputs:
+      sha: ${{ steps.release.outputs.sha }}
     steps:
-      - name: Resolve and gate the immutable release
+      - uses: actions/checkout@v4
+      - name: Wait for checks on the immutable release
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           REQUESTED_SHA: ${{ inputs.release_sha }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import json, os, re, subprocess, time
-          from urllib.request import Request, urlopen
+        run: python3 .github/scripts/production-gate.py
 
-          repo = os.environ["GH_REPO"]
-          token = os.environ["GH_TOKEN"]
-          def api(url):
-              req = Request(f"https://api.github.com/repos/{repo}{url}", headers={
-                  "Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
-                  "X-GitHub-Api-Version": "2022-11-28"})
-              with urlopen(req, timeout=30) as r:
-                  return json.load(r)
-          branch = api("/branches/agent/phase1-interactions")
-          sha = branch["commit"]["sha"]
-          requested = os.environ.get("REQUESTED_SHA", "").strip()
-          if requested and (not re.fullmatch("[a-fA-F0-9]{40}", requested) or requested.lower() != sha):
-              raise SystemExit("Release must be the full current production-branch HEAD SHA; refusing stale or ambiguous release")
-          # Never use a green result from a previous commit or a pull_request event.
-          runs = api("/actions/runs?branch=agent%2Fphase1-interactions&per_page=100")["workflow_runs"]
-          for name in ("Security", "Browser Regression", "Full-stack Database Contract"):
-              matching = [run for run in runs if run["name"] == name and run["head_sha"] == sha
-                          and run["event"] == "push"]
-              if not matching or not any(run["status"] == "completed" and run["conclusion"] == "success" for run in matching):
-                  raise SystemExit(f"BLOCKED: {name} has no successful push run for {sha}")
-          print(f"Approved commit: {sha}")
-          with open(os.environ["GITHUB_OUTPUT"], "a") as stream:
-              stream.write(f"sha={sha}\n")
-          PY
-
+  release:
+    needs: gate
+    if: ${{ needs.gate.outputs.sha != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment: production
+    steps:
       - name: Authenticate to production AWS account using OIDC
         uses: aws-actions/configure-aws-credentials@v6.3.1
         with:
@@ -91,7 +72,7 @@ jobs:
       - name: Deploy through SSM without opening a terminal
         env:
           INSTANCE_ID: ${{ vars.AWS_PRODUCTION_INSTANCE_ID }}
-          RELEASE_SHA: ${{ steps.release.outputs.sha }}
+          RELEASE_SHA: ${{ needs.gate.outputs.sha }}
           CLOUDWATCH_GROUP: ${{ vars.AWS_PRODUCTION_DEPLOY_LOG_GROUP }}
         shell: bash
         run: |

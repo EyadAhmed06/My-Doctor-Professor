@@ -25,6 +25,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Test production release gate
+        run: python3 -m unittest discover -s .github/scripts -p 'test_production_gate.py'
       - name: Validate deployment script syntax
         run: bash -n deploy/update-ec2.sh deploy/update-ec2-first.sh deploy/update-ec2-legacy.sh deploy/update-ec2-original.reference.sh
       - name: Exercise deployment failure paths (mock Docker)
