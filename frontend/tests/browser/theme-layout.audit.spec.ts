@@ -389,3 +389,27 @@ test('administrator navigation is limited to operational tools', async ({ page }
     await expect(page).toHaveURL(/\/admin$/);
   }
 });
+
+test('course studio submits lecture edits and keeps delete conflicts visible', async ({ page }) => {
+  await installApi(page, 'INSTRUCTOR', 'dark');
+  let updated: unknown;
+  await page.route('**/academic/lectures/lecture-1', async route => {
+    const method = route.request().method();
+    if (method === 'PUT') {
+      updated = route.request().postDataJSON();
+      return route.fulfill({ json: updated as object });
+    }
+    if (method === 'DELETE') return route.fulfill({ status: 409, json: { message: 'Lecture contains topics' } });
+    return route.fallback();
+  });
+  await page.goto('/instructor/courses');
+  await page.getByRole('button', { name: 'Edit lecture', exact: true }).click();
+  const editor = page.getByRole('dialog', { name: 'Edit lecture' });
+  await editor.getByLabel('Name', { exact: true }).fill('Cardiac physiology');
+  await editor.getByRole('button', { name: 'Save changes' }).click();
+  await expect.poll(() => updated).toMatchObject({ title: 'Cardiac physiology' });
+  await page.getByRole('button', { name: 'Delete lecture', exact: true }).click();
+  const deletion = page.getByRole('dialog', { name: 'Delete lecture?' });
+  await deletion.getByRole('button', { name: 'Confirm deletion' }).click();
+  await expect(deletion.getByRole('alert')).toContainText('Lecture contains topics');
+});

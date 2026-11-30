@@ -248,6 +248,13 @@ export class WorkspaceController {
     return this.workspace.createDrug(actor, dto);
   }
 
+  @Delete('drug-references/:drugId')
+  @Roles(UserRole.INSTRUCTOR)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  removeDrug(@CurrentUser() actor: AuthenticatedUser, @Param('drugId', uuid) id: string) {
+    return this.workspace.removeDrug(actor, id);
+  }
+
   @Put('drug-references/:drugId')
   @Roles(UserRole.INSTRUCTOR)
   updateDrug(

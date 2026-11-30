@@ -43,6 +43,7 @@ import {
   UpdateTopicDto,
   UpdateWeekDto,
   UploadResourceDto,
+  UpdateResourceDto,
 } from './dtos/academic.dto';
 import {
   ResourceStorageService,
@@ -267,6 +268,7 @@ export class AcademicService {
     await this.assertCourseManager(id, actor);
     const course = await this.courses.findOne({
       where: { id },
+      withDeleted: true, // Archived weeks retain their course and student history.
       relations: { weeks: true },
     });
     if (!course) throw new NotFoundException('Course not found');
@@ -674,6 +676,16 @@ export class AcademicService {
       where: { lectureId },
       order: { createdAt: 'ASC' },
     });
+  }
+
+  async updateResource(id: string, dto: UpdateResourceDto, actor: AuthenticatedUser): Promise<Resource> {
+    await this.assertResourceManager(id, actor);
+    const resource = await this.resources.findOne({ where: { id }, relations: { lecture: true } });
+    if (!resource) throw new NotFoundException('Resource not found');
+    if (resource.lecture.isPublished) throw new ConflictException('Return the lecture to draft before editing its resources');
+    resource.resourceName = dto.resource_name.trim();
+    if (dto.description !== undefined) resource.description = dto.description?.trim() || null;
+    return this.resources.save(resource);
   }
 
   async deleteResource(id: string, actor: AuthenticatedUser): Promise<void> {

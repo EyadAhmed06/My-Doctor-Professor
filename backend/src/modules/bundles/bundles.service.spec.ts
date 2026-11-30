@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { DataSource, Repository } from 'typeorm';
+import { UserBundleUnlock } from '../../common/entities/user-bundle-unlock.entity';
 import { BundleCourse } from '../../common/entities/bundle-course.entity';
 import {
   BundleEnrollment,
@@ -217,6 +218,32 @@ describe('BundlesService payment entitlement', () => {
     expect(result).toHaveLength(1);
     expect(result[0].id).toBe('s3');
     expect(result[0].semesterNumber).toBe(3);
+  });
+
+  it('deletes an enrolled bundle and its access records within one transaction', async () => {
+    const { service } = build(false);
+    jest.spyOn(service as any, 'assertManager').mockResolvedValue(undefined);
+    const manager = {
+      findOne: jest.fn().mockResolvedValue({ id: bundleId }),
+      delete: jest.fn().mockResolvedValue({ affected: 1 }),
+    };
+    const transaction = jest.fn(async work => work(manager));
+    service['dataSource'] = { transaction } as unknown as DataSource;
+
+    await service.deleteBundle(bundleId, { userId: studentId, role: UserRole.INSTRUCTOR } as any);
+
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(manager.findOne).toHaveBeenCalledWith(Bundle, {
+      where: { id: bundleId }, lock: { mode: 'pessimistic_write' },
+    });
+    expect(manager.delete.mock.calls.map(call => call[0])).toEqual([
+      UserBundleUnlock, BundlePlanGrant, BundleEnrollment, BundlePlanWeek,
+      BundleTest, BundleWeek, BundleCourse, BundleInstructor, Bundle,
+    ]);
+    for (const call of manager.delete.mock.calls.slice(0, -1)) {
+      expect(call[1]).toEqual({ bundleId });
+    }
+    expect(manager.delete).toHaveBeenLastCalledWith(Bundle, bundleId);
   });
 
   it('restricts student mine() bundles to student current semester', async () => {

@@ -8,6 +8,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { DataSource, In, Repository } from 'typeorm';
+import { UserBundleUnlock } from '../../common/entities/user-bundle-unlock.entity';
 import { BundleCourse } from '../../common/entities/bundle-course.entity';
 import { NotificationType } from '../../common/entities/notification.entity';
 import {
@@ -210,13 +211,9 @@ export class BundlesService {
     await this.dataSource.transaction(async manager => {
       const bundle = await manager.findOne(Bundle, { where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!bundle) throw new NotFoundException('Bundle not found');
-      const [enrollments, grants] = await Promise.all([
-        manager.count(BundleEnrollment, { where: { bundleId: id } }),
-        manager.count(BundlePlanGrant, { where: { bundleId: id } }),
-      ]);
-      if (enrollments || grants) {
-        throw new ConflictException('This bundle has student enrollment or purchase history. Archive it instead of deleting it.');
-      }
+      await manager.delete(UserBundleUnlock, { bundleId: id });
+      await manager.delete(BundlePlanGrant, { bundleId: id });
+      await manager.delete(BundleEnrollment, { bundleId: id });
       await manager.delete(BundlePlanWeek, { bundleId: id });
       await manager.delete(BundleTest, { bundleId: id });
       await manager.delete(BundleWeek, { bundleId: id });

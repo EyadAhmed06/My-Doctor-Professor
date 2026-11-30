@@ -151,6 +151,14 @@ export class CreateResourceDto {
   description?: string;
 }
 
+export class UpdateResourceDto {
+  @IsString() @Matches(/\S/) @MaxLength(200)
+  resource_name: string;
+
+  @IsOptional() @IsString() @MaxLength(5000)
+  description?: string;
+}
+
 export class UploadResourceDto {
   @IsString() @IsNotEmpty() @MaxLength(200)
   resource_name: string;

@@ -430,7 +430,10 @@ export function InstructorEssayCaseStudio() {
                 </div>
                 <div className="case-question-editor">
                   {form.questions.map((question, index) => (
-                    <Panel key={index} title={`Question ${index + 1}`}>
+                    <Panel key={question.id || index} title={`Question ${index + 1}`}>
+                      <button type="button" disabled={form.questions.length === 1} onClick={() =>
+                        setForm(current => ({ ...current, questions: current.questions.filter((_, i) => i !== index) }))
+                      }>Remove this prompt</button>
                       <label>
                         Question
                         <textarea

@@ -1,5 +1,6 @@
 "use client";
 
+import { ContentRecordActions } from "./content-record-actions";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
   FiBookOpen,
@@ -20,6 +21,7 @@ import "./bundle-management.css";
 type Bundle = {
   id: string;
   title: string;
+  description?: string | null;
   semesterNumber?: number | null;
   semester_number?: number | null;
   status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
@@ -190,12 +192,8 @@ export function BundleManagementPanel({ bundleId, onChanged, onDeleted }: {
 
   async function deleteBundle() {
     if (busy || !data) return;
-    if (data.students.enrollments.length) {
-      notify({ title: "Cannot delete an enrolled bundle", description: "This bundle has enrollment or payment history. Archive it instead.", tone: "error" });
-      return;
-    }
     const name = data.bundle.title;
-    if (!window.confirm(`Permanently delete bundle "${name}"? Curriculum courses, weeks and questions themselves will remain; only their bundle links are removed.`)) return;
+    if (!window.confirm(`Permanently delete bundle "${name}"? This removes all bundle enrolments, their payment details, access grants and content links. Shared curriculum content is preserved.`)) return;
     if (window.prompt(`Type DELETE BUNDLE to permanently delete "${name}"`) !== "DELETE BUNDLE") return;
     setBusy(true);
     try {
@@ -228,8 +226,9 @@ export function BundleManagementPanel({ bundleId, onChanged, onDeleted }: {
   }
 
   return <section className="bundle-management-stack">
+    <ContentRecordActions kind="bundle" name={data.bundle.title} nameField="title" description={data.bundle.description || null} endpoint={`/bundles/${bundleId}`} afterChange={async () => { await load(); await onChanged?.(); }}  />
     <Panel title="Delete bundle">
-      <p>Delete this bundle and its membership links. Original courses, weeks, questions and tests are preserved. Bundles with enrollment or payment history cannot be deleted.</p>
+      <p>Delete this bundle and its membership links. Original courses, weeks, questions and tests are preserved. Enrolments, their payment details and access grants are also permanently deleted.</p>
       <button type="button" className="pp-button secondary" disabled={busy} onClick={() => void deleteBundle()}><FiTrash2 /> Delete bundle permanently</button>
     </Panel>
     <Panel
