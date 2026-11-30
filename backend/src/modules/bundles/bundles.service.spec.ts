@@ -220,9 +220,8 @@ describe('BundlesService payment entitlement', () => {
     expect(result[0].semesterNumber).toBe(3);
   });
 
-  it('deletes an enrolled bundle and its access records within one transaction', async () => {
+  it('lets an unassigned instructor delete an enrolled bundle and its access records in one transaction', async () => {
     const { service } = build(false);
-    jest.spyOn(service as any, 'assertManager').mockResolvedValue(undefined);
     const manager = {
       findOne: jest.fn().mockResolvedValue({ id: bundleId }),
       delete: jest.fn().mockResolvedValue({ affected: 1 }),
@@ -244,6 +243,16 @@ describe('BundlesService payment entitlement', () => {
       expect(call[1]).toEqual({ bundleId });
     }
     expect(manager.delete).toHaveBeenLastCalledWith(Bundle, bundleId);
+  });
+
+  it('rejects student bundle deletion before starting a transaction', async () => {
+    const { service } = build(false);
+    const transaction = jest.fn();
+    service['dataSource'] = { transaction } as unknown as DataSource;
+    await expect(service.deleteBundle(bundleId, {
+      userId: studentId, role: UserRole.STUDENT,
+    } as any)).rejects.toThrow('Instructor access required');
+    expect(transaction).not.toHaveBeenCalled();
   });
 
   it('restricts student mine() bundles to student current semester', async () => {

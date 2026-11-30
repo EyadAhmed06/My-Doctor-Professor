@@ -207,7 +207,9 @@ export class BundlesService {
   }
 
   async deleteBundle(id: string, actor: AuthenticatedUser): Promise<void> {
-    await this.assertManager(id, actor);
+    if (actor.role !== UserRole.INSTRUCTOR && actor.role !== UserRole.SYSTEM_ADMIN) {
+      throw new ForbiddenException('Instructor access required');
+    }
     await this.dataSource.transaction(async manager => {
       const bundle = await manager.findOne(Bundle, { where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!bundle) throw new NotFoundException('Bundle not found');
