@@ -194,6 +194,10 @@ export class QuestionsController {
     if (questionId) await this.explanationLifecycle.invalidateQuestion(questionId);
   }
 
+  @Put('tags/:tagId')
+  @Roles(UserRole.INSTRUCTOR, UserRole.SYSTEM_ADMIN)
+  renameTag(@Param('tagId', uuid) id: string, @Body() dto: CreateTagDto) { return this.questions.renameTag(id, dto); }
+
   @Delete('tags/:tagId')
   @Roles(UserRole.INSTRUCTOR, UserRole.SYSTEM_ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)

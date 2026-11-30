@@ -40,6 +40,7 @@ import {
   UpdateTopicDto,
   UpdateWeekDto,
   UploadResourceDto,
+  UpdateResourceDto,
 } from './dtos/academic.dto';
 import type { UploadedResourceFile } from './resource-storage.service';
 
@@ -55,7 +56,7 @@ export class AcademicController {
   ) {}
 
   @Post('semesters')
-  @Roles(UserRole.SYSTEM_ADMIN)
+  @Roles(UserRole.INSTRUCTOR)
   createSemester(@Body() dto: CreateSemesterDto) {
     return this.academic.createSemester(dto);
   }
@@ -74,7 +75,7 @@ export class AcademicController {
   }
 
   @Put('semesters/:semesterId')
-  @Roles(UserRole.SYSTEM_ADMIN)
+  @Roles(UserRole.INSTRUCTOR)
   updateSemester(
     @Param('semesterId', uuid) id: string,
     @Body() dto: UpdateSemesterDto,
@@ -83,7 +84,7 @@ export class AcademicController {
   }
 
   @Delete('semesters/:semesterId')
-  @Roles(UserRole.SYSTEM_ADMIN)
+  @Roles(UserRole.INSTRUCTOR)
   @HttpCode(HttpStatus.NO_CONTENT)
   async deleteSemester(@Param('semesterId', uuid) id: string): Promise<void> {
     await this.academic.deleteSemester(id);
@@ -359,6 +360,12 @@ export class AcademicController {
   ) {
     await this.access.assertLectureReadable(lectureId, user);
     return this.academic.listResources(lectureId, user.role);
+  }
+
+  @Put('resources/:resourceId')
+  @Roles(UserRole.INSTRUCTOR, UserRole.SYSTEM_ADMIN)
+  updateResource(@Param('resourceId', uuid) id: string, @Body() dto: UpdateResourceDto, @CurrentUser() actor: AuthenticatedUser) {
+    return this.academic.updateResource(id, dto, actor);
   }
 
   @Delete('resources/:resourceId')

@@ -1,5 +1,6 @@
 "use client";
 
+import { ContentRecordActions } from "./content-record-actions";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
   FiBookOpen,
@@ -20,6 +21,7 @@ import "./bundle-management.css";
 type Bundle = {
   id: string;
   title: string;
+  description?: string | null;
   semesterNumber?: number | null;
   semester_number?: number | null;
   status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
@@ -228,6 +230,7 @@ export function BundleManagementPanel({ bundleId, onChanged, onDeleted }: {
   }
 
   return <section className="bundle-management-stack">
+    <ContentRecordActions kind="bundle" name={data.bundle.title} nameField="title" description={data.bundle.description || null} endpoint={`/bundles/${bundleId}`} afterChange={async () => { await load(); await onChanged?.(); }}  />
     <Panel title="Delete bundle">
       <p>Delete this bundle and its membership links. Original courses, weeks, questions and tests are preserved. Bundles with enrollment or payment history cannot be deleted.</p>
       <button type="button" className="pp-button secondary" disabled={busy} onClick={() => void deleteBundle()}><FiTrash2 /> Delete bundle permanently</button>

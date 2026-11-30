@@ -573,6 +573,12 @@ export class QuestionsService {
     );
   }
 
+  async renameTag(id: string, dto: CreateTagDto): Promise<Tag> {
+    const tag = await this.requireTag(id);
+    tag.tagName = dto.tag_name.trim().toLowerCase();
+    return this.saveUnique(() => this.tags.save(tag), 'Tag already exists');
+  }
+
   async removeTag(id: string): Promise<void> {
     const tag = await this.tags.findOne({
       where: { id },

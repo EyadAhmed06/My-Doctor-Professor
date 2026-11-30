@@ -197,6 +197,12 @@ export class WorkspaceService {
  async listDrugs(actor:AuthenticatedUser,query:DrugReferenceQueryDto){const page=query.page??1,limit=query.limit??20;const where:FindOptionsWhere<DrugReference>={};if(actor.role===UserRole.STUDENT)where.isPublished=true;if(query.category)where.category=query.category;if(query.search)where.name=ILike(`%${query.search}%`);const [data,total]=await this.drugs.findAndCount({where,order:{name:'ASC'},skip:(page-1)*limit,take:limit});return{data,page,limit,total,total_pages:Math.ceil(total/limit)};}
  async getDrug(actor:AuthenticatedUser,slug:string){const drug=await this.drugs.findOne({where:{slug}});if(!drug||(actor.role===UserRole.STUDENT&&!drug.isPublished))throw new NotFoundException('Drug reference not found');return drug;}
  async createDrug(actor:AuthenticatedUser,dto:SaveDrugReferenceDto){this.assertEditor(actor);const slug=dto.slug.trim().toLowerCase();if(await this.drugs.findOne({where:{slug}}))throw new ConflictException('Drug reference slug already exists');return this.drugs.save(this.drugs.create({name:dto.name.trim(),slug,category:dto.category.trim(),drugClass:dto.drug_class.trim(),content:dto.content,isPublished:dto.is_published??false,createdBy:actor.userId}));}
+ async removeDrug(actor: AuthenticatedUser, id: string) {
+   this.assertEditor(actor);
+   const result = await this.drugs.delete(id);
+   if (!result.affected) throw new NotFoundException('Drug reference not found');
+ }
+
  async updateDrug(actor:AuthenticatedUser,id:string,dto:UpdateDrugReferenceDto){this.assertEditor(actor);const drug=await this.drugs.findOne({where:{id}});if(!drug)throw new NotFoundException('Drug reference not found');if(dto.slug!==undefined){const slug=dto.slug.trim().toLowerCase();const duplicate=await this.drugs.findOne({where:{slug}});if(duplicate&&duplicate.id!==id)throw new ConflictException('Drug reference slug already exists');drug.slug=slug;}if(dto.name!==undefined)drug.name=dto.name.trim();if(dto.category!==undefined)drug.category=dto.category.trim();if(dto.drug_class!==undefined)drug.drugClass=dto.drug_class.trim();if(dto.content!==undefined)drug.content=dto.content;if(dto.is_published!==undefined)drug.isPublished=dto.is_published;return this.drugs.save(drug);}
 
  private normalizePlanPreferences(value:Record<string,unknown>){
