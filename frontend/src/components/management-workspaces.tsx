@@ -22,7 +22,6 @@ import {
   FiUnlock,
   FiUserCheck,
   FiUsers,
-  FiX,
 } from "react-icons/fi";
 import type { IconType } from "react-icons";
 import { PageSkeleton } from "./async-state";
