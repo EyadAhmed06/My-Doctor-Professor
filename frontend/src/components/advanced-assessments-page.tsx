@@ -1,4 +1,5 @@
 "use client";
+import { useTeachingScope } from "./teaching-scope";
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -118,6 +119,7 @@ function Status({ value }: { value: string }) {
 }
 
 export function AdvancedAssessmentsPage({ admin = false }: { admin?: boolean }) {
+  const { scope } = useTeachingScope();
   const { user, request } = useAuth();
   const { notify, celebrate } = useUx();
   const [tests, setTests] = useState<Test[]>([]);
@@ -168,7 +170,8 @@ export function AdvancedAssessmentsPage({ admin = false }: { admin?: boolean }) 
       setTests(testData.data);
       setCourses(courseData.data);
       setQuestionBank(questionData.data);
-      setSelectedId((current) => current && testData.data.some((test) => test.id === current) ? current : testData.data[0]?.id || null);
+      const requested = new URLSearchParams(window.location.search).get("assessment_id");
+      setSelectedId((current) => current && testData.data.some((test) => test.id === current) ? current : testData.data.find(test => test.id === requested)?.id || testData.data[0]?.id || null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to load assessments.");
     } finally {
@@ -261,7 +264,11 @@ export function AdvancedAssessmentsPage({ admin = false }: { admin?: boolean }) 
     return () => { active = false; };
   }, [editForm.course_id, editOpen, notify, request]);
 
-  const selected = tests.find((test) => test.id === selectedId) || null;
+  const visibleTests = tests.filter(test => admin || ((!scope.course_id || test.courseId === scope.course_id) && (!scope.week_id || !test.weekId || test.weekId === scope.week_id) && (!scope.lecture_id || !test.lectureId || test.lectureId === scope.lecture_id)));
+  const selected = visibleTests.find((test) => test.id === selectedId) || null;
+  useEffect(() => {
+    if (!visibleTests.some(test => test.id === selectedId)) setSelectedId(visibleTests[0]?.id || null);
+  }, [visibleTests, selectedId]);
   const validationErrors = authoring?.validation.issues.filter((issue) => issue.severity === "ERROR") || [];
   const validationWarnings = authoring?.validation.issues.filter((issue) => issue.severity === "WARNING") || [];
   const draftWeeks = draftCourse?.weeks || [];
@@ -525,12 +532,12 @@ export function AdvancedAssessmentsPage({ admin = false }: { admin?: boolean }) 
   const allAttachedSelected = testQuestions.length > 0 && testQuestions.every((item) => selectedAttached.has(item.questionId));
 
   return <ProductShell search="Search assessments and questions"><main className="pp-page role-workspace advanced-assessments-page">
-    <div className="pp-title hero role-heading"><div><small className="page-eyebrow">{admin ? "ADMIN · ASSESSMENT CONTROL" : "INSTRUCTOR · ASSESSMENT BUILDER"}</small><h1>Assessment builder</h1><p>Create safe drafts, assemble and reorder questions, preview the student experience, validate publishing, and monitor attempts.</p></div><div className="role-heading-actions"><button className="pp-button secondary" type="button" onClick={() => void load()}><FiRefreshCw /> Refresh</button><button className="pp-button" type="button" onClick={() => setCreateOpen(true)}><FiPlus /> New assessment</button></div></div>
+    <div className="pp-title hero role-heading"><div><small className="page-eyebrow">{admin ? "ADMIN · ASSESSMENT CONTROL" : "INSTRUCTOR · ASSESSMENT BUILDER"}</small><h1>Assessment builder</h1><p>Create safe drafts, assemble and reorder questions, preview the student experience, validate publishing, and monitor attempts.</p></div><div className="role-heading-actions"><button className="pp-button secondary" type="button" onClick={() => void load()}><FiRefreshCw /> Refresh</button><button className="pp-button" type="button" onClick={() => { if (!draft.title && !draft.course_id && !admin) setDraft(current => ({ ...current, course_id: scope.course_id, week_id: scope.week_id, lecture_id: scope.lecture_id, test_type: scope.lecture_id ? "LECTURE" : scope.week_id ? "WEEK" : "COURSE" })); setCreateOpen(true); }}><FiPlus /> New assessment</button></div></div>
 
     {error && <ErrorState description={error} onRetry={() => void load()} />}
     {selected && <div className="assessment-definition-actions"><button className="pp-button secondary" type="button" disabled={!authoring?.permissions.mutable || busy} onClick={beginAssessmentEdit} title={!authoring?.permissions.mutable ? "Return to draft first; assessments with attempts are locked" : "Edit assessment definition"}><FiEdit3 /> Edit assessment</button></div>}
     {user?.role === "STUDENT" ? <Panel title="Instructor access required"><p>This workspace is available to instructors and system administrators.</p></Panel> : loading ? <Panel><PageSkeleton variant="list" label="Loading assessments" /></Panel> : !tests.length ? <EmptyState title="No assessments yet" description="Create a draft assessment; the form is autosaved locally while you work." /> : <div className="role-master-detail assessment-authoring-layout">
-      <aside className="role-master-list"><header><b>{tests.length}</b><small>ASSESSMENTS</small></header>{tests.map((test) => <button className={selectedId === test.id ? "active" : ""} type="button" key={test.id} onClick={() => setSelectedId(test.id)}><div><b>{test.title}</b><small>{test.testType} · {test.course?.courseName || "No course"}</small></div><Status value={test.isPublished ? "PUBLISHED" : "DRAFT"} /></button>)}</aside>
+      <aside className="role-master-list"><header><b>{visibleTests.length}</b><small>ASSESSMENTS</small></header>{visibleTests.map((test) => <button className={selectedId === test.id ? "active" : ""} type="button" key={test.id} onClick={() => setSelectedId(test.id)}><div><b>{test.title}</b><small>{test.testType} · {test.course?.courseName || "No course"}</small></div><Status value={test.isPublished ? "PUBLISHED" : "DRAFT"} /></button>)}</aside>
 
       <section className="role-detail">{selected ? <>
         <Panel className="role-course-hero assessment-hero"><div><div className="assessment-status-line"><Status value={selected.isPublished ? "PUBLISHED" : "DRAFT"} />{authoring?.validation.publishable ? <span className="publishable"><FiCheckCircle /> Publishable</span> : <span className="blocked"><FiAlertTriangle /> {validationErrors.length} blocking issue{validationErrors.length === 1 ? "" : "s"}</span>}</div><h2>{selected.title}</h2><p>{selected.description || "No assessment description."}</p><small>{selected.durationMinutes || "—"} minutes · {selected.totalMarks || 0} marks · pass {selected.passingMarks || 0} · {attempts.length} attempts</small></div><div className="role-hero-actions"><button className="pp-button" type="button" disabled={!authoring?.permissions.mutable || busy} onClick={() => setAttachOpen(true)}><FiPlus /> Add questions</button><button className="pp-button secondary" type="button" onClick={() => setPreviewOpen(true)}><FiEye /> Preview as student</button><button className="pp-button secondary" type="button" disabled={busy} onClick={() => void duplicateTest()}><FiCopy /> Duplicate</button><button className="pp-button secondary" type="button" disabled={busy || (selected.isPublished && !authoring?.permissions.can_unpublish) || (!selected.isPublished && !authoring?.validation.publishable)} onClick={() => void togglePublish()}>{selected.isPublished ? "Return to draft" : "Publish"}</button><button className="role-icon-button" type="button" onClick={() => setActivityOpen(true)} title="Activity"><FiActivity /></button><button className="role-icon-button danger" type="button" disabled={!authoring?.permissions.can_delete || busy} onClick={() => void removeTest()}><FiTrash2 /></button></div></Panel>

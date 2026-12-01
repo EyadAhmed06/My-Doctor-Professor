@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useTeachingScope, scopedTeachingHref } from "./teaching-scope";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   FiActivity,
@@ -245,7 +246,8 @@ export function RoleWorkflowCoach({ path, role }: { path: string; role: UserRole
 }
 
 export function MobileRoleDock({ path, role }: { path: string; role: UserRole }) {
-  return <nav className="phase5-mobile-dock" aria-label="Mobile workspace navigation">{roleDock[role].map(({ label, href, Icon }) => <Link className={path === href || path.startsWith(`${href}/`) ? "active" : ""} href={href} key={href}><Icon /><span>{label}</span></Link>)}</nav>;
+  const { scope } = useTeachingScope();
+  return <nav className="phase5-mobile-dock" aria-label="Mobile workspace navigation">{roleDock[role].map(({ label, href, Icon }) => <Link className={path === href || path.startsWith(`${href}/`) ? "active" : ""} href={role === "INSTRUCTOR" ? scopedTeachingHref(href, scope) : href} key={href}><Icon /><span>{label}</span></Link>)}</nav>;
 }
 
 export function PhaseFiveMilestones({ path, role }: { path: string; role: UserRole }) {

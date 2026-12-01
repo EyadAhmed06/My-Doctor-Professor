@@ -1,5 +1,2 @@
-import { InstructorCoursesPage } from "@/components/management-workspaces";
-
-export default function Page() {
-  return <InstructorCoursesPage />;
-}
+import { InstructorTeachingWorkspace } from "@/components/instructor-teaching-workspace";
+export default function Page() { return <InstructorTeachingWorkspace />; }

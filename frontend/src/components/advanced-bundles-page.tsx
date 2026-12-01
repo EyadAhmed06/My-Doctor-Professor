@@ -1,4 +1,5 @@
 "use client";
+import { useTeachingScope, scopedTeachingHref, emptyTeachingScope } from "./teaching-scope";
 
 import Link from "next/link";
 import { PiBooksLight, PiCardsLight, PiClipboardTextLight, PiFolderOpenLight, PiListChecksLight } from "react-icons/pi";
@@ -128,6 +129,7 @@ function guideHref(course: Course, lecture: Lecture) {
 }
 
 export function AdvancedBundlesPage() {
+  const { updateScope } = useTeachingScope();
   const { user, request } = useAuth();
   const { notify, startNavigation } = useUx();
   const { locale } = useLocale();
@@ -380,7 +382,7 @@ export function AdvancedBundlesPage() {
       setCreateAccess("FREE");
       notify({ title: "Draft bundle created", description: created.title, tone: "success" });
       await load();
-      setUrl(created.id, "overview");
+      if (user?.role === "INSTRUCTOR") { const next = { ...emptyTeachingScope, bundle_id: created.id }; updateScope(next); router.replace(scopedTeachingHref("/bundles", next)); } else setUrl(created.id, "overview");
     } catch (cause) {
       notify({ title: "Unable to create bundle", description: cause instanceof Error ? cause.message : undefined, tone: "error" });
     } finally {

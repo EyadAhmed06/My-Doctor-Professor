@@ -39,6 +39,7 @@ export class InstructorQuestionAccessService {
       builder.andWhere(query.has_explanation ? complete : `NOT ${complete}`);
     }
     if (query.course_id) builder.andWhere('course.id = :courseId', { courseId: query.course_id });
+    if (query.week_id) builder.andWhere('week.id = :weekId', { weekId: query.week_id });
     if (query.lecture_id) builder.andWhere('lecture.id = :lectureId', { lectureId: query.lecture_id });
     if (query.topic_id) builder.andWhere('question.topic_id = :topicId', { topicId: query.topic_id });
     if (query.question_type) builder.andWhere('question.question_type = :type', { type: query.question_type });

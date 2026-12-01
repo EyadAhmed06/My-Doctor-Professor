@@ -21,10 +21,10 @@ const studentDashboard = {
 };
 
 const course = {
-  id: 'course-1', courseCode: 'CARD101', courseName: 'Cardiovascular Medicine',
+  id: 'course-1', semesterId: 'semester-1', courseCode: 'CARD101', courseName: 'Cardiovascular Medicine',
   weeks: [{
     id: 'week-1', weekNumber: 1, title: 'Cardiac foundations',
-    lectures: [{ id: 'lecture-1', lectureNumber: 1, title: 'Cardiac cycle', description: 'Core cardiac physiology.', isPublished: true }],
+    lectures: [{ id: 'lecture-1', lectureNumber: 1, title: 'Cardiac cycle', description: 'Core cardiac physiology.', isPublished: true, topics: [{ id: 'topic-1', topicName: 'Cardiac output' }], resources: [] }],
   }],
 };
 
@@ -130,6 +130,9 @@ async function installApi(page: Page, role: Role, theme: 'light' | 'dark', testQ
     if (endpoint === '/academic/semesters') return respond([{ id: 'semester-1', semesterNumber: 1 }]);
     if (endpoint === '/academic/courses') return respond({ data: [course], total: 1, page: 1, limit: 100, total_pages: 1 });
     if (endpoint === '/academic/courses/course-1') return respond(course);
+    if (endpoint === '/flashcards/decks') return respond({ data: [] });
+    if (endpoint === '/essay-cases/courses') return respond([course]);
+    if (endpoint === '/essay-cases') return respond({ weeks: [{ id: 'week-1', weekNumber: 1, title: 'Cardiac foundations', cases: [] }, { id: 'week-2', weekNumber: 2, title: 'Other week', cases: [] }] });
     if (endpoint === '/questions') return respond({ data: [], total: 0, page: 1, limit: 100, total_pages: 0 });
     if (endpoint === '/tests/test-1/questions') return respond(testQuestions);
     if (endpoint === '/tests/test-1/attempts') return respond([]);
@@ -262,26 +265,23 @@ test('assessment question cards keep their number, copy, and controls separated 
   }
 });
 
-test('instructor lecture card fills its row without clipping its status', async ({ page }) => {
+test('instructor identities open a lecture and preserve context across content tools', async ({ page }) => {
   await installApi(page, 'INSTRUCTOR', 'dark');
   await page.goto('/instructor/courses');
-
-  const card = page.locator('.role-lecture-card');
-  const list = page.locator('.role-lecture-list');
-  const status = card.locator('.role-status');
-  await expect(card).toHaveCount(1);
-  await expect(status).toHaveText('PUBLISHED');
-  await expect.poll(() => status.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
-
-  const boxes = await Promise.all([list.boundingBox(), card.boundingBox(), status.boundingBox()]);
-  const [listBox, cardBox, statusBox] = boxes;
-  expect(listBox).not.toBeNull();
-  expect(cardBox).not.toBeNull();
-  expect(statusBox).not.toBeNull();
-  if (listBox && cardBox && statusBox) {
-    expect(cardBox.width).toBeGreaterThan(listBox.width - 40);
-    expect(statusBox.x + statusBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width - 12);
-  }
+  await page.getByRole('button', { name: /Cardiovascular Medicine.*Explore curriculum/ }).click();
+  await page.getByRole('button', { name: /Week 1.*Cardiac foundations/ }).click();
+  await page.getByRole('button', { name: 'Cardiac cycle Published', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Lecture workspace' })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  if (test.info().project.name === 'chromium-desktop') await page.screenshot({ path: test.info().outputPath('instructor-connected-desktop.png'), fullPage: true });
+  await page.getByRole('navigation', { name: 'Related teaching content' }).getByRole('link', { name: /MCQs & essays/ }).click();
+  await expect(page.getByRole('heading', { name: 'Question bank', exact: true })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Course', exact: true }).first()).toHaveValue('course-1');
+  await expect(page.getByRole('combobox', { name: 'Lecture', exact: true }).first()).toHaveValue('lecture-1');
+  await page.locator('.teaching-context-bar .teaching-return').click();
+  await expect(page.getByRole('region', { name: 'Lecture workspace' })).toBeVisible();
+  await page.getByRole('button', { name: 'Index', exact: true }).click();
+  await expect(page.getByRole('table')).toContainText('Cardiac cycle');
   await expectNoHorizontalOverflow(page);
 });
 
@@ -402,7 +402,8 @@ test('course studio submits lecture edits and keeps delete conflicts visible', a
     if (method === 'DELETE') return route.fulfill({ status: 409, json: { message: 'Lecture contains topics' } });
     return route.fallback();
   });
-  await page.goto('/instructor/courses');
+  await page.goto('/instructor/courses?course_id=course-1&week_id=week-1&lecture_id=lecture-1');
+  await page.locator('summary').filter({ hasText: 'Lecture actions' }).click();
   await page.getByRole('button', { name: 'Edit lecture', exact: true }).click();
   const editor = page.getByRole('dialog', { name: 'Edit lecture' });
   await editor.getByLabel('Name', { exact: true }).fill('Cardiac physiology');
@@ -412,4 +413,66 @@ test('course studio submits lecture edits and keeps delete conflicts visible', a
   const deletion = page.getByRole('dialog', { name: 'Delete lecture?' });
   await deletion.getByRole('button', { name: 'Confirm deletion' }).click();
   await expect(deletion.getByRole('alert')).toContainText('Lecture contains topics');
+});
+
+test('bundle membership leads into the shared curriculum without losing bundle context', async ({ page }) => {
+  await installApi(page, 'INSTRUCTOR', 'light');
+  await page.goto('/bundles');
+  await page.getByRole('button', { name: /Clinical Foundations/ }).click();
+  await page.getByRole('link', { name: /Cardiovascular Medicine.*Open curriculum/ }).click();
+  await expect(page.getByRole('heading', { name: 'Cardiovascular Medicine', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/bundle_id=bundle-1/);
+  await page.getByRole('button', { name: /Week 1.*Cardiac foundations/ }).click();
+  await page.getByRole('button', { name: 'Cardiac cycle Published', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Related teaching content' }).getByRole('link', { name: /Resources/ }).click();
+  await expect(page.getByRole('combobox', { name: 'Course', exact: true })).toHaveValue('course-1');
+  await expect(page.getByRole('combobox', { name: 'Lecture', exact: true })).toHaveValue('lecture-1');
+  await expectNoHorizontalOverflow(page);
+});
+
+test('changing an ancestor clears child context and browser back restores it', async ({ page }) => {
+  await installApi(page, 'INSTRUCTOR', 'dark');
+  await page.goto('/instructor/courses?course_id=course-1&week_id=week-1&lecture_id=lecture-1');
+  await expect(page.getByRole('region', { name: 'Lecture workspace' })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Teaching location' }).getByRole('link', { name: 'Cardiovascular Medicine', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Lecture workspace' })).toHaveCount(0);
+  await expect(page).not.toHaveURL(/lecture_id/);
+  await page.goBack();
+  await expect(page.getByRole('region', { name: 'Lecture workspace' })).toBeVisible();
+});
+
+test('lecture context initializes a new deck and cases stay at week scope', async ({ page }) => {
+  await installApi(page, 'INSTRUCTOR', 'dark');
+  await page.goto('/instructor/courses?course_id=course-1&week_id=week-1&lecture_id=lecture-1');
+  const related = page.getByRole('navigation', { name: 'Related teaching content' });
+  await related.getByRole('link', { name: /Flashcards/ }).click();
+  await page.getByRole('button', { name: 'New deck', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create flashcard deck' });
+  await expect(dialog.getByRole('combobox', { name: 'Academic scope', exact: true })).toHaveValue('LECTURE');
+  await expect(dialog.getByRole('combobox', { name: 'Course', exact: true })).toHaveValue('course-1');
+  await expect(dialog.getByRole('combobox', { name: 'Week', exact: true })).toHaveValue('week-1');
+  await expect(dialog.getByRole('combobox', { name: 'Lecture', exact: true })).toHaveValue('lecture-1');
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.locator('.teaching-context-bar .teaching-return').click();
+  await page.getByRole('navigation', { name: 'Related teaching content' }).getByRole('link', { name: /Essay cases/ }).click();
+  await expect(page).toHaveURL(/week_id=week-1/);
+  await expect(page).not.toHaveURL(/lecture_id/);
+  await expect(page.getByRole('heading', { name: 'Week 1 · Cardiac foundations', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Other week/ })).toHaveCount(0);
+});
+
+test('academic creation dialog traps keyboard focus and restores its trigger', async ({ page }) => {
+  await installApi(page, 'INSTRUCTOR', 'light');
+  await page.goto('/instructor/courses?teaching_context=1');
+  const trigger = page.getByRole('button', { name: 'New course', exact: true });
+  await trigger.click();
+  const dialog = page.getByRole('dialog', { name: 'New course', exact: true });
+  await expect(dialog.getByRole('combobox', { name: 'Semester', exact: true })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(dialog.getByRole('button', { name: 'Close dialog', exact: true })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(dialog.getByRole('button', { name: 'Create course', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
 });
