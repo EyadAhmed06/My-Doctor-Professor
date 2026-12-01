@@ -3,12 +3,13 @@
 import { ContentRecordActions } from "./content-record-actions";
 import { Modal } from "./content-modal";
 import Link from "next/link";
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FiActivity,
   FiAlertTriangle,
   FiBookOpen,
   FiChevronRight,
+  FiChevronDown,
   FiClipboard,
   FiEdit3,
   FiFileText,
@@ -31,6 +32,7 @@ import { Panel, ProductShell } from "./product-shell";
 import { useUx } from "./ux-provider";
 import "./product-pages.css";
 import "./role-workspace.css";
+import "./course-studio.css";
 
 type PageResponse<T> = {
   data: T[];
@@ -352,7 +354,29 @@ function AcademicWorkspace({ adminMode }: { adminMode: boolean }) {
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [academicSaving, setAcademicSaving] = useState(false);
   const [form, setForm] = useState<Record<string, string | number>>({});
+
+  const [coursePickerOpen, setCoursePickerOpen] = useState(false);
+  const [courseSearch, setCourseSearch] = useState("");
+  const [semesterFilter, setSemesterFilter] = useState("");
+  const [curriculumSearch, setCurriculumSearch] = useState("");
+  const detailRequest = useRef(0);
+  const loadedCourseId = useRef<string | null>(null);
+  const visibleCourses = courses.filter(course =>
+    (!semesterFilter || course.semesterId === semesterFilter) &&
+    `${course.courseName} ${course.courseCode}`.toLowerCase().includes(courseSearch.trim().toLowerCase()));
+  const matchingWeeks = useMemo(() => {
+    const search = curriculumSearch.trim().toLowerCase();
+    if (!search) return courseDetail?.weeks || [];
+    return (courseDetail?.weeks || []).flatMap(week => {
+      if (`Week ${week.weekNumber} ${week.title || ""}`.toLowerCase().includes(search)) return [week];
+      const lectures = (week.lectures || []).filter(lecture =>
+        [lecture.title, ...(lecture.topics || []).map(topic => topic.topicName)]
+          .some(text => text.toLowerCase().includes(search)));
+      return lectures.length ? [{ ...week, lectures }] : [];
+    });
+  }, [courseDetail, curriculumSearch]);
 
   const load = useCallback(async () => {
     if (!user || user.role === "STUDENT") return;
@@ -368,22 +392,31 @@ function AcademicWorkspace({ adminMode }: { adminMode: boolean }) {
       if (adminMode) {
         setInstructors((await request<PageResponse<ManagedUser>>("/admin/users?role=INSTRUCTOR&status=ACTIVE&limit=100")).data);
       }
-      if (!selectedCourseId && courseData.data[0]) setSelectedCourseId(courseData.data[0].id);
+      setSelectedCourseId(current => courseData.data.some(course => course.id === current) ? current : courseData.data[0]?.id || null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to load academic structure.");
     } finally {
       setLoading(false);
     }
-  }, [adminMode, request, selectedCourseId, user]);
+  }, [adminMode, request, user]);
 
   const loadCourse = useCallback(async (courseId: string) => {
-    setDetailLoading(true);
+    const requestId = ++detailRequest.current;
+    setDetailLoading(loadedCourseId.current !== courseId);
+    setError(null);
     try {
-      setCourseDetail(await request<Course>(`/academic/courses/${courseId}`));
+      const detail = await request<Course>(`/academic/courses/${courseId}`);
+      if (requestId === detailRequest.current) {
+        loadedCourseId.current = courseId;
+        setCourseDetail(detail);
+      }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to load course structure.");
+      if (requestId === detailRequest.current) {
+        setCourseDetail(null);
+        setError(cause instanceof Error ? cause.message : "Unable to load course structure.");
+      }
     } finally {
-      setDetailLoading(false);
+      if (requestId === detailRequest.current) setDetailLoading(false);
     }
   }, [request]);
 
@@ -397,7 +430,8 @@ function AcademicWorkspace({ adminMode }: { adminMode: boolean }) {
 
   async function submitAcademicAction(event: FormEvent) {
     event.preventDefault();
-    if (!action) return;
+    if (!action || academicSaving) return;
+    setAcademicSaving(true);
     try {
       if (action.kind === "semester") {
         await request("/academic/semesters", { method: "POST", body: { semester_number: Number(form.semester_number), title: String(form.title || "") || undefined, description: String(form.description || "") || undefined } });
@@ -419,10 +453,12 @@ function AcademicWorkspace({ adminMode }: { adminMode: boolean }) {
       }
       notify({ title: "Academic structure updated", tone: "success" });
       setAction(null);
-      await load();
+      if (action.kind === "semester" || action.kind === "course" || action.kind === "instructor") await load();
       if (selectedCourseId) await loadCourse(selectedCourseId);
     } catch (cause) {
       notify({ title: "Could not update academic structure", description: cause instanceof Error ? cause.message : undefined, tone: "error" });
+    } finally {
+      setAcademicSaving(false);
     }
   }
 
@@ -491,11 +527,119 @@ function AcademicWorkspace({ adminMode }: { adminMode: boolean }) {
   }
 
   const roles: UserRole[] = adminMode ? ["SYSTEM_ADMIN"] : ["INSTRUCTOR", "SYSTEM_ADMIN"];
+  const academicModal = <Modal title={action ? humanize(`create ${action.kind}`) : "Academic action"} open={Boolean(action)} onClose={() => setAction(null)} wide><form className="role-form" onSubmit={submitAcademicAction}>{action?.label && <p className="course-studio-form-context">In {action.label}</p>}<div className="role-form-grid">{action?.kind === "semester" && <><label>Semester number<input required min={1} type="number" onChange={event => setForm(current => ({ ...current, semester_number: event.target.value }))} /></label><label>Title<input onChange={event => setForm(current => ({ ...current, title: event.target.value }))} /></label><label className="wide">Description<textarea rows={3} onChange={event => setForm(current => ({ ...current, description: event.target.value }))} /></label></>}{action?.kind === "course" && <><label className="wide">Semester<select required value={action.parentId || ""} onChange={event => setAction({ ...action, parentId: event.target.value })}><option value="" disabled>Choose a semester</option>{semesters.map(semester => <option key={semester.id} value={semester.id}>Semester {semester.semesterNumber}</option>)}</select></label><label>Course code<input required placeholder="MED101" onChange={event => setForm(current => ({ ...current, course_code: event.target.value }))} /></label><label>Course name<input required onChange={event => setForm(current => ({ ...current, course_name: event.target.value }))} /></label><label>Slug<input required placeholder="clinical-foundations" onChange={event => setForm(current => ({ ...current, slug: event.target.value }))} /></label><label>Credit hours<input min={1} type="number" onChange={event => setForm(current => ({ ...current, credit_hours: event.target.value }))} /></label><label className="wide">Description<textarea rows={3} onChange={event => setForm(current => ({ ...current, description: event.target.value }))} /></label></>}{action?.kind === "week" && <><label>Week number<input required min={1} type="number" onChange={event => setForm(current => ({ ...current, week_number: event.target.value }))} /></label><label>Title<input onChange={event => setForm(current => ({ ...current, title: event.target.value }))} /></label><label className="wide">Description<textarea rows={3} onChange={event => setForm(current => ({ ...current, description: event.target.value }))} /></label></>}{action?.kind === "lecture" && <><label>Lecture number<input required min={1} type="number" onChange={event => setForm(current => ({ ...current, lecture_number: event.target.value }))} /></label><label>Title<input required onChange={event => setForm(current => ({ ...current, title: event.target.value }))} /></label><label>Estimated minutes<input min={1} type="number" onChange={event => setForm(current => ({ ...current, estimated_duration_minutes: event.target.value }))} /></label><label className="wide">Description<textarea rows={3} onChange={event => setForm(current => ({ ...current, description: event.target.value }))} /></label></>}{action?.kind === "topic" && <><label>Topic name<input required onChange={event => setForm(current => ({ ...current, topic_name: event.target.value }))} /></label><label>Display order<input min={1} type="number" onChange={event => setForm(current => ({ ...current, display_order: event.target.value }))} /></label><label className="wide">Description<textarea rows={3} onChange={event => setForm(current => ({ ...current, description: event.target.value }))} /></label></>}{action?.kind === "instructor" && <label className="wide">Active instructor<select required defaultValue="" onChange={event => setForm({ instructor_id: event.target.value })}><option value="" disabled>Select instructor…</option>{instructors.map(instructor => <option key={instructor.id} value={instructor.id}>{instructor.full_name} · {instructor.specialization || instructor.email}</option>)}</select></label>}</div><footer><button className="pp-button secondary" type="button" onClick={() => setAction(null)}>Cancel</button><button className="pp-button" disabled={academicSaving} type="submit">{academicSaving ? "Saving…" : "Save"}</button></footer></form></Modal>;
+  if (!adminMode) return <RoleBoundary roles={roles}><ProductShell search="Search courses and curriculum">
+    <main className="pp-page role-workspace course-studio">
+      <header className="course-studio-heading">
+        <div><h1>Course studio</h1></div>
+        <div className="course-studio-actions">
+          <button className="pp-button secondary" onClick={() => setCoursePickerOpen(true)}><FiBookOpen /> Switch course</button>
+          <button className="pp-button" onClick={() => openAction({ kind: "course" })}><FiPlus /> New course</button>
+        </div>
+      </header>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {loading ? <LoadingBlock label="Loading courses" /> : detailLoading ? <LoadingBlock label="Loading course hierarchy" /> : courseDetail ? <>
+        <section className="course-studio-overview" aria-label="Selected course">
+          <div className="course-studio-context"><span>Semester {courseDetail.semester?.semesterNumber ?? semesters.find(item => item.id === courseDetail.semesterId)?.semesterNumber ?? "—"}</span><span>{courseDetail.courseCode}</span><span>{courseDetail.isActive ? "Active" : "Inactive"}</span></div>
+          <div className="course-studio-title">
+            <div><h2>{courseDetail.courseName}</h2>{courseDetail.description && <p>{courseDetail.description}</p>}</div>
+            <details className="course-studio-menu"><summary>Course settings <FiChevronDown /></summary><div>
+              <button className="pp-button secondary" onClick={() => void loadCourse(courseDetail.id)}><FiRefreshCw /> Refresh course</button>
+              <ContentRecordActions kind="course" name={courseDetail.courseName} nameField="course_name" description={courseDetail.description || null} endpoint={`/academic/courses/${courseDetail.id}`} afterChange={async removed => {
+                if (removed) { setCourseDetail(null); setSelectedCourseId(null); }
+                else await loadCourse(courseDetail.id);
+                await load();
+              }} removable />
+            </div></details>
+          </div>
+          <p className="course-studio-counts">{courseDetail.weeks?.length || 0} weeks
+            <span>·</span>{courseDetail.weeks?.reduce((total, week) => total + (week.lectures?.length || 0), 0) || 0} lectures
+            <span>·</span>{courseDetail.weeks?.reduce((total, week) => total + (week.lectures || []).reduce((count, lecture) => count + (lecture.topics?.length || 0), 0), 0) || 0} topics
+          </p>
+        </section>
+        <div className="course-studio-toolbar">
+          <label className="course-studio-search"><FiSearch /><input aria-label="Find in this course" placeholder="Find a week, lecture or topic" value={curriculumSearch} onChange={event => setCurriculumSearch(event.target.value)} /></label>
+          <button className="pp-button" onClick={() => openAction({ kind: "week", parentId: courseDetail.id, label: courseDetail.courseName })}><FiPlus /> Add week</button>
+        </div>
+        <section className="course-studio-curriculum" aria-label="Course curriculum">
+          {matchingWeeks.map((week, weekIndex) => <details className="course-studio-week" key={`${courseDetail.id}-${week.id}-${Boolean(curriculumSearch.trim())}`} open={Boolean(curriculumSearch.trim()) || weekIndex === 0}>
+            <summary className="course-studio-week-summary">
+              <FiChevronRight className="course-studio-chevron" />
+              <span className="course-studio-week-number">Week {week.weekNumber}</span>
+              <span className="course-studio-summary-copy"><strong>{week.title || `Week ${week.weekNumber}`}</strong><small>{week.lectures?.length || 0} {week.lectures?.length === 1 ? "lecture" : "lectures"}</small></span>
+              <span className="course-studio-access">{week.isLocked ? <><FiLock /> Locked</> : <><FiUnlock /> Open</>}</span>
+            </summary>
+            <div className="course-studio-week-body">
+              <div className="course-studio-week-toolbar">
+                <div>{week.description && <p>{week.description}</p>}</div>
+                <div className="course-studio-actions">
+                  <button className="pp-button secondary" onClick={() => openAction({ kind: "lecture", parentId: week.id, label: week.title || `Week ${week.weekNumber}` })}><FiPlus /> Add lecture</button>
+                  <details className="course-studio-menu"><summary>Week settings <FiChevronDown /></summary><div>
+                    <ContentRecordActions kind="week" name={week.title || `Week ${week.weekNumber}`} nameField="title" description={week.description || null} endpoint={`/academic/weeks/${week.id}`} afterChange={async () => { await loadCourse(courseDetail.id); }} />
+                    <button className="pp-button secondary" onClick={() => void toggleWeekLock(week)}>{week.isLocked ? "Open week" : "Lock week"}</button>
+                    <button className="pp-button secondary" onClick={() => void removeWeek(week)}><FiTrash2 /> Remove week from course</button>
+                  </div></details>
+                </div>
+              </div>
+              <div className="role-lecture-list course-studio-lectures">
+                {week.lectures?.map((lecture, lectureIndex) => <details className="role-lecture-card course-studio-lecture" key={`${lecture.id}-${Boolean(curriculumSearch.trim())}`} open={Boolean(curriculumSearch.trim()) || lectureIndex === 0}>
+                  <summary className="course-studio-lecture-summary">
+                    <FiChevronRight className="course-studio-chevron" />
+                    <FiBookOpen className="course-studio-identity" />
+                    <span className="course-studio-summary-copy"><strong>{lecture.lectureNumber}. {lecture.title}</strong><small>{lecture.estimatedDurationMinutes ? `${lecture.estimatedDurationMinutes} min · ` : ""}{lecture.topics?.length || 0} {lecture.topics?.length === 1 ? "topic" : "topics"} · {lecture.resources?.length || 0} {lecture.resources?.length === 1 ? "file" : "files"}{lecture.isLocked ? " · Locked" : ""}</small></span>
+                    <StatusPill value={lecture.isPublished ? "PUBLISHED" : "DRAFT"} />
+                  </summary>
+                  <div className="course-studio-lecture-body">
+                    {lecture.description && <p>{lecture.description}</p>}
+                    <section className="course-studio-topics" aria-label={`Topics in ${lecture.title}`}>
+                      <header><h3>Topics</h3><button className="pp-button secondary" onClick={() => openAction({ kind: "topic", parentId: lecture.id, label: lecture.title })}><FiPlus /> Add topic</button></header>
+                      {lecture.topics?.length ? lecture.topics.map(topic => <div className="course-studio-topic" key={topic.id}>
+                        <div><strong>{topic.topicName}</strong>{topic.description && <p>{topic.description}</p>}</div>
+                        <button className="course-studio-topic-access" onClick={() => void toggleTopicLock(topic)} aria-label={`${topic.isLocked ? "Open" : "Lock"} topic ${topic.topicName}`}>{topic.isLocked ? <FiLock /> : <FiUnlock />}{topic.isLocked ? "Locked" : "Open"}</button>
+                        <details className="course-studio-menu"><summary>Topic settings <FiChevronDown /></summary><div><ContentRecordActions kind="topic" name={topic.topicName} nameField="topic_name" description={topic.description || null} endpoint={`/academic/topics/${topic.id}`} afterChange={async () => { await loadCourse(courseDetail.id); }} removable /></div></details>
+                      </div>) : <p className="course-studio-empty">No topics yet.</p>}
+                    </section>
+                    <section className="course-studio-resources" aria-label={`Files in ${lecture.title}`}>
+                      <header><h3>Lecture files</h3><Link className="pp-button secondary" href={`/resources/upload?course_id=${encodeURIComponent(courseDetail.id)}&lecture_id=${encodeURIComponent(lecture.id)}`}><FiPlus /> Manage files</Link></header>
+                      {lecture.resources?.length ? lecture.resources.map(resource => <button className="course-studio-file" key={resource.id} onClick={() => void viewLectureFile(resource)}><FiFileText /><span>{resource.resourceName || resource.originalFilename || "Lecture file"}</span><FiChevronRight /></button>) : <p className="course-studio-empty">No lecture files uploaded.</p>}
+                    </section>
+                    <footer className="course-studio-lecture-footer">
+                      <button className="pp-button secondary" onClick={() => void toggleLecture(lecture)}>{lecture.isPublished ? "Return to draft" : "Publish lecture"}</button>
+                      <details className="course-studio-menu"><summary>Lecture settings <FiChevronDown /></summary><div>
+                        <ContentRecordActions kind="lecture" name={lecture.title} nameField="title" description={lecture.description || null} endpoint={`/academic/lectures/${lecture.id}`} afterChange={async () => { await loadCourse(courseDetail.id); }} removable />
+                        <button className="pp-button secondary" onClick={() => void toggleLectureLock(lecture)}>{lecture.isLocked ? "Open lecture" : "Lock lecture"}</button>
+                      </div></details>
+                    </footer>
+                  </div>
+                </details>)}
+                {!week.lectures?.length && <p className="course-studio-empty">No lectures yet. Add a lecture to this week to get started.</p>}
+              </div>
+            </div>
+          </details>)}
+          {!matchingWeeks.length && <EmptyState title={curriculumSearch ? "No matching weeks, lectures or topics" : "This course has no weeks"} description={curriculumSearch ? "Try another title or clear your search." : "Add a week to begin organizing your course."} action={curriculumSearch ? <button className="pp-button secondary" onClick={() => setCurriculumSearch("")}>Clear search</button> : <button className="pp-button" onClick={() => openAction({ kind: "week", parentId: courseDetail.id })}><FiPlus /> Add week</button>} />}
+        </section>
+      </> : courses.length ? <EmptyState title="Course unavailable" description="Try loading this course again, or switch to another course." action={<button className="pp-button secondary" onClick={() => { if (selectedCourseId) void loadCourse(selectedCourseId); }}><FiRefreshCw /> Try again</button>} /> : <EmptyState title="Create your first course" description="Choose a semester, then add your weeks and lectures." action={<button className="pp-button" onClick={() => openAction({ kind: "course" })}><FiPlus /> New course</button>} />}
+      <Modal title="Choose a course" open={coursePickerOpen} onClose={() => setCoursePickerOpen(false)} wide>
+        <div className="course-studio-picker">
+          <div className="course-studio-picker-filters">
+            <label>Search courses<input value={courseSearch} onChange={event => setCourseSearch(event.target.value)} placeholder="Course name or code" /></label>
+            <label>Semester<select value={semesterFilter} onChange={event => setSemesterFilter(event.target.value)}><option value="">All semesters</option>{semesters.map(semester => <option key={semester.id} value={semester.id}>Semester {semester.semesterNumber}</option>)}</select></label>
+          </div>
+          <div className="course-studio-directory">{visibleCourses.map(course => <button key={course.id} aria-current={selectedCourseId === course.id ? "true" : undefined} onClick={() => { setSelectedCourseId(course.id); setCurriculumSearch(""); setCoursePickerOpen(false); }}>
+            <span><strong>{course.courseName}</strong><small>{course.courseCode} · Semester {course.semester?.semesterNumber ?? semesters.find(item => item.id === course.semesterId)?.semesterNumber ?? "—"}</small></span><span>{selectedCourseId === course.id ? "Current" : <FiChevronRight />}</span>
+          </button>)}{!visibleCourses.length && <p>No courses match your search.</p>}</div>
+          <details className="course-studio-semesters"><summary>Manage semesters</summary><button className="pp-button secondary" onClick={() => { setCoursePickerOpen(false); openAction({ kind: "semester" }); }}><FiPlus /> Semester</button>{semesters.map(semester => <div key={semester.id}><strong>Semester {semester.semesterNumber}</strong><ContentRecordActions kind="semester" name={semester.title || `Semester ${semester.semesterNumber}`} nameField="title" description={semester.description || null} endpoint={`/academic/semesters/${semester.id}`} afterChange={load} removable /></div>)}</details>
+        </div>
+      </Modal>
+      {academicModal}
+    </main>
+  </ProductShell></RoleBoundary>;
+
   return <RoleBoundary roles={roles}><ProductShell search="Search courses and curriculum"><main className="pp-page role-workspace"><WorkspaceHeading eyebrow={adminMode ? "ADMIN · ACADEMIC CONTROL" : "INSTRUCTOR · COURSE STUDIO"} title={adminMode ? "Academic structure" : "Course studio"} description={adminMode ? "Create the platform hierarchy and assign active instructors to the courses they manage." : "Build the teaching hierarchy from course to week, lecture, and topic. New lectures remain drafts until you publish them."} actions={<><button className="pp-button secondary" type="button" onClick={() => void load()}><FiRefreshCw /> Refresh</button>{user?.role === "INSTRUCTOR" && <button className="pp-button" type="button" onClick={() => openAction({ kind: "semester" })}><FiPlus /> Semester</button>}</>} />
     {error && <p className="form-error" role="alert">{error}</p>}
     {user?.role === "INSTRUCTOR" && <details><summary>Manage semesters</summary>{semesters.map(semester => <div key={semester.id}><strong>Semester {semester.semesterNumber}</strong> <ContentRecordActions kind="semester" name={semester.title || `Semester ${semester.semesterNumber}`} nameField="title" description={semester.description || null} endpoint={`/academic/semesters/${semester.id}`} afterChange={load} removable /></div>)}</details>}
     {loading ? <LoadingBlock label="Loading academic structure" /> : <div className="role-academic-layout"><aside className="role-course-list"><header><div><small>COURSES</small><b>{courses.length}</b></div></header>{courses.map(course => <button className={selectedCourseId === course.id ? "active" : ""} type="button" key={course.id} onClick={() => setSelectedCourseId(course.id)}><span>{course.courseCode}</span><div><b>{course.courseName}</b><small>Semester {course.semester?.semesterNumber ?? semesters.find(item => item.id === course.semesterId)?.semesterNumber ?? "—"}</small></div><FiChevronRight /></button>)}{!courses.length && <p>No courses yet.</p>}</aside><section className="role-academic-main"><Panel title="Create course" className="role-create-strip"><div className="role-course-create"><select aria-label="Semester for new course" defaultValue="" onChange={event => event.target.value && openAction({ kind: "course", parentId: event.target.value, label: `Semester ${semesters.find(item => item.id === event.target.value)?.semesterNumber ?? ""}`.trim() })}><option value="" disabled>Select a semester…</option>{[...semesters].sort((left, right) => left.semesterNumber - right.semesterNumber).map(semester => <option key={semester.id} value={semester.id}>Semester {semester.semesterNumber}</option>)}</select><small>{adminMode ? "Administrators can create courses in any semester." : "Courses you create are automatically assigned to you."}</small></div></Panel>{detailLoading ? <LoadingBlock label="Loading course hierarchy" /> : courseDetail ? <><Panel className="role-course-hero"><div><small>{courseDetail.courseCode} · {courseDetail.isActive ? "ACTIVE" : "INACTIVE"}</small><h2>{courseDetail.courseName}</h2><p>{courseDetail.description || "No course description yet."}</p></div><div className="role-hero-actions"><ContentRecordActions kind="course" name={courseDetail.courseName} nameField="course_name" description={courseDetail.description || null} endpoint={`/academic/courses/${courseDetail.id}`} afterChange={async removed => { if (removed) { setCourseDetail(null); setSelectedCourseId(null); } else { await loadCourse(courseDetail.id); } await load(); }} removable /><button className="pp-button" type="button" onClick={() => openAction({ kind: "week", parentId: courseDetail.id })}><FiPlus /> Add week</button>{adminMode && <button className="pp-button secondary" type="button" onClick={() => openAction({ kind: "instructor", parentId: courseDetail.id })}><FiUserCheck /> Assign instructor</button>}</div></Panel><div className="role-hierarchy">{courseDetail.weeks?.length ? courseDetail.weeks.map(week => <section className={`role-week ${week.isLocked ? "is-locked" : ""}`} key={week.id}><header><div><span>W{week.weekNumber}</span><div><b>{week.title || `Week ${week.weekNumber}`}</b><small>{week.description || "No description"} · {week.isLocked ? "LOCKED" : "OPEN"}</small></div></div><div className="role-week-actions"><ContentRecordActions kind="week" name={week.title || `Week ${week.weekNumber}`} nameField="title" description={week.description || null} endpoint={`/academic/weeks/${week.id}`} afterChange={async () => { await loadCourse(courseDetail.id); }}  /><button className="pp-button secondary" type="button" onClick={() => void removeWeek(week)}><FiTrash2 /> Remove week from course</button><button className="role-lock-control" type="button" onClick={() => void toggleWeekLock(week)}>{week.isLocked ? <><FiUnlock /> Open week</> : <><FiLock /> Lock week</>}</button><button className="role-add-lecture" type="button" onClick={() => openAction({ kind: "lecture", parentId: week.id, label: week.title || `Week ${week.weekNumber}` })}><FiPlus /> Add lecture</button></div></header><div className="role-lecture-list">{week.lectures?.length ? week.lectures.map(lecture => <article className={`role-lecture-card ${lecture.isLocked ? "is-locked" : ""}`} key={lecture.id}><div className="role-lecture-top"><span><FiBookOpen /></span><div><b>{lecture.lectureNumber}. {lecture.title}</b><small>{lecture.estimatedDurationMinutes ? `${lecture.estimatedDurationMinutes} minutes` : "Duration not set"} · {lecture.isLocked ? "LOCKED" : "OPEN"}</small></div><StatusPill value={lecture.isPublished ? "PUBLISHED" : "DRAFT"} /></div><p className="role-lecture-description">{lecture.description || "No lecture description."}</p>{lecture.resources?.length ? <div className="role-resource-list"><small>LECTURE RESOURCES</small>{lecture.resources.map(resource => <button className="role-resource-button" type="button" key={resource.id} onClick={() => void viewLectureFile(resource)}><FiFileText /><span>View {resource.resourceName || resource.originalFilename || "lecture file"}</span><FiChevronRight /></button>)}</div> : <small>No lecture files uploaded.</small>}<div className="role-topic-list">{lecture.topics?.map(topic => <span key={topic.id}><button className={`role-topic-lock ${topic.isLocked ? "locked" : ""}`} type="button" key={topic.id} onClick={() => void toggleTopicLock(topic)} title={topic.isLocked ? "Open this topic to students" : "Lock this topic from students"}>{topic.isLocked ? <FiLock /> : <FiUnlock />}{topic.topicName}</button><ContentRecordActions kind="topic" name={topic.topicName} nameField="topic_name" description={topic.description || null} endpoint={`/academic/topics/${topic.id}`} afterChange={async () => { await loadCourse(courseDetail.id); }} removable /></span>)}<button className="role-add-topic" type="button" onClick={() => openAction({ kind: "topic", parentId: lecture.id, label: lecture.title })}><FiPlus /> Add topic</button></div><footer className="role-lecture-actions"><ContentRecordActions kind="lecture" name={lecture.title} nameField="title" description={lecture.description || null} endpoint={`/academic/lectures/${lecture.id}`} afterChange={async () => { await loadCourse(courseDetail.id); }} removable /><Link className="pp-button secondary" href={`/resources/upload?course_id=${encodeURIComponent(courseDetail.id)}&lecture_id=${encodeURIComponent(lecture.id)}`}><FiFileText /> Manage files</Link><button className="pp-button secondary" type="button" onClick={() => void toggleLectureLock(lecture)}>{lecture.isLocked ? <><FiUnlock /> Open lecture</> : <><FiLock /> Lock lecture</>}</button><button className="pp-button secondary" type="button" onClick={() => void toggleLecture(lecture)}>{lecture.isPublished ? "Return to draft" : "Publish lecture"}</button></footer></article>) : <EmptyState title="No lectures" description="Add the first lecture to this week." action={<button className="pp-button" type="button" onClick={() => openAction({ kind: "lecture", parentId: week.id })}><FiPlus /> Add lecture</button>} />}</div></section>) : <EmptyState title="This course has no weeks" description="Create a week, then add lectures and topics underneath it." action={<button className="pp-button" type="button" onClick={() => openAction({ kind: "week", parentId: courseDetail.id })}><FiPlus /> Add week</button>} />}</div></> : <EmptyState title="Select a course" description="Choose a course from the left to inspect and manage its hierarchy." />}</section></div>}
-    <Modal title={action ? humanize(`create ${action.kind}`) : "Academic action"} open={Boolean(action)} onClose={() => setAction(null)} wide><form className="role-form" onSubmit={submitAcademicAction}><div className="role-form-grid">{action?.kind === "semester" && <><label>Semester number<input required min={1} type="number" onChange={event => setForm(current => ({ ...current, semester_number: event.target.value }))} /></label><label>Title<input onChange={event => setForm(current => ({ ...current, title: event.target.value }))} /></label><label className="wide">Description<textarea rows={3} onChange={event => setForm(current => ({ ...current, description: event.target.value }))} /></label></>}{action?.kind === "course" && <><label>Course code<input required placeholder="MED101" onChange={event => setForm(current => ({ ...current, course_code: event.target.value }))} /></label><label>Course name<input required onChange={event => setForm(current => ({ ...current, course_name: event.target.value }))} /></label><label>Slug<input required placeholder="clinical-foundations" onChange={event => setForm(current => ({ ...current, slug: event.target.value }))} /></label><label>Credit hours<input min={1} type="number" onChange={event => setForm(current => ({ ...current, credit_hours: event.target.value }))} /></label><label className="wide">Description<textarea rows={3} onChange={event => setForm(current => ({ ...current, description: event.target.value }))} /></label></>}{action?.kind === "week" && <><label>Week number<input required min={1} type="number" onChange={event => setForm(current => ({ ...current, week_number: event.target.value }))} /></label><label>Title<input onChange={event => setForm(current => ({ ...current, title: event.target.value }))} /></label><label className="wide">Description<textarea rows={3} onChange={event => setForm(current => ({ ...current, description: event.target.value }))} /></label></>}{action?.kind === "lecture" && <><label>Lecture number<input required min={1} type="number" onChange={event => setForm(current => ({ ...current, lecture_number: event.target.value }))} /></label><label>Title<input required onChange={event => setForm(current => ({ ...current, title: event.target.value }))} /></label><label>Estimated minutes<input min={1} type="number" onChange={event => setForm(current => ({ ...current, estimated_duration_minutes: event.target.value }))} /></label><label className="wide">Description<textarea rows={3} onChange={event => setForm(current => ({ ...current, description: event.target.value }))} /></label></>}{action?.kind === "topic" && <><label>Topic name<input required onChange={event => setForm(current => ({ ...current, topic_name: event.target.value }))} /></label><label>Display order<input min={1} type="number" onChange={event => setForm(current => ({ ...current, display_order: event.target.value }))} /></label><label className="wide">Description<textarea rows={3} onChange={event => setForm(current => ({ ...current, description: event.target.value }))} /></label></>}{action?.kind === "instructor" && <label className="wide">Active instructor<select required defaultValue="" onChange={event => setForm({ instructor_id: event.target.value })}><option value="" disabled>Select instructor…</option>{instructors.map(instructor => <option key={instructor.id} value={instructor.id}>{instructor.full_name} · {instructor.specialization || instructor.email}</option>)}</select></label>}</div><footer><button className="pp-button secondary" type="button" onClick={() => setAction(null)}>Cancel</button><button className="pp-button" type="submit">Save</button></footer></form></Modal>
+    {academicModal}
   </main></ProductShell></RoleBoundary>;
 }
 
