@@ -4,17 +4,6 @@ on:
   push:
     branches:
       - agent/phase1-interactions
-    paths:
-      - 'backend/src/modules/questions/**'
-      - 'backend/src/modules/tests/assessment-attempt.service.ts'
-      - 'backend/src/modules/tests/assessment-attempt.service.spec.ts'
-      - 'backend/src/modules/tests/mcq-practice.service.ts'
-      - 'backend/src/modules/tests/mcq-practice.service.security.spec.ts'
-      - 'backend/scripts/audit-canonical-mcq-pdf.ts'
-      - 'backend/Dockerfile'
-      - 'backend/package.json'
-      - 'backend/package-lock.json'
-      - '.github/workflows/pdf-inspector.yml'
   pull_request:
     paths:
       - 'backend/src/modules/questions/**'
