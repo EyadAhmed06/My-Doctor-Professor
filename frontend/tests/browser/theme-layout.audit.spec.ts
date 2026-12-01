@@ -403,6 +403,7 @@ test('course studio submits lecture edits and keeps delete conflicts visible', a
     return route.fallback();
   });
   await page.goto('/instructor/courses');
+  await page.getByText('Lecture settings', { exact: true }).click();
   await page.getByRole('button', { name: 'Edit lecture', exact: true }).click();
   const editor = page.getByRole('dialog', { name: 'Edit lecture' });
   await editor.getByLabel('Name', { exact: true }).fill('Cardiac physiology');
@@ -413,3 +414,77 @@ test('course studio submits lecture edits and keeps delete conflicts visible', a
   await deletion.getByRole('button', { name: 'Confirm deletion' }).click();
   await expect(deletion.getByRole('alert')).toContainText('Lecture contains topics');
 });
+
+for (const theme of ['dark', 'light'] as const) {
+test(`course studio keeps curriculum context while searching and switching courses in ${theme} mode`, async ({ page }, testInfo) => {
+  await installApi(page, 'INSTRUCTOR', theme);
+  const detailedCourse = {
+    ...course, semesterId: 'semester-1', isActive: true,
+    description: 'Clinical knowledge and practical skills for cardiovascular care.',
+    weeks: [
+      {
+        ...course.weeks[0], isLocked: false,
+        lectures: [{
+          ...course.weeks[0].lectures[0], estimatedDurationMinutes: 60,
+          topics: [
+            { id: 'topic-1', topicName: 'Pressure and volume relationships', isLocked: false },
+            { id: 'topic-2', topicName: 'Heart sounds', isLocked: true },
+          ],
+          resources: [{ id: 'file-1', resourceName: 'Cardiac cycle lecture notes', resourceType: 'PDF' }],
+        }],
+      },
+      { id: 'week-2', weekNumber: 2, title: 'Clinical examination', isLocked: true, lectures: [
+        { id: 'lecture-2', lectureNumber: 1, title: 'Examination of the cardiovascular system', isPublished: false,
+          topics: [{ id: 'topic-3', topicName: 'Jugular venous pressure', isLocked: false }], resources: [] },
+      ] },
+    ],
+  };
+  const second = { ...course, id: 'course-2', courseName: 'Respiratory Medicine', courseCode: 'RESP101', weeks: [] };
+  let directoryRequests = 0;
+  await page.route('**/academic/courses?*', route => {
+    directoryRequests++;
+    return route.fulfill({ json: { data: [detailedCourse, second] } });
+  });
+  await page.route('**/academic/courses/course-1', route => route.fulfill({ json: detailedCourse }));
+  await page.route('**/academic/courses/course-2', route => route.fulfill({ json: second }));
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await page.goto('/instructor/courses');
+  await expect(page.getByRole('heading', { name: 'Cardiovascular Medicine', exact: true })).toBeVisible();
+  expect(await page.getByRole('textbox', { name: 'Find in this course' }).evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(16);
+  await expect(page.getByRole('link', { name: 'Manage files' })).toHaveAttribute('href', /course_id=course-1&lecture_id=lecture-1/);
+  await page.screenshot({ path: testInfo.outputPath('course-desktop.png'), fullPage: true });
+
+  await page.getByRole('textbox', { name: 'Find in this course' }).fill('Jugular');
+  await expect(page.getByText('Jugular venous pressure', { exact: true })).toBeVisible();
+  await expect(page.getByText('Cardiac foundations', { exact: true })).toHaveCount(0);
+  await page.getByRole('textbox', { name: 'Find in this course' }).fill('No matching topic');
+  await expect(page.getByRole('heading', { name: 'No matching weeks, lectures or topics' })).toBeVisible();
+  await page.getByRole('button', { name: 'Clear search', exact: true }).click();
+
+  await page.setViewportSize({ width: 320, height: 740 });
+  await expectNoHorizontalOverflow(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoHorizontalOverflow(page);
+  await page.screenshot({ path: testInfo.outputPath('course-mobile.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Switch course' }).click();
+  const picker = page.getByRole('dialog', { name: 'Choose a course' });
+  await expect(picker.getByRole('textbox', { name: 'Search courses' })).toBeFocused();
+  await picker.getByRole('textbox', { name: 'Search courses' }).fill('Respiratory');
+  await expect(picker.getByRole('button', { name: /Cardiovascular Medicine/ })).toHaveCount(0);
+  await page.keyboard.press('Shift+Tab');
+  await expect(picker.getByRole('button', { name: 'Close dialog' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(picker.locator('summary').last()).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(picker.getByRole('button', { name: 'Close dialog' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(picker).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Switch course' })).toBeFocused();
+  await page.getByRole('button', { name: 'Switch course' }).click();
+  const beforeSwitch = directoryRequests;
+  await picker.getByRole('button', { name: /Respiratory Medicine/ }).click();
+  await expect(page.getByRole('heading', { name: 'Respiratory Medicine', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'This course has no weeks' })).toBeVisible();
+  expect(directoryRequests).toBe(beforeSwitch);
+});
+}
