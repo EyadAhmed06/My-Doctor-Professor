@@ -97,6 +97,14 @@ test('bundle manager composes weeks, excludes assigned instructors, and confirms
   const bundle = { ...paidPendingBundle, accessible: true, payment_required: false, access_status: 'ACTIVE' };
 
   await baseMock(page, managerUser, async (endpoint, request, respond) => {
+    if (endpoint === '/academic/courses') {
+      await respond({ data: [{ id: courseId, courseCode: 'CVS-301', courseName: 'Cardiovascular Medicine' }], total_pages: 1 });
+      return true;
+    }
+    if (endpoint === '/academic/semesters') {
+      await respond([]);
+      return true;
+    }
     if (endpoint === '/bundles/managed') {
       await respond([bundle]);
       return true;
@@ -161,6 +169,9 @@ test('bundle manager composes weeks, excludes assigned instructors, and confirms
   });
 
   await page.goto(`/bundles?bundle=${paidPendingBundle.slug}`);
+  await expect(page.getByRole('heading', { name: paidPendingBundle.title, exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Courses & weeks', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Access & settings', exact: true }).click();
   await expect(page.getByText('Curriculum composition')).toBeVisible();
 
   const instructorPicker = page.getByLabel('Instructor to assign');
