@@ -5,6 +5,7 @@ import { useTeachingScope, scopedTeachingHref } from "./teaching-scope";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   FiActivity,
+  FiCalendar,
   FiAward,
   FiBell,
   FiBookOpen,
@@ -13,7 +14,6 @@ import {
   FiClipboard,
   FiCommand,
   FiEdit3,
-  FiFileText,
   FiHelpCircle,
   FiHome,
   FiLayers,
@@ -37,10 +37,10 @@ type RoleStats = Record<string, string | number>;
 
 const roleDock: Record<UserRole, DockItem[]> = {
   STUDENT: [
-    { label: "Home", href: "/dashboard", Icon: FiHome },
-    { label: "Bundles", href: "/bundles", Icon: FiLayers },
-    { label: "Review", href: "/flashcards", Icon: FiActivity },
-    { label: "Notebook", href: "/notebook", Icon: FiFileText },
+    { label: "Today", href: "/dashboard", Icon: FiHome },
+    { label: "Learning", href: "/bundles", Icon: FiLayers },
+    { label: "Practice", href: "/assessments", Icon: FiActivity },
+    { label: "Plan", href: "/study-plan", Icon: FiCalendar },
   ],
   INSTRUCTOR: [
     { label: "Home", href: "/instructor", Icon: FiHome },

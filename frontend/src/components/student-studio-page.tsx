@@ -8,6 +8,7 @@ import { EmptyState, ErrorState, PageSkeleton } from "./async-state";
 import { useLocale } from "./locale-provider";
 import { ProductShell } from "./product-shell";
 import "./student-studio.css";
+import "./student-experience.css";
 
 type StudioFilter = "ALL" | "FLAGGED" | "HARD";
 
@@ -59,7 +60,7 @@ export function StudentStudioPage() {
   const [open, setOpen] = useState<Set<string>>(new Set());
 
   const load = useCallback(async (background = false) => {
-    background ? setRefreshing(true) : setLoading(true);
+    if (background) setRefreshing(true); else setLoading(true);
     setError(null);
     try {
       const result = await request<StudioResponse>("/student/studio/questions");
@@ -87,7 +88,7 @@ export function StudentStudioPage() {
   function toggle(id: string) {
     setOpen((current) => {
       const next = new Set(current);
-      next.has(id) ? next.delete(id) : next.add(id);
+      if (next.has(id)) next.delete(id); else next.add(id);
       return next;
     });
   }
@@ -104,7 +105,7 @@ export function StudentStudioPage() {
         <div>
           <span className="page-eyebrow">{translate("STUDENT · REVIEW STUDIO")}</span>
           <h1>{translate("Studio")}</h1>
-          <p>{translate("Questions you deliberately saved while solving. Flag means review later; Hard means you personally struggled with it. Answers appear here only after the attempt closes and while you still have access to the content.")}</p>
+          <p>{translate("Your personal review list. Revisit flagged and hard questions, understand the reasoning, and return to study. Answers are available after the attempt closes while you retain access.")}</p>
         </div>
         <button className="pp-button secondary" type="button" disabled={refreshing} onClick={() => void load(true)}><FiRefreshCw className={refreshing ? "is-spinning" : ""}/> {translate(refreshing ? "Refreshing" : "Refresh")}</button>
       </header>
@@ -115,9 +116,9 @@ export function StudentStudioPage() {
       </section>
 
       <section className="studio-filters" aria-label={translate("Saved question filters")}>
-        <button type="button" className={filter === "ALL" ? "active" : ""} onClick={() => setFilter("ALL")}><FiBookOpen/><span>{translate("All saved")}</span><b>{rows.length}</b></button>
-        <button type="button" className={filter === "FLAGGED" ? "active" : ""} onClick={() => setFilter("FLAGGED")}><FiFlag/><span>{translate("Review later")}</span><b>{flaggedCount}</b></button>
-        <button type="button" className={filter === "HARD" ? "active" : ""} onClick={() => setFilter("HARD")}><FiStar/><span>{translate("Hard")}</span><b>{hardCount}</b></button>
+        <button type="button" aria-pressed={filter === "ALL"} className={filter === "ALL" ? "active" : ""} onClick={() => setFilter("ALL")}><FiBookOpen/><span>{translate("All saved")}</span><b>{rows.length}</b></button>
+        <button type="button" aria-pressed={filter === "FLAGGED"} className={filter === "FLAGGED" ? "active" : ""} onClick={() => setFilter("FLAGGED")}><FiFlag/><span>{translate("Review later")}</span><b>{flaggedCount}</b></button>
+        <button type="button" aria-pressed={filter === "HARD"} className={filter === "HARD" ? "active" : ""} onClick={() => setFilter("HARD")}><FiStar/><span>{translate("Hard")}</span><b>{hardCount}</b></button>
       </section>
 
       {error && <ErrorState title={translate("Studio could not load")} description={error} onRetry={() => void load()} />}
@@ -125,7 +126,7 @@ export function StudentStudioPage() {
       {!loading && !error && !rows.length ? <EmptyState title={translate("No saved questions yet")} description={translate("While solving, use Flag when you want to revisit a question or Hard when you personally struggle with it. It will enter Studio after that attempt is submitted or expires.")} action={<Link className="pp-button" href="/assessments">{translate("Open questions")}</Link>} /> : null}
       {!loading && !error && rows.length > 0 && !visible.length ? <EmptyState title={query.trim() ? translate("No saved questions match your search") : filteredEmptyTitle} description={query.trim() ? translate("Try a different question, course, lecture, or quiz term.") : translate("Questions with this marker will appear here after their attempt closes.")} /> : null}
 
-      {visible.length > 0 && <section className="studio-list">
+      {visible.length > 0 && <section className="studio-list" aria-label={translate("Saved questions")}>
         {visible.map((row, index) => {
           const expanded = open.has(row.question_id);
           return <article className={`studio-question ${expanded ? "open" : ""}`} key={row.question_id}>

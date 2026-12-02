@@ -39,7 +39,8 @@ async function mockStudentWorkspace(page: Page) {
     if (path === '/auth/refresh') return respond({ access_token: 'student-progress-shield-token', user: student });
     if (path === '/auth/me') return respond(student);
     if (path === '/notifications/unread/count') return respond({ count: 0 });
-    if (path.startsWith('/notifications?')) return respond({ data: [] });
+    if (path === '/notifications') return respond({ data: [] });
+    if (path === '/bundles/mine') return respond([]);
     if (path === '/dashboard/student') return respond({
       courses: [{
         id: 'course-1',
@@ -60,24 +61,16 @@ async function mockStudentWorkspace(page: Page) {
   });
 }
 
-test('student progress shield sits beside the user and reveals the live progress summary', async ({ page }) => {
-  await mockStudentWorkspace(page);
-  await page.goto('/dashboard');
-
-  const shield = page.getByRole('button', { name: /Open your progress/i });
-  await expect(shield).toBeVisible();
-  await expect(page.locator('.student-progress-anchor')).toHaveCount(1);
-  expect(await page.locator('.student-progress-anchor').evaluate(element => element.nextElementSibling?.classList.contains('profile-menu-anchor'))).toBe(true);
-
-  await shield.click();
-  const dialog = page.getByRole('dialog', { name: 'Your Progress' });
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByText('Level 1')).toBeVisible();
-  await expect(dialog.getByText('55 / 100 XP to next level')).toBeVisible();
-  await expect(dialog.getByText('3 of 6 lectures')).toBeVisible();
-  await expect(dialog.getByText('75%')).toBeVisible();
-  await expect(dialog.getByText('5', { exact: true })).toBeVisible();
-
-  await page.keyboard.press('Escape');
-  await expect(dialog).toBeHidden();
+test('student header removes gamification and keeps useful account actions accessible',async({page})=>{
+ await mockStudentWorkspace(page);await page.goto('/dashboard');
+ await expect(page.getByRole('heading',{name:/Your study desk/})).toBeVisible();
+ await expect(page.locator('.student-progress-anchor,.forensic-watermark')).toHaveCount(0);
+ await expect(page.getByRole('button',{name:/your progress|unlocked achievements/i})).toHaveCount(0);
+ await page.locator('.profile-menu-trigger').click();
+ await expect(page.getByRole('menu')).toBeVisible();
+ await expect(page.getByRole('menuitem',{name:/settings/i})).toBeVisible();
+ await page.keyboard.press('Escape');await expect(page.getByRole('menu')).toBeHidden();
+ await page.getByRole('button',{name:'0 unread notifications'}).click();
+ await expect(page.getByRole('dialog',{name:'Notifications',exact:true})).toBeVisible();
+ await page.keyboard.press('Escape');await expect(page.getByRole('dialog',{name:'Notifications',exact:true})).toBeHidden();
 });

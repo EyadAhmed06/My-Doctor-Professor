@@ -33,6 +33,8 @@ import { useUx } from "./ux-provider";
 import "./product-pages.css";
 import "./bundle-management.css";
 import "./student-bundles.css";
+import { TeachingIdentity } from "./teaching-identity";
+import "./student-experience.css";
 
 type Bundle = {
   id: string;
@@ -124,8 +126,8 @@ function bundleBadge(bundle: Bundle, visited: Set<string>) {
   return { label: "In progress", className: "progress" };
 }
 
-function guideHref(course: Course, lecture: Lecture) {
-  return `/guidelines?course=${encodeURIComponent(courseRouteKey(course))}&lecture=${encodeURIComponent(lectureRouteKey(lecture))}`;
+function guideHref(course: Course, lecture: Lecture, bundleId?: string) {
+  return `/learn?course=${encodeURIComponent(courseRouteKey(course))}&lecture=${encodeURIComponent(lectureRouteKey(lecture))}${bundleId ? `&bundle=${encodeURIComponent(bundleId)}` : ""}`;
 }
 
 export function AdvancedBundlesPage() {
@@ -397,7 +399,7 @@ export function AdvancedBundlesPage() {
   }, [requestedSemester, selected]);
   const lectures = useMemo(() => scopedCourses.flatMap((course) => course.weeks.flatMap((week) => week.lectures.map((lecture) => ({ course, week, lecture })))), [scopedCourses]);
   const showFilter = manager || ["curriculum", "questions", "flashcards", "resources"].includes(tab);
-  const accessibleLectures = lectures.filter(({ week, lecture }) => !week.isLocked && !lecture.isLocked);
+
   const needle = showFilter ? query.trim().toLowerCase() : "";
   const visibleCourses = useMemo(() => {
     if (!needle) return scopedCourses;
@@ -465,7 +467,7 @@ export function AdvancedBundlesPage() {
               <span>{selected.bundle.isFree ? (ar ? "مجاني" : "Free") : `${selected.bundle.priceCurrency} ${Number(selected.bundle.priceAmount || 0).toFixed(2)}`}</span>
               <span>{selected.bundle.read_only ? <FiLock /> : <FiCheckCircle />}{selected.bundle.read_only ? (ar ? "للقراءة فقط" : "Read-only") : (ar ? "متاح" : "Active access")}</span>
             </div>
-            <h2>{selected.bundle.title}</h2>
+            <div className="student-bundle-identity"><TeachingIdentity name={selected.bundle.title} /><h2>{selected.bundle.title}</h2></div>
             {selected.bundle.description && <p>{selected.bundle.description}</p>}
           </header> : <div className="bundle-hero"><div><small>{resolveBundleSemester(selected.bundle) ? `SEMESTER ${resolveBundleSemester(selected.bundle)} · ` : ""}ACADEMIC YEAR {selected.bundle.academicYear} · {selected.bundle.isFree ? "FREE" : `${selected.bundle.priceCurrency} ${Number(selected.bundle.priceAmount || 0).toFixed(2)}`}</small><h1>{selected.bundle.title}</h1><p>{selected.bundle.description || "No description has been added yet."}</p></div><span className={selected.bundle.read_only ? "expired" : "active"}>{selected.bundle.read_only ? <><FiLock /> Read-only</> : <><FiCheckCircle /> Active access</>}</span></div>}
           {manager && <BundleManagementPanel bundleId={selected.bundle.id} onChanged={async () => { await load(); await refreshSelectedContent(selected.bundle.id); }} onDeleted={async () => { setSelected(null); setSelectedBundle(null); setUrl(null, "overview"); await load(); }} />}
@@ -487,17 +489,14 @@ export function AdvancedBundlesPage() {
           {!manager && tab === "exams" ? <StudentExamCollection content={selected} ar={ar} /> :
             !manager && tab === "overview" ? <div className="bundle-preview-grid">
             {selected.past_exams.length > 0 && <StudentExamCollection content={selected} ar={ar} onViewAll={() => changeTab("exams")} />}
-            {accessibleLectures.length > 0 && <section className="lecture-collection">
-              <header>
-                <h3>{ar ? "المحاضرات" : "Lectures"}</h3>
-                {accessibleLectures.length > 3 && <button type="button" onClick={() => changeTab("curriculum")}>{ar ? "عرض المنهج" : "View curriculum"}</button>}
-              </header>
-              {accessibleLectures.slice(0, 3).map(({ course, week, lecture }) => <Link key={lecture.id} href={guideHref(course, lecture)}>
-                <small>{ar ? "الأسبوع" : "Week"} {week.weekNumber} · {course.courseName}</small>
-                <strong>{lecture.title}</strong>
-                <FiArrowRight className="bundle-direction" aria-hidden="true" />
-              </Link>)}
-            </section>}
+            <section className="student-curriculum-map" aria-label={ar ? "مقررات الحزمة" : "Bundle curriculum map"}>
+              <header><div><span className="student-step-label">{ar ? "مسار التعلم" : "YOUR LEARNING PATH"}</span><h3>{ar ? "مقرراتك الدراسية" : "Your curriculum"}</h3><p>{ar ? "المقرر ثم الأسبوع ثم المحاضرة" : "Course → week → lecture. Everything stays connected."}</p></div><button type="button" onClick={() => changeTab("curriculum")}>{ar ? "عرض المنهج" : "View curriculum"} <FiArrowRight /></button></header>
+              {scopedCourses.length ? scopedCourses.map(course => <article key={course.id} className="student-course-outline">
+                <div className="student-outline-title"><TeachingIdentity name={course.courseName} /><div><small>{course.courseCode}</small><h4>{course.courseName}</h4><span>{course.weeks.length} {ar ? "أسابيع" : course.weeks.length === 1 ? "week" : "weeks"} · {course.weeks.reduce((sum,week)=>sum+week.lectures.length,0)} {ar ? "محاضرات" : course.weeks.reduce((sum,week)=>sum+week.lectures.length,0) === 1 ? "lecture" : "lectures"}</span></div></div>
+                <div className="student-outline-weeks">{course.weeks.slice(0,2).map(week => <div key={week.id}><b>{ar ? "الأسبوع" : "Week"} {week.weekNumber}{week.title ? ` · ${week.title}` : ""}</b>{week.isLocked ? <span><FiLock /> {ar ? "مغلق" : "Locked"}</span> : week.lectures.slice(0,2).map(lecture => lecture.isLocked ? <span key={lecture.id}><FiLock /> {lecture.title}</span> : <Link key={lecture.id} href={guideHref(course,lecture,selected.bundle.id)}><FiBookOpen /><span>{lecture.title}</span><FiArrowRight /></Link>)}</div>)}</div>
+                <button type="button" className="student-outline-open" onClick={() => { setQuery(course.courseName); changeTab("curriculum"); }}>{ar ? "فتح المقرر" : "Open course"} <FiArrowRight /></button>
+              </article>) : <EmptyState title={ar ? "لا توجد مقررات" : "No curriculum available"} description={ar ? "ستظهر المقررات المنشورة هنا." : "Published courses and lectures will appear here when they are available."} />}
+            </section>
           </div> : <BundleWorkspaceTab content={selected} tab={tab} courses={visibleCourses} lectures={lectures.filter(({ course, week, lecture }) => !needle || `${course.courseName} ${week.title || ""} ${lecture.title}`.toLowerCase().includes(needle))} openWeeks={openWeeks} setOpenWeeks={setOpenWeeks} setUrl={setUrl} />}
           </div>
         </> : bundleLoading ? <PageSkeleton variant="cards" label="Loading selected bundle" /> : <EmptyState title="Choose a bundle" description="Select a bundle to open its workspace." />}
@@ -644,7 +643,7 @@ function BundleQuestionBank({ content, courses }: { content: Content; courses: C
         <div><FiFileText /><span><b>Select topics or whole lectures</b><small>Practice includes eligible MCQs only from your selected topics, up to 200.</small></span></div>
         <strong className={ready ? "ready" : ""}>{pool} / {required} eligible MCQs</strong>
       </div>
-      <div className="question-bank-lecture-links" aria-label="Question bank lectures">{courses.flatMap((course) => course.weeks.flatMap((week) => week.lectures.filter((lecture) => !week.isLocked && !lecture.isLocked && Number(lecture.mcq_count ?? lecture.question_count ?? 0) > 0).map((lecture) => <Link key={lecture.id} href={`/guidelines?course=${encodeURIComponent(course.id)}&lecture=${encodeURIComponent(lecture.id)}`}>{lecture.title} · Question bank{" "}</Link>)))}</div>
+      <div className="question-bank-lecture-links" aria-label="Question bank lectures">{courses.flatMap((course) => course.weeks.flatMap((week) => week.lectures.filter((lecture) => !week.isLocked && !lecture.isLocked && Number(lecture.mcq_count ?? lecture.question_count ?? 0) > 0).map((lecture) => <Link key={lecture.id} href={`/learn?course=${encodeURIComponent(course.id)}&lecture=${encodeURIComponent(lecture.id)}`}>{lecture.title} · Question bank{" "}</Link>)))}</div>
       <div className="question-curriculum">
         {courses.map((course) => {
           const courseSelected = questionTarget === "final"
@@ -851,17 +850,17 @@ function BundleWorkspaceTab({ content, tab, courses, lectures, openWeeks, setOpe
   setOpenWeeks: React.Dispatch<React.SetStateAction<Set<string>>>;
   setUrl: (bundleId: string | null, tab: Tab, week?: string | null, replace?: boolean) => void;
 }) {
-  if (tab === "overview") return <><Panel title="End-of-round & Bundle Exams"><button className="pp-button" type="button" onClick={() => setUrl(content.bundle.id, "exams")}>Open bundle exams · {content.past_exams.length}</button></Panel><section className="bundle-summary-grid">{Object.entries(content.totals).map(([label, value]) => <Panel key={label}><b>{value}</b><small>{label.replaceAll("_", " ")}</small></Panel>)}</section><Panel title="Continue your curriculum">{lectures.slice(0, 5).map(({ course, week, lecture }) => <Link className="bundle-row" key={lecture.id} href={guideHref(course, lecture)}><FiBookOpen /><span><b>{lecture.title}</b><small>Week {week.weekNumber} · {lecture.question_count} questions · {lecture.flashcard_deck_count} decks</small></span></Link>)}</Panel></>;
+  if (tab === "overview") return <><Panel title="End-of-round & Bundle Exams"><button className="pp-button" type="button" onClick={() => setUrl(content.bundle.id, "exams")}>Open bundle exams · {content.past_exams.length}</button></Panel><section className="bundle-summary-grid">{Object.entries(content.totals).map(([label, value]) => <Panel key={label}><b>{value}</b><small>{label.replaceAll("_", " ")}</small></Panel>)}</section><Panel title="Continue your curriculum">{lectures.slice(0, 5).map(({ course, week, lecture }) => <Link className="bundle-row" key={lecture.id} href={guideHref(course, lecture, content.bundle.id)}><FiBookOpen /><span><b>{lecture.title}</b><small>Week {week.weekNumber} · {lecture.question_count} questions · {lecture.flashcard_deck_count} decks</small></span></Link>)}</Panel></>;
 
   if (tab === "curriculum" && !courses.length) return <EmptyState title="No courses in this semester" description="This bundle does not currently contain courses for the selected semester." />;
 
-  if (tab === "curriculum") return <section className="bundle-accordion-stack"><div className="bundle-expand-actions"><Link className="pp-button secondary" href={`/rounds?bundle=${encodeURIComponent(content.bundle.id)}`}>Select topics for practice</Link>{courses.filter((course) => course.weeks.some((week) => week.lectures.some((lecture) => Number(lecture.mcq_count ?? lecture.question_count ?? 0) > 0))).map((course) => <Link className="pp-button secondary" key={course.id} href={`/rounds?bundle=${encodeURIComponent(content.bundle.id)}&course=${encodeURIComponent(course.id)}`}>Select lectures for quiz</Link>)}<button type="button" onClick={() => setOpenWeeks(new Set(courses.flatMap((course) => course.weeks.map((week) => week.id))))}>Expand all</button><button type="button" onClick={() => setOpenWeeks(new Set())}>Collapse all</button></div>{courses.map((course) => <Panel key={course.id} title={`${course.courseCode} · ${course.courseName}`} className="bundle-course">{[...course.weeks.map((week) => ({ week, number: week.weekNumber })), ...(course.locked_weeks || []).map((locked) => ({ week: null, number: locked.week_number }))].sort((a, b) => a.number - b.number).map(({ week, number }) => {
+  if (tab === "curriculum") return <section className="bundle-accordion-stack"><div className="bundle-expand-actions"><Link className="pp-button secondary" href={`/rounds?bundle=${encodeURIComponent(content.bundle.id)}`}>Select topics for practice</Link>{courses.filter((course) => course.weeks.some((week) => week.lectures.some((lecture) => Number(lecture.mcq_count ?? lecture.question_count ?? 0) > 0))).map((course) => <Link className="pp-button secondary" key={course.id} href={`/rounds?bundle=${encodeURIComponent(content.bundle.id)}&course=${encodeURIComponent(course.id)}`}>Select lectures for quiz</Link>)}<button type="button" onClick={() => setOpenWeeks(new Set(courses.flatMap((course) => course.weeks.map((week) => week.id))))}>Expand all</button><button type="button" onClick={() => setOpenWeeks(new Set())}>Collapse all</button></div>{courses.map((course) => <Panel key={course.id} title={`${course.courseCode} · ${course.courseName}`} className="bundle-course"><div className="student-outline-title"><TeachingIdentity name={course.courseName} compact /><p>{course.weeks.length} weeks · {course.weeks.reduce((sum, week) => sum + week.lectures.length, 0)} lectures</p></div>{[...course.weeks.map((week) => ({ week, number: week.weekNumber })), ...(course.locked_weeks || []).map((locked) => ({ week: null, number: locked.week_number }))].sort((a, b) => a.number - b.number).map(({ week, number }) => {
     if (!week) return <section className="advanced-bundle-week locked" key={`locked-${number}`} aria-label={`Week ${number} locked`}><div className="locked-week-label"><span><b>Week {number}</b><small>Content locked</small></span><FiLock aria-hidden="true" /></div></section>;
     const questions = week.lectures.reduce((sum, lecture) => sum + lecture.question_count, 0);
     const decks = week.lectures.reduce((sum, lecture) => sum + lecture.flashcard_deck_count, 0);
     const resources = week.lectures.reduce((sum, lecture) => sum + lecture.resource_count, 0);
     const open = openWeeks.has(week.id);
-    return <section className={`advanced-bundle-week ${open ? "open" : ""}`} key={week.id}><button type="button" onClick={() => {
+    return <section className={`advanced-bundle-week ${open ? "open" : ""}`} key={week.id}><button type="button" aria-expanded={open} onClick={() => {
       setOpenWeeks((current) => {
         const next = new Set(current);
         if (next.has(week.id)) next.delete(week.id);
@@ -869,7 +868,7 @@ function BundleWorkspaceTab({ content, tab, courses, lectures, openWeeks, setOpe
         return next;
       });
       setUrl(content.bundle.id, "curriculum", weekRouteKey(week), true);
-    }}><span><b>Week {week.weekNumber}: {week.title || "Untitled week"}</b><small>{questions} questions · {decks} decks · {resources} resources</small></span><small>{week.lectures.length} lectures</small><FiChevronDown /></button>{open && <div>{week.lectures.map((lecture) => <Link href={guideHref(course, lecture)} key={lecture.id}><FiBookOpen /><span><b>{lecture.lectureNumber}. {lecture.title}</b><small>{lecture.question_count} questions · {lecture.flashcard_deck_count} decks · {lecture.resource_count} resources</small></span></Link>)}</div>}</section>;
+    }}><span><b>Week {week.weekNumber}: {week.title || "Untitled week"}</b><small>{questions} questions · {decks} decks · {resources} resources</small></span><small>{week.lectures.length} lectures</small><FiChevronDown /></button>{open && <div>{week.lectures.map((lecture) => <Link href={guideHref(course, lecture, content.bundle.id)} key={lecture.id}><FiBookOpen /><span><b>{lecture.lectureNumber}. {lecture.title}</b><small>{lecture.question_count} questions · {lecture.flashcard_deck_count} decks · {lecture.resource_count} resources</small></span></Link>)}</div>}</section>;
   })}</Panel>)}</section>;
 
   if (tab === "questions") return <><h2>Bundle Question Bank</h2><BundleQuestionBank content={content} courses={courses} /></>;
@@ -878,5 +877,5 @@ function BundleWorkspaceTab({ content, tab, courses, lectures, openWeeks, setOpe
 
   if (tab === "flashcards") { const available = lectures.filter((item) => item.lecture.flashcard_deck_count); return <Panel title="Bundle Flashcards">{available.length ? available.map(({ course, week, lecture }) => <Link className="bundle-row" href={`/flashcards?bundle=${encodeURIComponent(content.bundle.id)}&course=${encodeURIComponent(course.id)}&lecture=${encodeURIComponent(lecture.id)}`} key={lecture.id}><FiLayers /><span><b>{lecture.title}</b><small>Week {week.weekNumber} · open your enrolled review queue</small></span><strong>{lecture.flashcard_deck_count} decks</strong></Link>) : <EmptyState title="No published flashcards in this bundle" description="The curriculum is connected, but no published flashcard deck is currently available in its courses." />}</Panel>; }
 
-  return <Panel title="Bundle Resources">{!lectures.some(({ lecture }) => lecture.resource_count > 0) && <p>No resources to display for the current selection.</p>}{lectures.filter((item) => item.lecture.resource_count).map(({ course, week, lecture }) => <Link className="bundle-row" href={guideHref(course, lecture)} key={lecture.id}><FiBookOpen /><span><b>{lecture.title}</b><small>Week {week.weekNumber} · {course.courseName}</small></span><strong>{lecture.resource_count} files</strong></Link>)}</Panel>;
+  return <Panel title="Bundle Resources">{!lectures.some(({ lecture }) => lecture.resource_count > 0) && <p>No resources to display for the current selection.</p>}{lectures.filter((item) => item.lecture.resource_count).map(({ course, week, lecture }) => <Link className="bundle-row" href={guideHref(course, lecture, content.bundle.id)} key={lecture.id}><FiBookOpen /><span><b>{lecture.title}</b><small>Week {week.weekNumber} · {course.courseName}</small></span><strong>{lecture.resource_count} files</strong></Link>)}</Panel>;
 }

@@ -5,6 +5,7 @@ import { FiCheck } from "react-icons/fi";
 import { extraArabic, extraArabicPattern } from "./locale-arabic-extra";
 import { pageArabic } from "./locale-arabic-pages";
 import { workspaceArabic } from "./locale-arabic-workspaces";
+import { studentArabic, studentArabicPattern } from "./locale-arabic-student";
 
 export type AppLocale = "en" | "ar";
 
@@ -290,9 +291,9 @@ export function translateArabicText(value: string): string {
   const trailing = value.match(/\s*$/)?.[0] || "";
   const core = value.trim();
   if (!core) return value;
-  const exact = coreArabic.get(core) || pageArabic.get(core) || workspaceArabic.get(core) || extraArabic.get(core);
+  const exact = studentArabic.get(core) || coreArabic.get(core) || pageArabic.get(core) || workspaceArabic.get(core) || extraArabic.get(core);
   if (exact) return `${leading}${exact}${trailing}`;
-  const dynamic = dynamicArabic(core);
+  const dynamic = studentArabicPattern(core) || dynamicArabic(core);
   if (dynamic) return `${leading}${dynamic}${trailing}`;
   return value;
 }

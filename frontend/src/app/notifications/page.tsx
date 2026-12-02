@@ -1,2 +1,2 @@
-import { ConnectedNotificationsPage } from "@/components/connected-notifications-page";
-export default function Page(){return <ConnectedNotificationsPage/>}
+import {RetiredNotificationsEntry} from '@/components/retired-notifications-entry';
+export default function Page(){return <RetiredNotificationsEntry/>;}

@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   FiBarChart2,
-  FiBell,
   FiBookOpen,
   FiCalendar,
   FiCheckCircle,
@@ -42,8 +41,6 @@ const commands: Command[] = [
   { label: "Review flashcards", description: "Continue the due spaced-repetition queue", href: "/flashcards", icon: FiBookOpen, keywords: ["cards", "review", "spaced repetition"], roles: ["STUDENT"] },
   { label: "Open notebook", description: "Browse explanations, pearls, and personal notes", href: "/notebook", icon: FiFileText, keywords: ["notes", "pearls", "cases"] },
   { label: "Create a note", description: "Start a private notebook note", href: "/notebook/new", icon: FiPlus, keywords: ["new", "write", "capture"], roles: ["STUDENT"] },
-  { label: "Open study guides", description: "Browse lectures and published resources", href: "/guidelines", icon: FiBookOpen, keywords: ["resources", "lectures", "guides"], roles: ["STUDENT"] },
-  { label: "Open analytics", description: "Inspect mastery, accuracy, and readiness", href: "/analytics", icon: FiBarChart2, keywords: ["progress", "readiness", "performance"], roles: ["STUDENT"] },
   { label: "Open study plan", description: "Review or regenerate your learning calendar", href: "/study-plan", icon: FiCalendar, keywords: ["schedule", "exam", "calendar"], roles: ["STUDENT"] },
   { label: "Instructor overview", description: "Open the teaching control center", href: "/instructor", icon: FiBarChart2, keywords: ["dashboard", "teaching"], roles: ["INSTRUCTOR"] },
   { label: "Course studio", description: "Build weeks, lectures, topics, and published curriculum", href: "/instructor/courses", icon: FiBookOpen, keywords: ["academic", "lecture", "topic"], roles: ["INSTRUCTOR"] },
@@ -55,7 +52,6 @@ const commands: Command[] = [
   { label: "Admin overview", description: "Open the platform control center", href: "/admin", icon: FiShield, keywords: ["dashboard", "system"], roles: ["SYSTEM_ADMIN"] },
   { label: "Manage users", description: "Create accounts and control platform access", href: "/admin/users", icon: FiUsers, keywords: ["students", "instructors", "roles", "status"], roles: ["SYSTEM_ADMIN"] },
   { label: "Audit trail", description: "Inspect privileged platform events", href: "/admin/audit", icon: FiShield, keywords: ["logs", "governance", "security"], roles: ["SYSTEM_ADMIN"] },
-  { label: "Open notifications", description: "Read your notification inbox", href: "/notifications", icon: FiBell, keywords: ["inbox", "alerts", "updates"] },
   { label: "Open settings", description: "Manage identity, sessions, language, and appearance", href: "/settings", icon: FiSettings, keywords: ["profile", "password", "theme", "language", "sessions"] },
   { label: "Keyboard shortcuts", description: "Open the command navigation manual", href: "/shortcuts", icon: FiCommand, keywords: ["manual", "keyboard", "hotkeys", "shortcuts", "command"] },
 ];
@@ -81,7 +77,7 @@ export function CommandPalette({ open, onOpen, onClose, role }: { open: boolean;
   }, [available, query]);
 
   useEffect(() => {
-    const syncRecent = () => setRecent(readRecentWorkspacePages().map(page => ({ label: `Resume ${page.label}`, description: page.href, href: page.href, icon: FiClock, keywords: ["recent", "history", page.label, page.href], recent: true })));
+    const syncRecent = () => setRecent(readRecentWorkspacePages().filter(page => !["/analytics", "/notifications", "/guidelines"].includes(page.href.split("?")[0])).map(page => ({ label: `Resume ${page.label}`, description: page.href, href: page.href, icon: FiClock, keywords: ["recent", "history", page.label, page.href], recent: true })));
     syncRecent();
     window.addEventListener("mdp:recent-pages-changed", syncRecent);
     return () => window.removeEventListener("mdp:recent-pages-changed", syncRecent);

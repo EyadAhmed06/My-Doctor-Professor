@@ -20,14 +20,14 @@ import {
 import { courseRouteKey, lectureRouteKey, resourceRouteKey } from "@/lib/routes";
 import { useAuth } from "./auth-provider";
 import { EmptyState, ErrorState, PageSkeleton } from "./async-state";
-import { ProductShell, Progress } from "./product-shell";
+import { ProductShell } from "./product-shell";
 import { useUx } from "./ux-provider";
 import "./product-pages.css";
 
 type Lecture = { id: string; lectureNumber: number; title: string; description: string | null; isPublished?: boolean };
 type Week = { id: string; weekNumber: number; title: string | null; lectures: Lecture[] };
 type Course = { id: string; courseName: string; courseCode: string; weeks: Week[] };
-type Bundle = { id: string; title: string; status: "DRAFT" | "PUBLISHED" | "ARCHIVED"; read_only?: boolean };
+type Bundle = { id: string; slug?: string; accessible?: boolean; title: string; status: "DRAFT" | "PUBLISHED" | "ARCHIVED"; read_only?: boolean };
 type BundleContent = { courses: Course[] };
 type Resource = {
   id: string;
@@ -40,7 +40,6 @@ type Resource = {
   storageKey?: string | null;
   originalFilename?: string | null;
 };
-type LectureProgress = { studentId: string; lectureId: string; isCompleted: boolean; completionPercentage: string; timeSpentMinutes: number; lastAccessedAt: string | null; completedAt: string | null };
 
 type SequenceItem = { lecture: Lecture; week: Week; course: Course };
 
@@ -79,6 +78,8 @@ export function AdvancedStudyGuidesPage() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const requestedBundle = searchParams.get("bundle");
+  const [sourceBundle, setSourceBundle] = useState<Bundle | null>(null);
   const requestedCourse = searchParams.get("course");
   const requestedLecture = searchParams.get("lecture");
   const requestedResource = searchParams.get("resource");
@@ -89,12 +90,9 @@ export function AdvancedStudyGuidesPage() {
   const [resources, setResources] = useState<Resource[]>([]);
   const [preview, setPreview] = useState<Resource | null>(null);
   const [completedResources, setCompletedResources] = useState<Set<string>>(new Set());
-  const [progress, setProgress] = useState<LectureProgress | null>(null);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadingResources, setLoadingResources] = useState(false);
-  const [loadingProgress, setLoadingProgress] = useState(false);
-  const [savingProgress, setSavingProgress] = useState(false);
   const [openingResource, setOpeningResource] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -134,12 +132,18 @@ export function AdvancedStudyGuidesPage() {
     if (!user) return;
     let active = true;
     setLoading(true);
+    setCourses([]);
+    setSelected(null);
     setError(null);
     void (async () => {
       try {
         const endpoint = user.role === "STUDENT" ? "/bundles/mine" : "/bundles/managed";
         const bundleRows = await request<Bundle[]>(endpoint);
-        const visibleBundles = user.role === "STUDENT" ? bundleRows.filter((bundle) => bundle.status === "PUBLISHED") : bundleRows;
+        const visibleBundles = user.role === "STUDENT"
+          ? bundleRows.filter(bundle => bundle.status === "PUBLISHED" && bundle.accessible !== false && (!requestedBundle || bundle.id === requestedBundle || bundle.slug === requestedBundle))
+          : bundleRows;
+        if (active) setSourceBundle(user.role === "STUDENT" && requestedBundle ? visibleBundles[0] || null : null);
+        if (user.role === "STUDENT" && requestedBundle && !visibleBundles.length) throw new Error("This bundle is not available in your study guides.");
         const results = await Promise.allSettled(visibleBundles.map((bundle) => request<BundleContent>(`/bundles/${bundle.id}/content`)));
         const contents = results.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
         if (!contents.length) {
@@ -166,7 +170,7 @@ export function AdvancedStudyGuidesPage() {
       }
     })();
     return () => { active = false; };
-  }, [request, user]);
+  }, [request, requestedBundle, user]);
 
   useEffect(() => {
     if (!courses.length) return;
@@ -193,7 +197,6 @@ export function AdvancedStudyGuidesPage() {
   useEffect(() => {
     if (!selected) {
       setResources([]);
-      setProgress(null);
       setPreview(null);
       return;
     }
@@ -210,13 +213,6 @@ export function AdvancedStudyGuidesPage() {
       })
       .catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : "Unable to load lecture resources."); })
       .finally(() => { if (active) setLoadingResources(false); });
-    if (user?.role === "STUDENT") {
-      setLoadingProgress(true);
-      void request<LectureProgress>(`/progress/lectures/${selected.id}`)
-        .then((value) => { if (active) setProgress(value); })
-        .catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : "Unable to load lecture progress."); })
-        .finally(() => { if (active) setLoadingProgress(false); });
-    } else setProgress(null);
     return () => { active = false; };
   }, [request, requestedResource, selected, user?.role]);
 
@@ -241,8 +237,6 @@ export function AdvancedStudyGuidesPage() {
     if (!needle) return resources;
     return resources.filter((resource) => `${resource.resourceName} ${resource.description || ""} ${resource.resourceType}`.toLowerCase().includes(needle));
   }, [query, resources]);
-  const availableResources = useMemo(() => resources.filter(resourceAvailable), [resources]);
-  const checkedAvailableResources = availableResources.filter((resource) => completedResources.has(resource.id)).length;
 
   function chooseCourse(id: string) {
     const next = courses.find((item) => item.id === id);
@@ -306,34 +300,14 @@ export function AdvancedStudyGuidesPage() {
     }
   }
 
-  async function updateProgress(value: number) {
-    if (!selected || user?.role !== "STUDENT" || savingProgress) return;
-    setSavingProgress(true);
-    try {
-      const updated = await request<LectureProgress>(`/progress/lectures/${selected.id}`, { method: "PUT", body: { completion_percentage: value, is_completed: value === 100 } });
-      setProgress(updated);
-      notify({ title: value === 100 ? "Lecture completed" : "Progress updated", description: value === 100 ? "Course progress and analytics will reflect this completion." : `${Math.round(Number(updated.completionPercentage))}% complete`, tone: "success", duration: 3000 });
-    } catch (cause) {
-      notify({ title: "Could not update progress", description: cause instanceof Error ? cause.message : undefined, tone: "error" });
-    } finally {
-      setSavingProgress(false);
-    }
-  }
-
-  const completion = Math.round(Number(progress?.completionPercentage || 0));
   const nextIncomplete = allSequence.find((item) => item.lecture.id !== selected?.id && !completedResources.has(`lecture:${item.lecture.id}`));
-  const resourceChecklistLabel = availableResources.length
-    ? `${checkedAvailableResources} of ${availableResources.length} available ${availableResources.length === 1 ? "resource" : "resources"} checked`
-    : resources.length
-      ? "Resource metadata exists, but no usable file has been uploaded yet"
-      : "No resource checklist yet";
 
-  return <ProductShell search="Search lecture guides"><main className="pp-page study-guides-page advanced-guides-page">
-    <header className="pp-title study-guides-title"><div><span className="pp-eyebrow">Bundle curriculum</span><h1>Study Guides</h1><p>Search lectures, preview resources, resume work, and track completion inside your enrolled curriculum.</p></div><div className="guide-header-actions"><button className="pp-button secondary" type="button" onClick={resumeLastResource}><FiPlay /> Resume last resource</button><label className="study-guide-course-select">Course<select value={courseId} onChange={(event) => chooseCourse(event.target.value)} disabled={loading}>{courses.map((item) => <option value={item.id} key={item.id}>{item.courseCode} · {item.courseName}</option>)}</select></label></div></header>
+  return <ProductShell search="Search lecture resources"><main className="pp-page study-guides-page advanced-guides-page">
+    <header className="pp-title study-guides-title"><div><span className="pp-eyebrow">Bundle curriculum</span><h1>Lecture resources</h1><p>Open the files and materials for your course, week, and lecture.</p></div><div className="guide-header-actions"><button className="pp-button secondary" type="button" onClick={resumeLastResource}><FiPlay /> Resume last resource</button><label className="study-guide-course-select">Course<select value={courseId} onChange={(event) => chooseCourse(event.target.value)} disabled={loading}>{courses.map((item) => <option value={item.id} key={item.id}>{item.courseCode} · {item.courseName}</option>)}</select></label></div></header>
 
     {error && <ErrorState description={error} onRetry={() => globalThis.location.reload()} />}
-    {loading ? <PageSkeleton variant="workspace" label="Loading your bundle curriculum" /> : !courses.length ? <EmptyState title="No study guides available" description="Your account does not currently have a published course in an accessible bundle." /> : <>
-      <nav className="workspace-breadcrumb" aria-label="Breadcrumb"><Link href="/bundles">Bundles</Link><span>›</span><button type="button" onClick={() => course && chooseCourse(course.id)}>{course?.courseName}</button>{selectedWeek && <><span>›</span><span>Week {selectedWeek.weekNumber}</span></>}{selected && <><span>›</span><span aria-current="page">{selected.title}</span></>}</nav>
+    {loading ? <PageSkeleton variant="workspace" label="Loading your bundle curriculum" /> : !courses.length ? <EmptyState title="No lecture resources available" description="Your account does not currently have a published course in an accessible bundle." /> : <>
+      <nav className="workspace-breadcrumb" aria-label="Breadcrumb"><Link href={sourceBundle ? `/bundles?bundle=${encodeURIComponent(sourceBundle.slug || sourceBundle.id)}&tab=curriculum` : "/bundles"}>{sourceBundle?.title || "Bundles"}</Link><span>›</span><button type="button" onClick={() => course && chooseCourse(course.id)}>{course?.courseName}</button>{selectedWeek && <><span>›</span><span>Week {selectedWeek.weekNumber}</span></>}{selected && <><span>›</span><span aria-current="page">{selected.title}</span></>}</nav>
       <div className="guide-global-search"><FiSearch /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search lectures or resources" />{query && <button type="button" onClick={() => setQuery("")}><FiX /></button>}</div>
 
       <div className="study-guide-layout">
@@ -342,16 +316,15 @@ export function AdvancedStudyGuidesPage() {
           <div className="guide-expand-actions"><button type="button" onClick={() => setAllWeeks(true)}>Expand all</button><button type="button" onClick={() => setAllWeeks(false)}>Collapse all</button></div>
           {filteredWeeks.length ? filteredWeeks.map((week) => {
             const open = expandedWeeks.has(week.id);
-            return <section className="guide-week" key={week.id}><button className="guide-week-toggle" type="button" onClick={() => toggleWeek(week.id)} aria-expanded={open}><span><small>WEEK {week.weekNumber}</small><strong>{week.title || `Week ${week.weekNumber}`}</strong></span><FiChevronDown className={open ? "expanded" : ""} /></button>{open && <div className="guide-lecture-list">{week.lectures.map((lecture) => <button className={selected?.id === lecture.id ? "active" : ""} type="button" onClick={() => chooseLecture(lecture)} key={lecture.id}><span className="guide-lecture-number">{lecture.lectureNumber}</span><span><strong>{lecture.title}</strong><small>{lecture.description ? "Guide and resources" : "Resources"}</small></span></button>)}</div>}</section>;
+            return <section className="guide-week" key={week.id}><button className="guide-week-toggle" type="button" onClick={() => toggleWeek(week.id)} aria-expanded={open}><span><small>WEEK {week.weekNumber}</small><strong>{week.title || `Week ${week.weekNumber}`}</strong></span><FiChevronDown className={open ? "expanded" : ""} /></button>{open && <div className="guide-lecture-list">{week.lectures.map((lecture) => <button className={selected?.id === lecture.id ? "active" : ""} type="button" onClick={() => chooseLecture(lecture)} key={lecture.id}><span className="guide-lecture-number">{lecture.lectureNumber}</span><span><strong>{lecture.title}</strong><small>{lecture.description ? "Lecture and resources" : "Resources"}</small></span></button>)}</div>}</section>;
           }) : <p className="guide-nav-empty">No lecture matches this search.</p>}
         </aside>
 
         <article className="guide-content">{selected ? <>
           <section className="guide-hero"><span className="guide-hero-icon"><FiBookOpen /></span><div><small>WEEK {selectedWeek?.weekNumber ?? "—"} · LECTURE {selected.lectureNumber}</small><h1>{selected.title}</h1><p>{selected.description || "The instructor has not published a written lecture description yet."}</p></div></section>
 
-          {user?.role === "STUDENT" && <section className="guide-progress-panel" aria-busy={loadingProgress}><div><span className="pp-eyebrow">Your lecture progress</span><h2>{progress?.isCompleted ? "Completed" : `${completion}% complete`}</h2><Progress value={completion} /><small>{resourceChecklistLabel}</small></div>{loadingProgress ? <small>Loading progress…</small> : progress?.isCompleted ? <span className="guide-complete-badge"><FiCheckCircle /> Completed</span> : <div className="guide-progress-actions">{[25, 50, 75, 100].filter((value) => value > completion).map((value) => <button type="button" disabled={savingProgress} onClick={() => void updateProgress(value)} key={value}>{value === 100 ? "Mark complete" : `${value}%`}</button>)}</div>}</section>}
 
-          <section className="guide-resource-section"><div className="guide-section-heading"><div><span className="pp-eyebrow">Published by your instructor</span><h2>Lecture resources</h2></div><span className="guide-resource-total">{filteredResources.length} {filteredResources.length === 1 ? "resource" : "resources"}</span></div>
+          <section className="guide-resource-section"><div className="guide-section-heading"><div><span className="pp-eyebrow">Published by your instructor</span><h2>Files and materials</h2></div><span className="guide-resource-total">{filteredResources.length} {filteredResources.length === 1 ? "resource" : "resources"}</span></div>
             {loadingResources ? <PageSkeleton variant="list" label="Loading lecture resources" /> : filteredResources.length ? <div className="guide-resource-grid">{filteredResources.map((resource) => {
               const complete = completedResources.has(resource.id);
               const available = resourceAvailable(resource);
