@@ -476,3 +476,81 @@ test('academic creation dialog traps keyboard focus and restores its trigger', a
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
 });
+
+test('instructor directory ends at its library and distributes desktop navigation equally', async ({ page }) => {
+  await installApi(page, 'INSTRUCTOR', 'dark');
+  await page.route('**/academic/courses?*', route => route.fulfill({ json: { data: Array.from({ length: 12 }, (_, i) => ({ ...course, id: `course-${i + 1}`, courseName: `${['Cardiovascular Medicine', 'Anatomy', 'Neurology', 'Histology'][i % 4]} ${i + 1}` })), total: 12 } }));
+  await page.goto('/instructor/courses');
+  await expect(page.getByRole('region', { name: 'Courses', exact: true }).getByRole('button')).toHaveCount(12);
+  const library = page.getByRole('navigation', { name: 'Teaching library' });
+  await expect(library.getByRole('link')).toHaveCount(6);
+  await library.scrollIntoViewIfNeeded();
+  const bottomGap = await library.evaluate(node => document.documentElement.scrollHeight - (node.getBoundingClientRect().bottom + scrollY));
+  expect(bottomGap).toBeLessThanOrEqual(2);
+  await expectNoHorizontalOverflow(page);
+  if ((page.viewportSize()?.width || 0) >= 1181) {
+    const widths = await page.getByRole('navigation', { name: 'Primary navigation' }).locator(':scope > a:visible').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().width));
+    expect(widths).toHaveLength(8);
+    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(2);
+  }
+  if (test.info().project.name === 'chromium-desktop') await page.screenshot({ path: test.info().outputPath('refined-course-directory.png'), fullPage: true });
+});
+
+test('lecture resources open in place and keep the selected teaching destination', async ({ page }) => {
+  await installApi(page, 'INSTRUCTOR', 'dark');
+  await page.goto('/instructor/courses');
+  await page.getByRole('button', { name: /Cardiovascular Medicine.*Explore curriculum/ }).click();
+  await page.getByRole('button', { name: /Week 1.*Cardiac foundations/ }).click();
+  await page.getByRole('button', { name: 'Cardiac cycle Published', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Related teaching content' }).getByRole('link', { name: /Resources/ }).click();
+  const manager = page.getByRole('region', { name: 'Lecture resource manager' });
+  await expect(manager).toBeVisible();
+  await expect(page).toHaveURL(/\/instructor\/courses\?/);
+  await expect(manager.getByRole('combobox', { name: 'Course', exact: true })).toHaveValue('course-1');
+  await expect(manager.getByRole('combobox', { name: 'Week', exact: true })).toHaveValue('week-1');
+  await expect(manager.getByRole('combobox', { name: 'Lecture', exact: true })).toHaveValue('lecture-1');
+  await manager.locator('input[type=file]').setInputFiles({ name: 'cardiac-handout.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\npreview\n') });
+  await expect(manager.getByRole('textbox', { name: 'Resource name' })).toHaveValue('cardiac-handout');
+  await expect(manager.getByRole('link', { name: 'Preview file' })).toHaveAttribute('href', /^blob:/);
+  await expectNoHorizontalOverflow(page);
+  if (test.info().project.name === 'chromium-desktop') {
+    await manager.locator('.resource-managed-list article').first().scrollIntoViewIfNeeded();
+    await page.screenshot({ path: test.info().outputPath('refined-lecture-resources.png'), fullPage: true });
+  }
+  await page.getByRole('button', { name: 'Close lecture resources' }).click();
+  await expect(manager).not.toBeVisible();
+  await page.getByRole('navigation', { name: 'Related teaching content' }).getByRole('link', { name: /Resources/ }).click();
+  await expect(manager.getByRole('textbox', { name: 'Resource name' })).toHaveValue('cardiac-handout');
+});
+
+test('bundle builder previews paid access, preserves errors and opens saved draft setup', async ({ page }) => {
+  await installApi(page, 'INSTRUCTOR', 'dark');
+  let rejectSave = true;
+  let body: Record<string, unknown> | null = null;
+  await page.route('**/api/v1/bundles', async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    body = route.request().postDataJSON();
+    return route.fulfill({ status: rejectSave ? 409 : 201, json: rejectSave ? { message: 'Choose a unique bundle link.' } : { id: 'bundle-1' } });
+  });
+  await page.route('**/bundles/bundle-1/management', route => route.fulfill({ json: {
+    bundle: { id: 'bundle-1', title: 'Cardiac essentials', status: 'DRAFT', isFree: false, priceAmount: '250', priceCurrency: 'EGP', availableUntil: null },
+    courses: [], tests: [], instructors: { assigned: [], available: [] }, students: { enrollments: [], available: [] },
+  } }));
+  await page.goto('/bundles?create=1');
+  await page.getByRole('textbox', { name: 'Title', exact: true }).fill('Cardiac essentials');
+  await page.getByRole('radio', { name: /Paid access/ }).check();
+  await page.getByRole('spinbutton', { name: 'Price', exact: true }).fill('250');
+  const preview = page.getByRole('complementary', { name: 'Bundle preview' });
+  await expect(preview.getByRole('heading', { name: 'Cardiac essentials' })).toBeVisible();
+  await expect(preview).toContainText('EGP 250');
+  await expectNoHorizontalOverflow(page);
+  if (test.info().project.name === 'chromium-desktop') await page.screenshot({ path: test.info().outputPath('refined-bundle-builder.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Create draft', exact: true }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Choose a unique bundle link.' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('Cardiac essentials');
+  expect(body).toMatchObject({ title: 'Cardiac essentials', slug: 'cardiac-essentials', is_free: false, price_amount: 250, price_currency: 'EGP' });
+  rejectSave = false;
+  await page.getByRole('button', { name: 'Create draft', exact: true }).click();
+  await expect(page).toHaveURL(url => url.pathname === '/bundles' && url.searchParams.get('bundle_id') === 'bundle-1' && url.searchParams.get('manage') === '1');
+  await expect(page.getByRole('button', { name: 'Access & settings', exact: true })).toBeVisible();
+});
