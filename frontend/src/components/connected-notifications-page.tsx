@@ -34,7 +34,9 @@ function inboxGroup(dateValue: string) {
 }
 
 export function ConnectedNotificationsPage() {
-  const { request } = useAuth();
+  const { request, user } = useAuth();
+  const isAdmin = user?.role === "SYSTEM_ADMIN";
+  const [inspectedId, setInspectedId] = useState<string | null>(null);
   const { notify } = useUx();
   const [items, setItems] = useState<Notification[]>([]);
   const [filter, setFilter] = useState<Filter>("ALL");
@@ -186,7 +188,8 @@ export function ConnectedNotificationsPage() {
   const unread = items.filter((item) => item.status === "UNREAD").length;
   const allVisibleSelected = visible.length > 0 && visible.every((item) => selected.has(item.id));
 
-  return <ProductShell><main className="pp-page notifications-complete-page">
+  const inspected = items.find(item => item.id === inspectedId);
+  return <ProductShell><main className={`pp-page notifications-complete-page ${isAdmin ? "admin-inbox" : ""}`}>
     <div className="pp-title"><div><h1>Notifications</h1><p>Your personal notification inbox, with {unread} unread.</p></div><button className="pp-button secondary" disabled={!unread || busy} onClick={() => void readAll()}><FiCheck /> Mark all read</button></div>
 
     <div className="notification-filters" role="group" aria-label="Notification filter">
@@ -197,10 +200,11 @@ export function ConnectedNotificationsPage() {
 
     {selected.size > 0 && <section className="notification-bulk-bar" aria-label="Bulk notification actions"><b>{selected.size} selected</b><button type="button" disabled={busy} onClick={() => void markSelectedRead()}><FiCheck /> Mark read</button><button type="button" disabled={busy} onClick={() => removeMany(items.filter((item) => selected.has(item.id)))}><FiTrash2 /> Delete</button><button type="button" onClick={() => setSelected(new Set())}><FiX /> Cancel</button></section>}
 
+    <div className={isAdmin ? "admin-inbox-layout" : undefined}><div>
     {loading ? <PageSkeleton variant="list" label="Loading notifications" /> : error ? <ErrorState description={error} onRetry={() => void load()} /> : !visible.length ? <EmptyState title={filter === "UNREAD" ? "No unread notifications" : "You are all caught up"} description={filter === "UNREAD" ? "New messages will appear here when they arrive." : "No notifications exist for this account."} /> : <div className="notification-groups">{["Today", "This week", "Earlier"].filter((group) => grouped[group]?.length).map((group) => <section key={group}><h2>{group}</h2><div className="notebook-rows">{grouped[group].map((item) => <article
       className={`pp-panel notification-row ${item.status === "UNREAD" ? "active" : ""} ${selected.has(item.id) ? "selected" : ""}`}
       key={item.id}
-      onClick={() => void read(item)}
+      onClick={() => { if (isAdmin) setInspectedId(item.id); void read(item); }}
       onPointerDown={(event) => { swipeStart.current = { id: item.id, x: event.clientX, y: event.clientY }; }}
       onPointerUp={(event) => {
         const start = swipeStart.current;
@@ -212,7 +216,8 @@ export function ConnectedNotificationsPage() {
       }}
     >
       <button className="notification-select" type="button" aria-label={`${selected.has(item.id) ? "Deselect" : "Select"} ${item.title}`} onClick={(event) => { event.stopPropagation(); toggleSelected(item.id); }}>{selected.has(item.id) ? <FiCheckSquare /> : <FiSquare />}</button>
-      <div className="notification-row-content"><small>{item.notification_type.replaceAll("_", " ")} · {new Date(item.created_at).toLocaleString()}</small><h2>{item.title}</h2><p>{item.message}</p>{item.creator && <small>From {item.creator.full_name}</small>}<div>{item.target_url ? <Link className="pp-button secondary" href={item.target_url} onClick={() => void read(item)}>Open</Link> : <span className="notification-no-target">No linked destination</span>}<button className="pp-button secondary" onClick={(event) => { event.stopPropagation(); removeMany([item]); }}><FiTrash2 /> Delete</button></div></div>
+      <div className="notification-row-content"><small>{item.notification_type.replaceAll("_", " ")} · {new Date(item.created_at).toLocaleString()}</small><h2>{isAdmin ? <button type="button" className="admin-person-button" aria-pressed={inspectedId === item.id} onClick={(event) => { event.stopPropagation(); setInspectedId(item.id); void read(item); }}>{item.title}</button> : item.title}</h2><p>{item.message}</p>{item.creator && <small>From {item.creator.full_name}</small>}<div>{item.target_url ? <Link className="pp-button secondary" href={item.target_url} onClick={() => void read(item)}>Open</Link> : <span className="notification-no-target">No linked destination</span>}<button className="pp-button secondary" onClick={(event) => { event.stopPropagation(); removeMany([item]); }}><FiTrash2 /> Delete</button></div></div>
     </article>)}</div></section>)}</div>}
+    </div>{isAdmin && <aside className="pp-panel admin-inbox-detail" aria-label="Notification details">{inspected ? <><header><h2>{inspected.title}</h2><button type="button" className="pp-button secondary" aria-label="Close notification details" onClick={() => setInspectedId(null)}><FiX/></button></header><small>{inspected.notification_type.replaceAll("_"," ")} · {new Date(inspected.created_at).toLocaleString()}</small><p>{inspected.message}</p>{inspected.creator && <p>From {inspected.creator.full_name}</p>}{inspected.target_url && <Link className="pp-button secondary" href={inspected.target_url} onClick={() => void read(inspected)}>Open related workspace</Link>}</> : <><h2>Notification details</h2><p>Select a notification to inspect its message and related workspace.</p></>}</aside>}</div>
   </main></ProductShell>;
 }
