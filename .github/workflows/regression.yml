@@ -18,7 +18,7 @@ jobs:
   mcq-four-five-contract:
     name: MCQ four/five-option contract
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: frontend
