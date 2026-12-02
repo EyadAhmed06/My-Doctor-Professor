@@ -37,3 +37,19 @@
 .admin-workspace-shell .admin-account-detail footer {padding:16px;display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid var(--p-line)}
 @media(max-width:850px){.admin-workspace-shell .advanced-admin-users .role-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.admin-workspace-shell .advanced-admin-users .role-filters{grid-template-columns:1fr}.admin-workspace-shell .admin-account-detail dl{grid-template-columns:1fr;gap:6px}.admin-workspace-shell .admin-account-detail dd{margin-bottom:10px}}
+
+.admin-workspace-shell .admin-settings-page .settings-section-nav button {display:flex;align-items:center;gap:10px;text-align:start;width:100%;padding:12px;border:1px solid transparent;border-radius:8px;background:none;color:var(--p-text);cursor:pointer;font:inherit}
+.admin-workspace-shell .admin-settings-page .settings-section-nav button[aria-pressed=true] {background:var(--p-panel2);border-color:var(--p-line);color:var(--p-teal)}
+.admin-workspace-shell .admin-settings-profile .settings-v2-content > :not(#profile),
+.admin-workspace-shell .admin-settings-security .settings-v2-content > :not(#security),
+.admin-workspace-shell .admin-settings-appearance .settings-v2-content > :not(#appearance) {display:none}
+.admin-workspace-shell .admin-inbox-layout {display:grid;grid-template-columns:minmax(0,1.4fr) minmax(240px,1fr);gap:16px;align-items:start}
+.admin-workspace-shell .admin-inbox-detail {min-width:0;position:sticky;top:90px;overflow-wrap:anywhere}
+.admin-workspace-shell .admin-inbox-detail header {display:flex;justify-content:space-between;align-items:start;gap:8px}
+.admin-workspace-shell .admin-inbox-detail h2 {font-size:19px;font-family:inherit}
+.admin-workspace-shell .admin-inbox-detail p {white-space:pre-wrap}
+.admin-workspace-shell .admin-inbox .notification-row {padding:12px;min-height:0}
+.admin-workspace-shell .admin-inbox .notification-row-content h2 {font-size:15px;font-family:inherit}
+.admin-workspace-shell .admin-inbox .notification-row-content > p {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.admin-workspace-shell .admin-inbox .notification-row-content {min-width:0;overflow-wrap:anywhere}
+@media(max-width:950px){.admin-workspace-shell .admin-inbox-layout{grid-template-columns:minmax(0,1fr)}.admin-workspace-shell .admin-inbox-detail{position:static;grid-row:1}}
