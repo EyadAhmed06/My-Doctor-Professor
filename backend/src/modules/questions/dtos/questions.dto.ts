@@ -61,6 +61,7 @@ export class UpdateQuestionDto {
 export class QuestionQueryDto {
   @IsOptional() @BooleanQuery() @IsBoolean() has_explanation?: boolean;
   @IsOptional() @IsUUID() course_id?: string;
+  @IsOptional() @IsUUID() week_id?: string;
   @IsOptional() @IsUUID() lecture_id?: string;
   @IsOptional() @IsUUID() topic_id?: string;
   @IsOptional() @IsEnum(QuestionType) question_type?: QuestionType;

@@ -1,5 +1,2 @@
-import { InstructorDashboardPage } from "@/components/instructor-dashboard-page";
-
-export default function Page() {
-  return <InstructorDashboardPage />;
-}
+import { InstructorTeachingWorkspace } from "@/components/instructor-teaching-workspace";
+export default function Page() { return <InstructorTeachingWorkspace />; }

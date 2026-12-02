@@ -1,4 +1,5 @@
 "use client";
+import { useTeachingScope } from "./teaching-scope";
 
 import Link from "next/link";
 import { DragEvent, FormEvent, useCallback, useEffect, useState } from "react";
@@ -64,9 +65,11 @@ const empty = {
 
 export function InstructorEssayCaseStudio() {
   const { request } = useAuth();
+  const { scope, ready, updateScope } = useTeachingScope();
   const { notify } = useUx();
   const [courses, setCourses] = useState<Course[]>([]);
   const [courseId, setCourseId] = useState("");
+  useEffect(() => { if (ready && scope.course_id) setCourseId(scope.course_id); }, [ready, scope.course_id]);
   const [curriculum, setCurriculum] = useState<Curriculum | null>(null);
   const [form, setForm] = useState(empty);
   const [editing, setEditing] = useState(false);
@@ -82,7 +85,7 @@ export function InstructorEssayCaseStudio() {
   useEffect(() => {
     request<Course[]>("/essay-cases/courses").then((items) => {
       setCourses(items);
-      setCourseId(items[0]?.id || "");
+      setCourseId(current => current || new URLSearchParams(window.location.search).get("course_id") || items[0]?.id || "");
     });
   }, [request]);
 
@@ -248,7 +251,7 @@ export function InstructorEssayCaseStudio() {
 
         <label className="essay-course-select">
           Course
-          <select value={courseId} onChange={(event) => setCourseId(event.target.value)}>
+          <select value={courseId} onChange={(event) => { setCourseId(event.target.value); updateScope({ course_id: event.target.value }); }}>
             {courses.map((course) => (
               <option key={course.id} value={course.id}>
                 {course.courseCode} · {course.courseName}
@@ -258,7 +261,7 @@ export function InstructorEssayCaseStudio() {
         </label>
 
         <div className={`instructor-case-weeks ${moving ? "is-moving" : ""}`}>
-          {curriculum?.weeks.map((week, weekIndex) => (
+          {curriculum?.weeks.map((week, weekIndex) => (!scope.week_id || week.id === scope.week_id) && (
             <Panel
               key={week.id}
               title={`Week ${week.weekNumber}${week.title ? ` · ${week.title}` : ""}`}

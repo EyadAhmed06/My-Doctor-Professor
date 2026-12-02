@@ -74,7 +74,7 @@ describe('question access security', () => {
       page: 1,
       limit: 20,
       course_id: '55555555-5555-4555-8555-555555555555',
-      lecture_id: '66666666-6666-4666-8666-666666666666',
+      lecture_id: '66666666-6666-4666-8666-666666666666', week_id: '77777777-7777-4777-8777-777777777777',
       has_explanation: false,
     }, {
       userId: '33333333-3333-4333-8333-333333333333',
@@ -87,6 +87,7 @@ describe('question access security', () => {
     expect(builder.andWhere).toHaveBeenCalledWith('course.id = :courseId', {
       courseId: '55555555-5555-4555-8555-555555555555',
     });
+    expect(builder.andWhere).toHaveBeenCalledWith('week.id = :weekId', { weekId: '77777777-7777-4777-8777-777777777777' });
     expect(builder.andWhere).toHaveBeenCalledWith('lecture.id = :lectureId', {
       lectureId: '66666666-6666-4666-8666-666666666666',
     });

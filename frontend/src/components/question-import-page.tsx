@@ -1,7 +1,8 @@
 "use client";
+import { useTeachingScope } from "./teaching-scope";
 
 import Link from "next/link";
-import { FormEvent, memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { FormEvent, memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
   FiAlertTriangle,
   FiArrowLeft,
@@ -520,6 +521,8 @@ const CandidateEditor = memo(function CandidateEditor({
 
 export function QuestionImportPage() {
   const { user, loading: authLoading, request } = useAuth();
+  const { scope, ready } = useTeachingScope();
+  const contextApplied = useRef(false);
   const { notify } = useUx();
   const [courses, setCourses] = useState<Course[]>([]);
   const [courseId, setCourseId] = useState("");
@@ -555,6 +558,16 @@ export function QuestionImportPage() {
   }, [request, user]);
 
   useEffect(() => { void loadCourses(); }, [loadCourses]);
+
+  useEffect(() => {
+    if (!ready || contextApplied.current || user?.role !== "INSTRUCTOR") return;
+    if (!scope.course_id) { contextApplied.current = true; return; }
+    let active = true;
+    void request<Course>(`/academic/courses/${scope.course_id}`).then(value => {
+      if (active) { contextApplied.current = true; setCourseId(scope.course_id); setCourse(value); setTopicId(scope.topic_id); }
+    }).catch(cause => setError(cause instanceof Error ? cause.message : "Unable to load teaching context."));
+    return () => { active = false; };
+  }, [ready, scope.course_id, scope.topic_id, request, user?.role]);
 
   async function chooseCourse(id: string) {
     setCourseId(id);

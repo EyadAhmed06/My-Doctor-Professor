@@ -1,4 +1,5 @@
 "use client";
+import { useTeachingScope } from "./teaching-scope";
 
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -69,6 +70,8 @@ function normalizedSubject(value: string) {
 
 export function EssayQuestionImportPage() {
   const { user, loading: authLoading, request } = useAuth();
+  const { scope, ready } = useTeachingScope();
+  const contextApplied = useRef(false);
   const { notify } = useUx();
   const [savedSessions, setSavedSessions] = useState<EssaySessionSummary[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -192,6 +195,16 @@ export function EssayQuestionImportPage() {
     setLoading(false);
   },[request,user]);
   useEffect(()=>{void load()},[load]);
+  useEffect(() => {
+    if (!ready || contextApplied.current || user?.role !== "INSTRUCTOR") return;
+    if (!scope.course_id) { contextApplied.current = true; return; }
+    let active = true;
+    void request<Course>(`/academic/courses/${scope.course_id}`).then(value => {
+      if (active) { contextApplied.current = true; setCourseId(scope.course_id); setCourse(value); setGlobalTopicId(scope.topic_id); }
+    }).catch(cause => setError(cause instanceof Error ? cause.message : "Unable to load teaching context."));
+    return () => { active = false; };
+  }, [ready, scope.course_id, scope.topic_id, request, user?.role]);
+
   async function chooseCourse(id:string){setCourseId(id);setCourse(null);setGlobalTopicId("");setGroupTopics({});setCaseWeeks({}); if(!id)return; try{setCourse(await request<Course>(`/academic/courses/${id}`));}catch(c){setError(c instanceof Error?c.message:"Unable to load course structure.")}}
 
   async function fetchSavedSession(id:string): Promise<EssaySessionInspection> {

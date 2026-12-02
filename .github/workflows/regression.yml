@@ -242,12 +242,13 @@ jobs:
           if-no-files-found: error
 
   playwright-shards:
-    needs: [browser-build, focused-assessment, focused-workflows, webkit-logout-fast-gate]
+    needs: [browser-build]
     name: Browser / ${{ matrix.project }} / shard ${{ matrix.shard }} of ${{ matrix.shards }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
+      max-parallel: 10
       matrix: ${{ fromJSON(needs.browser-build.outputs.matrix) }}
     defaults:
       run:

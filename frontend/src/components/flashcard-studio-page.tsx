@@ -1,4 +1,5 @@
 "use client";
+import { useTeachingScope } from "./teaching-scope";
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { FiEdit3, FiPlus, FiRefreshCw, FiTrash2, FiX } from "react-icons/fi";
@@ -61,6 +62,7 @@ function Modal({ title, open, onClose, children }: { title: string; open: boolea
 
 export function FlashcardStudioPage({ admin = false }: { admin?: boolean }) {
   const { user, request } = useAuth();
+  const { scope } = useTeachingScope();
   const { notify, confirm } = useUx();
   const [decks, setDecks] = useState<Deck[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
@@ -78,7 +80,9 @@ export function FlashcardStudioPage({ admin = false }: { admin?: boolean }) {
   const [scopeLoading, setScopeLoading] = useState(false);
   const [cardForm, setCardForm] = useState(initialCardForm);
 
-  const selected = useMemo(() => decks.find((deck) => deck.id === selectedId) || null, [decks, selectedId]);
+  const visibleDecks = decks.filter(deck => admin || ((!scope.course_id || deck.courseId === scope.course_id || deck.course?.id === scope.course_id) && (!scope.week_id || !deck.weekId || deck.weekId === scope.week_id) && (!scope.lecture_id || !deck.lectureId || deck.lectureId === scope.lecture_id)));
+  const selected = useMemo(() => visibleDecks.find((deck) => deck.id === selectedId) || null, [visibleDecks, selectedId]);
+  useEffect(() => { if (!visibleDecks.some(deck => deck.id === selectedId)) setSelectedId(visibleDecks[0]?.id || null); }, [visibleDecks, selectedId]);
   const scopeWeeks = scopeCourse?.weeks || [];
   const scopeWeek = scopeWeeks.find((week) => week.id === deckForm.week_id);
   const scopeLectures = scopeWeek?.lectures || [];
@@ -246,9 +250,9 @@ export function FlashcardStudioPage({ admin = false }: { admin?: boolean }) {
   if (user && user.role === "STUDENT") return <ProductShell><main className="pp-page"><Panel title="Instructor access required"><p>This workspace is available to instructors and system administrators.</p></Panel></main></ProductShell>;
 
   return <ProductShell search="Search decks and cards"><main className="pp-page role-workspace">
-    <div className="pp-title hero role-heading"><div><small className="page-eyebrow">{admin ? "ADMIN · FLASHCARD CONTROL" : "INSTRUCTOR · FLASHCARD STUDIO"}</small><h1>Flashcard studio</h1><p>Define where a deck belongs academically, then control how bundle entitlement distributes it.</p></div><div className="role-heading-actions"><button className="pp-button secondary" type="button" onClick={() => void load()}><FiRefreshCw /> Refresh</button><button className="pp-button" type="button" onClick={() => { setEditingDeck(null); setDeckForm(initialDeckForm); setDeckOpen(true); }}><FiPlus /> New deck</button></div></div>
+    <div className="pp-title hero role-heading"><div><small className="page-eyebrow">{admin ? "ADMIN · FLASHCARD CONTROL" : "INSTRUCTOR · FLASHCARD STUDIO"}</small><h1>Flashcard studio</h1><p>Define where a deck belongs academically, then control how bundle entitlement distributes it.</p></div><div className="role-heading-actions"><button className="pp-button secondary" type="button" onClick={() => void load()}><FiRefreshCw /> Refresh</button><button className="pp-button" type="button" onClick={() => { setEditingDeck(null); setDeckForm({ ...initialDeckForm, course_id: scope.course_id, week_id: scope.week_id, lecture_id: scope.lecture_id, scope_type: scope.lecture_id ? "LECTURE" : scope.week_id ? "WEEK" : "COURSE" }); setDeckOpen(true); }}><FiPlus /> New deck</button></div></div>
     {loading ? <Panel><PageSkeleton variant="list" label="Loading flashcard studio" /></Panel> : <div className="role-master-detail">
-      <aside className="role-master-list"><header><b>{decks.length}</b><small>DECKS</small></header>{decks.map((deck) => <button className={selectedId === deck.id ? "active" : ""} type="button" key={deck.id} onClick={() => setSelectedId(deck.id)}><div><b>{deck.title}</b><small>{deckScope(deck)}</small></div><Status published={deck.isPublished} /></button>)}</aside>
+      <aside className="role-master-list"><header><b>{visibleDecks.length}</b><small>DECKS</small></header>{visibleDecks.map((deck) => <button className={selectedId === deck.id ? "active" : ""} type="button" key={deck.id} onClick={() => setSelectedId(deck.id)}><div><b>{deck.title}</b><small>{deckScope(deck)}</small></div><Status published={deck.isPublished} /></button>)}</aside>
       <section className="role-detail">{selected ? <><Panel className="role-course-hero"><div><Status published={selected.isPublished} /><h2>{selected.title}</h2><p>{selected.description || "No deck description."}</p><small className="deck-scope-badge">{deckScope(selected)}</small></div><div className="role-hero-actions"><button className="pp-button secondary" type="button" onClick={() => beginDeckEdit(selected)}><FiEdit3 /> Edit deck</button><button className="pp-button secondary" type="button" disabled={selected.isPublished} onClick={() => void removeDeck(selected)}>Delete deck</button><button className="pp-button" type="button" onClick={beginCardCreate}><FiPlus /> Add card</button><button className="pp-button secondary" disabled={saving} type="button" onClick={() => void toggleDeck(selected)}>{selected.isPublished ? "Return to Draft" : "Publish deck"}</button></div></Panel><FlashcardDistributionControl deckId={selected.id} published={selected.isPublished}/>
         {cardsLoading ? <Panel><PageSkeleton variant="list" label="Loading deck cards" /></Panel> : cards.length ? <div className="role-card-grid">{cards.map((card) => <Panel className="role-flashcard" key={card.id}><header><span><button type="button" onClick={() => beginCardEdit(card)}><FiEdit3 /> Edit</button><button className="danger" type="button" aria-label={`Delete ${card.title}`} onClick={() => void removeCard(card)}><FiTrash2 /></button></span></header><h3>{card.title}</h3><div><small>FRONT</small><p>{card.frontContent}</p></div><div><small>BACK</small><p>{card.backContent}</p></div></Panel>)}</div> : <Panel title="No cards in this deck"><p>Add the first teaching card, then publish the deck when it is complete.</p><button className="pp-button" type="button" onClick={beginCardCreate}><FiPlus /> Add card</button></Panel>}
       </> : <Panel title="Select a deck"><p>Choose a deck to manage its scope, availability, publication, and cards.</p></Panel>}</section>

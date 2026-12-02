@@ -6,7 +6,7 @@ The Browser Regression workflow retains the existing focused contracts and split
 
 1. The shared build job collects the complete suite and every shard. It compares actual test identities and rejects omissions, duplicates, unexpected tests, unsupported browser installers, or empty shards. It produces the matrix from the configured Playwright projects.
 2. The production frontend is built once, with `NEXT_PUBLIC_API_URL=/api/v1`. Its standalone server and static assets are transferred as one tar archive so hidden files, modes, and symlinks survive artifact storage.
-3. The shards wait for the same three prerequisite fast gates as the previous full suite. Each installs its own browser engine, restores that exact build, and runs `playwright test --project=… --shard=…`.
+3. The shards wait only for the shared build and may run alongside the focused contracts, with `max-parallel: 10`. A slow or failed focused contract does not suppress shard execution; the final aggregate still requires every focused contract to succeed. Each shard installs its own browser engine, restores that exact build, and runs `playwright test --project=… --shard=…`.
 4. `fail-fast: false` allows the remaining shards to finish even if one fails. Each shard uploads a uniquely named blob report and retains failure evidence.
 5. The final job keeps the existing **Full browser regression** check name. It merges the blob reports into one HTML artifact and requires the build, all shards, and all focused contracts to succeed. Failure, cancellation, or a skipped prerequisite blocks success.
 

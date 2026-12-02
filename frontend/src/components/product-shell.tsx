@@ -1,6 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import type { IconType } from "react-icons";
+import { scopedTeachingHref, teachingDestinations, useTeachingScope } from "./teaching-scope";
+import { TeachingContextBar } from "./teaching-context-bar";
+import "./instructor-workspace.css";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -35,7 +39,7 @@ import { useUx } from "./ux-provider";
 import { useWorkspaceContinuity } from "./workspace-continuity";
 import "./content-protection.css";
 
-type NavItem = { label: string; href: string };
+type NavItem = { label: string; href: string; Icon?: IconType };
 type NotificationPreview = {
   id: string;
   title: string;
@@ -60,16 +64,7 @@ const studentNav: NavItem[] = [
   { label: "Study Plan", href: "/study-plan" },
 ];
 
-const instructorNav: NavItem[] = [
-  { label: "Overview", href: "/instructor" },
-  { label: "Courses", href: "/instructor/courses" },
-  { label: "Resources", href: "/resources/upload" },
-  { label: "Questions", href: "/instructor/questions" },
-  { label: "Essay Cases", href: "/instructor/essay-cases" },
-  { label: "Assessments", href: "/instructor/assessments" },
-  { label: "Flashcards", href: "/instructor/flashcards" },
-  { label: "Bundles", href: "/bundles" },
-];
+const instructorNav: NavItem[] = teachingDestinations.map(item => ({ label: item.label, href: item.href, Icon: item.Icon }));
 
 const adminNav: NavItem[] = [
   { label: "Overview", href: "/admin" },
@@ -112,6 +107,7 @@ function isEditableTarget(target: EventTarget | null) {
 
 export function ProductShell({ children, search = "Search cases, topics, or concepts" }: { children: React.ReactNode; search?: string }) {
   const path = usePathname();
+  const { scope: teachingScope } = useTeachingScope();
   const router = useRouter();
   const { translate, locale } = useLocale();
   const { startNavigation, notify, confirm, achievements } = useUx();
@@ -315,7 +311,8 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
 
   const avatar = <span className="avatar-fallback">{profileImage ? <img src={profileImage} alt="" /> : initials}</span>;
 
-  return <div className="product-app">
+  const teaching = user.role === "INSTRUCTOR" && (path.startsWith("/instructor") || path === "/bundles" || path === "/resources/upload");
+  return <div className={teaching ? "product-app instructor-teaching-shell" : "product-app"}>
     <a className="pp-skip-to-content" href="#workspace-main">{translate("Skip to main content")}</a>
     {user.role === "STUDENT" && <div className="student-content-watermark" aria-hidden="true">
       <span>{user.forensic_code || user.id}</span>
@@ -327,7 +324,7 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
       {open && <button className="pp-mobile-overlay" type="button" aria-label={translate("Close navigation")} onClick={() => setOpen(false)} />}
       <nav id="product-navigation" className={open ? "open" : ""} style={open ? { display: "flex", visibility: "visible", transform: "translateX(0)", pointerEvents: "auto" } : undefined} aria-label="Primary navigation">
         <button className="pp-nav-close" type="button" onClick={() => setOpen(false)} aria-label={translate("Close menu")}><FiX /></button>
-        {nav.map(item => <Link key={item.href} prefetch={true} aria-current={isNavActive(path, item.href) ? "page" : undefined} className={isNavActive(path, item.href) ? "active" : ""} href={item.href} onClick={() => { if (path !== item.href) startNavigation(); if (open) setOpen(false); }}>{translate(item.label)}</Link>)}
+        {nav.map(item => <Link key={item.href} prefetch={true} aria-current={isNavActive(path, item.href) ? "page" : undefined} className={isNavActive(path, item.href) ? "active" : ""} href={user.role === "INSTRUCTOR" ? scopedTeachingHref(item.href, teachingScope) : item.href} onClick={() => { if (path !== item.href) startNavigation(); if (open) setOpen(false); }}>{item.Icon && <item.Icon aria-hidden="true" />}<span>{translate(item.label)}</span></Link>)}
         {!nav.some(item => item.href === "/notifications") && <Link className={`pp-mobile-nav-link${path.startsWith("/notifications") ? " active" : ""}`} href="/notifications" prefetch={true} onClick={() => setOpen(false)}>{translate("Notifications")}{unread > 0 && <span>{unread > 99 ? "99+" : unread}</span>}</Link>}
         {!nav.some(item => item.href === "/settings") && <Link href="/settings" prefetch={true} className={path.startsWith("/settings") ? "active" : ""} onClick={() => { if (open) setOpen(false); }}>{translate("Settings")}</Link>}
         <div className="pp-mobile-tools" aria-label={translate("Workspace tools")}>
@@ -360,7 +357,7 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
         </div>
       </div>
     </header>
-    <WorkspaceBreadcrumbs path={path} role={user.role} />
+    {teaching ? <TeachingContextBar /> : <WorkspaceBreadcrumbs path={path} role={user.role} />}
     {user.role !== "INSTRUCTOR" && <RoleWorkflowCoach path={path} role={user.role} />}
     <div id="workspace-main" className="phase5-workspace-main" tabIndex={-1}>{children}</div>
     <PhaseFiveMilestones path={path} role={user.role} />
