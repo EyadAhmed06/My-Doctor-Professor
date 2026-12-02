@@ -490,8 +490,8 @@ test('instructor directory ends at its library and distributes desktop navigatio
   expect(bottomGap).toBeLessThanOrEqual(2);
   await expectNoHorizontalOverflow(page);
   if ((page.viewportSize()?.width || 0) >= 1181) {
-    const widths = await page.getByRole('navigation', { name: 'Primary navigation' }).locator(':scope > a:visible').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().width));
-    expect(widths).toHaveLength(8);
+    const widths = await page.getByRole('navigation', { name: 'Primary navigation' }).locator(':scope > a:visible, :scope > details:visible').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().width));
+    expect(widths).toHaveLength(5);
     expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(2);
   }
   if (test.info().project.name === 'chromium-desktop') await page.screenshot({ path: test.info().outputPath('refined-course-directory.png'), fullPage: true });
