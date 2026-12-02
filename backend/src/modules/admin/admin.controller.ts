@@ -24,6 +24,7 @@ import { UserRole } from '../users/entities/user.entity';
 import { AdminService } from './admin.service';
 import {
   AdminUserQueryDto,
+  ApproveDeviceRequestDto,
   CreateManagedUserDto,
   ImportUsersDto,
   StatisticsQueryDto,
@@ -149,11 +150,12 @@ export class AdminController {
 
   @Post('users/:userId/device-requests/:requestId/approve')
   approveUserDeviceRequest(
+    @Body() dto: ApproveDeviceRequestDto,
     @Param('userId', uuid) userId: string,
     @Param('requestId', uuid) requestId: string,
     @CurrentUser() actor: AuthenticatedUser,
   ) {
-    return this.admin.approveUserDeviceRequest(userId, requestId, actor);
+    return this.admin.approveUserDeviceRequest(userId, requestId, actor, false, dto?.replace_device_id);
   }
 
   @Post('users/:userId/device-requests/:requestId/reject')

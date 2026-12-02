@@ -1,7 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,ArrayMinSize,IsArray,IsBoolean,IsEmail,IsEnum,IsInt,
-  IsNotEmpty,IsOptional,IsPhoneNumber,IsString,Matches,Max,MaxLength,
+  IsNotEmpty,IsOptional,IsUUID,IsPhoneNumber,IsString,Matches,Max,MaxLength,
   Min,MinLength,ValidateIf,ValidateNested,
 } from 'class-validator';
 import { UserRole, UserStatus } from '../../users/entities/user.entity';
@@ -104,4 +104,8 @@ export class BootstrapAccountsDto {
  @ValidateNested() @Type(()=>BootstrapAdminDto) admin:BootstrapAdminDto;
  @ValidateNested() @Type(()=>BootstrapInstructorDto) instructor:BootstrapInstructorDto;
  @ValidateNested() @Type(()=>BootstrapStudentDto) student:BootstrapStudentDto;
+}
+
+export class ApproveDeviceRequestDto {
+ @IsOptional() @IsUUID('4') replace_device_id?: string;
 }

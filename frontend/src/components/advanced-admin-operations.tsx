@@ -230,6 +230,7 @@ export function AdvancedAdminUsersPage() {
   const [deviceUser, setDeviceUser] = useState<ManagedUser | null>(null);
   const [deviceAccess, setDeviceAccess] = useState<DeviceAccessOverview | null>(null);
   const [deviceAccessLoading, setDeviceAccessLoading] = useState(false);
+  const [replacementDevices, setReplacementDevices] = useState<Record<string, string>>({});
   const fileInput = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -306,6 +307,7 @@ export function AdvancedAdminUsersPage() {
   async function openDeviceAccess(target: ManagedUser) {
     if (target.role !== "STUDENT") return;
     setDeviceUser(target);
+    setReplacementDevices({});
     setDeviceAccess(null);
     setDeviceAccessLoading(true);
     try {
@@ -330,20 +332,28 @@ export function AdvancedAdminUsersPage() {
     }
   }
 
-  async function approveDeviceRequest(requestId: string, addSecondDevice = false) {
-    if (!deviceUser || busy) return;
+  async function approveDeviceRequest(requestId: string) {
+    if (!deviceUser || !deviceAccess || busy) return;
+    const active = deviceAccess.devices.filter(device => device.status === "ACTIVE");
+    const targetId = replacementDevices[requestId] || (active.length === 1 ? active[0].id : "");
+    const target = active.find(device => device.id === targetId);
+    if (active.length && !target) {
+      notify({ title: "Choose a device to replace", tone: "error" });
+      return;
+    }
     const accepted = await confirm({
-      title: addSecondDevice ? "Approve second device?" : "Approve replacement device?",
-      description: addSecondDevice ? `Allow ${deviceUser.full_name} to use two approved devices simultaneously. The existing device stays signed in.` : `This will make the requested device the only trusted device for ${deviceUser.full_name}. The current trusted device and all active sessions will be revoked immediately.`,
-      confirmLabel: addSecondDevice ? "Approve second device" : "Approve & replace",
+      title: target ? "Replace selected device?" : "Approve device?",
+      description: target ? `Replace ${target.device_label || target.client_device_id} for ${deviceUser.full_name}. Only that device will be signed out. The other trusted device keeps access.` : `Approve the requested device for ${deviceUser.full_name}. The account allows two trusted devices.`,
+      confirmLabel: target ? "Approve & replace" : "Approve device",
       cancelLabel: "Cancel",
       tone: "danger",
     });
     if (!accepted) return;
     setBusy(true);
     try {
-      await request(`/admin/users/${deviceUser.id}/device-requests/${requestId}/${addSecondDevice ? "approve-second" : "approve"}`, { method: "POST" });
-      notify({ title: "Device access approved", description: addSecondDevice ? "Both approved devices can stay signed in together." : "The requested device is now trusted. Previous student sessions were revoked.", tone: "success" });
+      await request(`/admin/users/${deviceUser.id}/device-requests/${requestId}/approve`, { method: "POST", body: targetId ? { replace_device_id: targetId } : {} });
+      notify({ title: "Device access approved", description: target ? "The selected device was replaced. Other trusted devices keep access." : "The requested device is now trusted.", tone: "success" });
+      setReplacementDevices({});
       await refreshDeviceAccess();
     } catch (cause) {
       notify({ title: "Could not approve device", description: cause instanceof Error ? cause.message : undefined, tone: "error" });
@@ -452,8 +462,8 @@ export function AdvancedAdminUsersPage() {
           <section className="admin-import-summary">
             <FiSmartphone />
             <div>
-              <h3>{deviceAccess.max_active_devices === 2 ? "Two approved student devices" : "One approved student device"}</h3>
-              <p>Approve as second device to allow two devices signed in together. Approve & replace returns the account to one device and signs out its previous devices.</p>
+              <h3>Two devices included</h3>
+              <p>The first two browser devices get access automatically. Additional devices need approval to replace a selected trusted device; the other device keeps access.</p>
             </div>
           </section>
           <div className="role-form-grid">
@@ -477,7 +487,13 @@ export function AdvancedAdminUsersPage() {
                 <p><b>User agent:</b> {item.user_agent || "Not recorded"}</p>
                 <footer>
                   <button className="pp-button secondary" type="button" disabled={busy} onClick={() => void rejectDeviceRequest(item.id)}>Reject</button>
-                  <button className="pp-button" type="button" disabled={busy || deviceAccess.devices.filter(device => device.status === "ACTIVE").length >= 2} onClick={() => void approveDeviceRequest(item.id, true)}>Approve as second device</button><button className="pp-button secondary" type="button" disabled={busy} onClick={() => void approveDeviceRequest(item.id)}>Approve & replace device</button>
+                  {deviceAccess.devices.some(device => device.status === "ACTIVE") && <label>Device to replace
+                    <select aria-label={`Device to replace for ${item.device_label || item.client_device_id}`} disabled={busy} value={replacementDevices[item.id] || (deviceAccess.devices.filter(device => device.status === "ACTIVE").length === 1 ? deviceAccess.devices.find(device => device.status === "ACTIVE")!.id : "")} onChange={event => setReplacementDevices(current => ({ ...current, [item.id]: event.target.value }))}>
+                      <option value="">Choose a trusted device</option>
+                      {deviceAccess.devices.filter(device => device.status === "ACTIVE").map(device => <option key={device.id} value={device.id}>{device.device_label || device.client_device_id}</option>)}
+                    </select>
+                  </label>}
+                  <button className="pp-button" type="button" disabled={busy || (deviceAccess.devices.filter(device => device.status === "ACTIVE").length >= 2 && !deviceAccess.devices.some(device => device.status === "ACTIVE" && device.id === replacementDevices[item.id]))} onClick={() => void approveDeviceRequest(item.id)}>{deviceAccess.devices.some(device => device.status === "ACTIVE") ? "Approve & replace device" : "Approve device"}</button>
                 </footer>
               </div>) : <p>No pending device change request.</p>}
             </section>
