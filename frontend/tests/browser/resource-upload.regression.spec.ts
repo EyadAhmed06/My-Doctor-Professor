@@ -155,7 +155,7 @@ test('compact navigation opens and follows an instructor destination', async ({ 
   await page.getByRole('button', { name: 'Open menu' }).click();
   const navigation = page.getByRole('navigation', { name: 'Primary navigation' });
   await expect(navigation).toBeVisible();
-  const layers = await navigation.getByRole('link', { name: 'Courses', exact: true }).evaluate(link => {
+  const layers = await navigation.getByRole('link', { name: 'Curriculum', exact: true }).evaluate(link => {
     const rect = link.getBoundingClientRect();
     const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
     return {
@@ -166,9 +166,9 @@ test('compact navigation opens and follows an instructor destination', async ({ 
     };
   });
   expect(layers.hitTag).toBe('A');
-  expect(layers.hitText).toBe('Courses');
+  expect(layers.hitText).toBe('Curriculum');
   expect(Number(layers.navZIndex)).toBeGreaterThan(Number(layers.overlayZIndex));
-  await navigation.getByRole('link', { name: 'Courses', exact: true }).click();
-  await expect(page).toHaveURL(/\/instructor\/courses$/);
+  await navigation.getByRole('link', { name: 'Curriculum', exact: true }).click();
+  await expect(page).toHaveURL(url => url.pathname === '/instructor/courses' && url.searchParams.get('teaching_context') === '1');
   await expect(navigation).not.toBeVisible();
 });

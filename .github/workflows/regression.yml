@@ -202,47 +202,152 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  playwright:
-    needs: [focused-assessment, focused-workflows, webkit-logout-fast-gate]
-    name: Full browser regression
+  browser-build:
+    name: Build shared browser test app
+    outputs:
+      matrix: ${{ steps.sharding.outputs.matrix }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-
       - name: Reproducible install
         run: npm ci --ignore-scripts
-
-      - name: Install browser engines
-        run: npx playwright install --with-deps chromium webkit
-
-      - name: Build production frontend
-        env:
-          NEXT_PUBLIC_API_URL: /api/v1
-        run: npm run build
-
-      - name: Run full browser regression suite
+      - name: Verify every browser test belongs to exactly one shard
+        id: sharding
         env:
           CI: true
           NEXT_PUBLIC_API_URL: /api/v1
-        run: npx playwright test
+        run: node scripts/verify-browser-shards.mjs
+      - name: Build production frontend once for all shards
+        env:
+          NEXT_PUBLIC_API_URL: /api/v1
+        run: npm run build
+      - name: Package standalone server and static assets
+        run: tar -czf browser-production-build.tar.gz .next/standalone .next/static
+      - name: Share immutable production build
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-production-build
+          path: frontend/browser-production-build.tar.gz
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
 
-      - name: Upload Playwright artifacts
+  playwright-shards:
+    needs: [browser-build]
+    name: Browser / ${{ matrix.project }} / shard ${{ matrix.shard }} of ${{ matrix.shards }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix: ${{ fromJSON(needs.browser-build.outputs.matrix) }}
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Reproducible install
+        run: npm ci --ignore-scripts
+      - name: Install this shard's browser
+        env:
+          BROWSER_ENGINE: ${{ matrix.browser }}
+        run: npx playwright install --with-deps "$BROWSER_ENGINE"
+      - name: Download shared production build
+        uses: actions/download-artifact@v4
+        with:
+          name: browser-production-build
+          path: frontend
+      - name: Restore standalone server and static assets
+        run: tar -xzf browser-production-build.tar.gz
+      - name: Run this browser test shard
+        env:
+          CI: true
+          NEXT_PUBLIC_API_URL: /api/v1
+          BROWSER_PROJECT: ${{ matrix.project }}
+          SHARD_INDEX: ${{ matrix.shard }}
+          SHARD_COUNT: ${{ matrix.shards }}
+          PLAYWRIGHT_BLOB_OUTPUT_FILE: blob-report/${{ matrix.project }}-${{ matrix.shard }}.zip
+        run: npx playwright test --project="$BROWSER_PROJECT" --shard="$SHARD_INDEX/$SHARD_COUNT" --reporter=list,blob
+      - name: Upload mergeable results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-blob-${{ matrix.project }}-${{ matrix.shard }}
+          path: frontend/blob-report
+          retention-days: 7
+          if-no-files-found: warn
+      - name: Upload shard failure evidence
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-failure-artifacts
-          path: |
-            frontend/test-results
-            frontend/playwright-report
+          name: browser-failure-${{ matrix.project }}-${{ matrix.shard }}
+          path: frontend/test-results
           if-no-files-found: ignore
           retention-days: 7
+
+  playwright:
+    name: Full browser regression
+    if: ${{ always() }}
+    needs: [browser-build, playwright-shards, focused-assessment, focused-workflows, webkit-logout-fast-gate, mcq-four-five-contract]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install report tooling
+        if: ${{ needs.playwright-shards.result == 'success' || needs.playwright-shards.result == 'failure' }}
+        run: npm ci --ignore-scripts
+      - name: Download shard reports
+        if: ${{ !cancelled() && (needs.playwright-shards.result == 'success' || needs.playwright-shards.result == 'failure') }}
+        uses: actions/download-artifact@v4
+        with:
+          pattern: browser-blob-*
+          path: frontend/all-blob-reports
+          merge-multiple: true
+      - name: Merge reports into one HTML report
+        if: ${{ !cancelled() && (needs.playwright-shards.result == 'success' || needs.playwright-shards.result == 'failure') }}
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+        run: npx playwright merge-reports --reporter=html ./all-blob-reports
+      - name: Upload combined browser report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-combined-report
+          path: frontend/playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Require every browser shard and fast gate to pass
+        if: ${{ always() }}
+        env:
+          REQUIRED_JOBS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PYTHON'
+          import json, os
+          jobs = json.loads(os.environ['REQUIRED_JOBS'])
+          blocked = {name: job['result'] for name, job in jobs.items() if job['result'] != 'success'}
+          if blocked:
+              raise SystemExit(f"Browser regression blocked: {blocked}")
+          print('All browser shards and fast gates passed.')
+          PYTHON

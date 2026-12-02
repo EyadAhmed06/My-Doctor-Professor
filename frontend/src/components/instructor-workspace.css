@@ -66,7 +66,8 @@
 .teaching-object-menu summary::-webkit-details-marker{display:none}
 .teaching-object-menu[open]>div{position:absolute;right:0;top:calc(100% + 8px);min-width:240px;padding:12px;background:var(--p-panel,#172342);border:1px solid var(--teaching-line);border-radius:12px;box-shadow:0 12px 30px #0005;z-index:20;display:flex;flex-direction:column;gap:8px}
 .teaching-object-menu[open]>div>button{min-height:44px;padding:10px;background:none;border:0;color:inherit;text-align:left;cursor:pointer;font:inherit}
-.teaching-matrix-scroll{overflow-x:auto}
+/* Keep absolute screen-reader labels inside the table scrollport in WebKit. */
+.teaching-matrix-scroll{position:relative;overflow-x:auto}
 .teaching-matrix{border-collapse:collapse;width:100%;min-width:780px;text-align:left}
 .teaching-matrix caption{text-align:left;font-size:20px;padding:16px 0 24px}
 .teaching-matrix :is(th,td){border-bottom:1px solid var(--teaching-line);padding:18px 14px;font-size:15px}
