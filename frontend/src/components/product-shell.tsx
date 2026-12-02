@@ -10,6 +10,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FiAward,
+  FiGrid,
+  FiUsers,
+  FiShield,
+  FiChevronsLeft,
+  FiChevronsRight,
   FiBell,
   FiCheck,
   FiChevronDown,
@@ -39,6 +44,7 @@ import { StudentProgressControl } from "./student-progress-control";
 import { useUx } from "./ux-provider";
 import { useWorkspaceContinuity } from "./workspace-continuity";
 import "./content-protection.css";
+import "./admin-workspace-redesign.css";
 
 type NavItem = { label: string; href: string; Icon?: IconType };
 type NotificationPreview = {
@@ -68,11 +74,11 @@ const studentNav: NavItem[] = [
 const instructorNav: NavItem[] = teachingDestinations.map(item => ({ label: item.label, href: item.href, Icon: item.Icon }));
 
 const adminNav: NavItem[] = [
-  { label: "Overview", href: "/admin" },
-  { label: "Users", href: "/admin/users" },
-  { label: "Audit", href: "/admin/audit" },
-  { label: "Notifications", href: "/notifications" },
-  { label: "Settings", href: "/settings" },
+  { label: "Overview", href: "/admin", Icon: FiGrid },
+  { label: "Users", href: "/admin/users", Icon: FiUsers },
+  { label: "Audit", href: "/admin/audit", Icon: FiShield },
+  { label: "Notifications", href: "/notifications", Icon: FiBell },
+  { label: "Settings", href: "/settings", Icon: FiSettings },
 ];
 
 function navigationFor(role: UserRole): NavItem[] {
@@ -114,6 +120,8 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
   const { startNavigation, notify, confirm, achievements } = useUx();
   const { user, loading, logout, request } = useAuth();
   const [open, setOpen] = useState(false);
+  const [adminCollapsed, setAdminCollapsed] = useState(false);
+  useEffect(() => { try { setAdminCollapsed(localStorage.getItem("mdp:admin-sidebar-collapsed") === "true"); } catch {} }, []);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [achievementsOpen, setAchievementsOpen] = useState(false);
@@ -313,7 +321,8 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
   const avatar = <span className="avatar-fallback">{profileImage ? <img src={profileImage} alt="" /> : initials}</span>;
 
   const teaching = user.role === "INSTRUCTOR" && (path.startsWith("/instructor") || path === "/bundles" || path === "/resources/upload");
-  return <div className={teaching ? "product-app instructor-teaching-shell" : "product-app"}>
+  const admin = user.role === "SYSTEM_ADMIN";
+  return <div className={admin ? `product-app admin-workspace-shell ${adminCollapsed ? "admin-sidebar-collapsed" : ""}` : teaching ? "product-app instructor-teaching-shell" : "product-app"}>
     <a className="pp-skip-to-content" href="#workspace-main">{translate("Skip to main content")}</a>
     {user.role === "STUDENT" && <div className="student-content-watermark" aria-hidden="true">
       <span>{user.forensic_code || user.id}</span>
@@ -358,8 +367,9 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
         </div>
       </div>
     </header>
+    {admin && <aside className="admin-sidebar" aria-label={translate("Administration")}><nav aria-label={translate("Primary navigation")}>{adminNav.map(({label, href, Icon}) => <Link key={href} href={href} aria-label={translate(label)} title={translate(label)} aria-current={isNavActive(path,href) ? "page" : undefined} className={isNavActive(path,href) ? "active" : ""} onClick={() => { if (path !== href) startNavigation(); }}>{Icon && <Icon aria-hidden="true" />}<span className="admin-sidebar-label">{translate(label)}</span>{href === "/notifications" && unread > 0 && !adminCollapsed && <small>{unread}</small>}</Link>)}</nav><button type="button" aria-expanded={!adminCollapsed} aria-label={adminCollapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={() => { const next = !adminCollapsed; setAdminCollapsed(next); try { localStorage.setItem("mdp:admin-sidebar-collapsed",String(next)); } catch {} }}>{adminCollapsed ? <FiChevronsRight/> : <><FiChevronsLeft/><span>Collapse</span></>}</button></aside>}
     {teaching ? <TeachingContextBar /> : <WorkspaceBreadcrumbs path={path} role={user.role} />}
-    {user.role !== "INSTRUCTOR" && <RoleWorkflowCoach path={path} role={user.role} />}
+    {user.role === "STUDENT" && <RoleWorkflowCoach path={path} role={user.role} />}
     <div id="workspace-main" className="phase5-workspace-main" tabIndex={-1}>{children}</div>
     <PhaseFiveMilestones path={path} role={user.role} />
     <MobileRoleDock path={path} role={user.role} />

@@ -31,6 +31,7 @@ import { Panel, ProductShell } from "./product-shell";
 import { useUx } from "./ux-provider";
 import "./product-pages.css";
 import "./role-workspace.css";
+import "./admin-overview-redesign.css";
 
 type PageResponse<T> = {
   data: T[];
@@ -206,6 +207,26 @@ export function RoleDashboardPage() {
   const links = isAdmin ? adminLinks : instructorLinks;
   const name = user?.fullName || user?.full_name || user?.email || (isAdmin ? "Administrator" : "Instructor");
   const firstName = name.split(/\s+/)[0];
+
+  if (isAdmin) {
+    const entries = Object.entries(stats || {});
+    const priority = ["total_users", "active_users", "students", "instructors", "total_students", "total_instructors", "courses", "total_courses"];
+    const ordered = [...entries].sort(([a], [b]) => (priority.includes(a) ? priority.indexOf(a) : 99) - (priority.includes(b) ? priority.indexOf(b) : 99));
+    const primary = ordered.slice(0, 4);
+    const inventory = ordered.slice(4);
+    const metricIcon = (label: string) => /user|student|instructor|admin/i.test(label) ? FiUsers : /course/i.test(label) ? FiBookOpen : /question/i.test(label) ? FiFileText : /test|attempt|assessment/i.test(label) ? FiClipboard : /flashcard/i.test(label) ? FiLayers : FiActivity;
+    const destinations = [...adminLinks, { title: "Notifications", description: "Review incoming platform updates.", href: "/notifications", Icon: FiActivity, tone: "violet" }, { title: "Settings", description: "Manage your profile and account preferences.", href: "/settings", Icon: FiLock, tone: "teal" }];
+    return <RoleBoundary roles={["SYSTEM_ADMIN"]}><ProductShell search="Search users or audit records"><main className="pp-page role-workspace admin-overview">
+      <WorkspaceHeading eyebrow="SYSTEM CONTROL CENTER" title="Platform overview" description={`Welcome back, ${firstName}. Monitor platform activity and manage administrative operations.`} actions={<button className="pp-button secondary" type="button" disabled={loading} onClick={() => void load()}><FiRefreshCw /> Refresh</button>} />
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {loading ? <LoadingBlock label="Loading live dashboard totals" /> : <section className="admin-kpis" aria-label="Platform metrics">{primary.map(([label, value]) => { const Icon = metricIcon(label); return <Panel key={label} className="role-metric-card"><span><Icon aria-hidden="true" /></span><div><b>{value}</b><small>{humanize(label)}</small></div></Panel>; })}</section>}
+      <div className="admin-overview-grid">
+        <Panel title="Platform inventory">{loading ? <PageSkeleton variant="list" label="Loading inventory" /> : inventory.length ? <dl className="admin-inventory">{inventory.map(([label, value]) => { const Icon = metricIcon(label); return <div key={label}><dt><Icon aria-hidden="true" />{humanize(label)}</dt><dd>{value}</dd></div>; })}</dl> : <p>{error ? "Inventory unavailable." : "No additional metrics available."}</p>}</Panel>
+        <Panel title="Administrative workflows"><div className="admin-action-list">{destinations.map(({title, description, href, Icon, tone}) => <Link key={href} href={href} className={`role-command-card ${tone || "teal"}`}><span><Icon aria-hidden="true" /></span><div><h2>{title}</h2><p>{description}</p></div><FiChevronRight aria-hidden="true" /></Link>)}</div></Panel>
+      </div>
+      <p className="admin-scope-note"><FiShield aria-hidden="true" /> Teaching content remains restricted to instructors. Platform metrics are loaded from backend records.</p>
+    </main></ProductShell></RoleBoundary>;
+  }
 
   return <RoleBoundary roles={["INSTRUCTOR", "SYSTEM_ADMIN"]}><ProductShell search={isAdmin ? "Search users or audit records" : "Search courses, questions, or assessments"}><main className="pp-page role-workspace"><WorkspaceHeading eyebrow={isAdmin ? "SYSTEM CONTROL CENTER" : "TEACHING CONTROL CENTER"} title={`Welcome back, ${firstName}`} description={isAdmin ? "Monitor the platform, administer users, and review audit evidence from a focused operations workspace." : "Plan content, publish learning material, assess students, and close the grading loop from one workspace."} actions={<button className="pp-button secondary" type="button" onClick={() => void load()}><FiRefreshCw /> Refresh</button>} />
     {error && <p className="form-error" role="alert">{error}</p>}
