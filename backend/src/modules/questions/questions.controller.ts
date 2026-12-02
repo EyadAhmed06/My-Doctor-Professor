@@ -118,7 +118,8 @@ export class QuestionsController {
     };
   }
 
-  @RateLimit({ key: 'question-import-enrich', maximum: 120, windowSeconds: 3600 })
+  // Allow multiple full 500-question imports while retaining a bounded abuse budget.
+  @RateLimit({ key: 'question-import-enrich', maximum: 2000, windowSeconds: 3600, scope: 'user' })
   @Post('imports/enrich')
   @Roles(UserRole.INSTRUCTOR, UserRole.SYSTEM_ADMIN)
   async enrichImport(@Body() dto: EnrichQuestionImportDto) {
