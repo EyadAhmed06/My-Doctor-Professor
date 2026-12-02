@@ -1,0 +1,33 @@
+/* Question text is reading copy, independent of dashboard heading scales. */
+html[data-theme] body .product-app.student-workspace-v2 #workspace-main .exam-question-card .exam-annotation-surface > h1,
+html[data-theme] body .product-app.student-workspace-v2 #workspace-main .exam-question-card > h1 {
+  font:400 17px/1.7 Arial,Helvetica,sans-serif!important;
+  letter-spacing:normal!important;
+  margin:0 0 24px!important;
+  animation:none!important;
+  transform:none!important;
+}
+html[data-theme] body .product-app.student-workspace-v2 #workspace-main .exam-answer-row .exam-answer-select {
+  min-height:60px;
+  padding:14px 16px;
+  align-items:center;
+}
+html[data-theme] body .product-app.student-workspace-v2 #workspace-main .exam-answer-select > span,
+html[data-theme] body .product-app.student-workspace-v2 #workspace-main .exam-option-highlight-text {
+  font-size:18px!important;
+  font-weight:500!important;
+  line-height:1.55!important;
+}
+html[data-theme] body .product-app.student-workspace-v2 #workspace-main .exam-answer-select > b {
+  width:30px;height:30px;flex:0 0 30px;font-size:14px;
+}
+html[data-theme] body .product-app.student-workspace-v2 #workspace-main .exam-confidence {
+  background:transparent;
+  border-color:var(--p-line);
+}
+html[data-theme] body .product-app.student-workspace-v2 #workspace-main .exam-confidence b {font-size:14px;}
+html[data-theme] body .product-app.student-workspace-v2 #workspace-main .exam-confidence small {font-size:14px!important;}
+.exam-answer-row {transition:border-color .15s ease,background-color .15s ease;}
+.tutor-explanation {animation:mdp-feedback-reveal .16s ease-out;}
+@keyframes mdp-feedback-reveal {from{opacity:.5}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.exam-answer-row{transition:none!important}.tutor-explanation{animation:none!important}}

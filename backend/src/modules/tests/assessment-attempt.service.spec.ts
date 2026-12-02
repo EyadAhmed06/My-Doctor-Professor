@@ -410,3 +410,51 @@ describe('AssessmentAttemptService', () => {
     expect(result).not.toHaveProperty('tutor_feedback');
   });
 });
+
+describe('optional MCQ confidence', () => {
+  for (const mode of [TestMode.TUTOR, TestMode.TIMED]) {
+    it.each([
+      { label: 'unrated answer', input: undefined, prior: null, expected: null },
+      { label: 'preserved rating', input: undefined, prior: 'HIGH', expected: 'HIGH' },
+      { label: 'cleared rating', input: null, prior: 'HIGH', expected: null },
+      { label: 'explicit rating', input: 'LOW', prior: null, expected: 'LOW' },
+    ] as const)(`${mode} saves $label without inventing confidence`, async ({ input, prior, expected }) => {
+      const test = testRecord(), question = validMcq();
+      const attempt = { id: 'optional-confidence', studentId: actor.userId, testId: test.id, testMode: mode, status: TestAttemptStatus.IN_PROGRESS, startedAt: new Date(), lastActivityAt: new Date() } as TestAttempt;
+      const existing = { attemptId: attempt.id, questionId: question.id, confidenceLevel: prior } as StudentAnswer;
+      const save = jest.fn().mockImplementation(async answer => answer);
+      const manager = { getRepository: jest.fn(entity => {
+        if (entity === TestAttempt) return { findOne: jest.fn().mockResolvedValue(attempt), save: jest.fn().mockResolvedValue(attempt) };
+        if (entity === Test) return { findOne: jest.fn().mockResolvedValue(test) };
+        if (entity === TestQuestion) return { findOne: jest.fn().mockResolvedValue(assignment(question)) };
+        if (entity === McqOption) return { findOne: jest.fn().mockResolvedValue(question.options[0]), find: jest.fn().mockResolvedValue(question.options) };
+        if (entity === StudentAnswer) return { findOne: jest.fn().mockResolvedValue(existing), save };
+        throw new Error('Unexpected repository access');
+      }) };
+      const service = baseService({ dataSource: { transaction: jest.fn(async callback => callback(manager)) } });
+      await service.saveAnswer(attempt.id, question.id, { selected_option_id: question.options[0].id, confidence_level: input }, actor);
+      expect(save).toHaveBeenCalledWith(expect.objectContaining({ selectedOptionId: question.options[0].id, confidenceLevel: expected }));
+      expect(existing.isCorrect).toBe(mode === TestMode.TUTOR ? true : null);
+    });
+  }
+  it.each([true, false])('Tutor submission requires saved answers, without requiring confidence (answered=%s)', async answered => {
+    const test = testRecord(), question = validMcq();
+    const attempt = { id: 'optional-confidence', studentId: actor.userId, testId: test.id, testMode: TestMode.TUTOR, status: TestAttemptStatus.IN_PROGRESS, startedAt: new Date(), lastActivityAt: new Date() } as TestAttempt;
+    const manager = { getRepository: jest.fn(entity => {
+      if (entity === TestAttempt) return { findOne: jest.fn().mockResolvedValue(attempt) };
+      if (entity === Test) return { findOne: jest.fn().mockResolvedValue(test) };
+      if (entity === TestQuestion) return { find: jest.fn().mockResolvedValue([assignment(question)]) };
+      if (entity === StudentAnswer) return { find: jest.fn().mockResolvedValue(answered ? [{ questionId: question.id, selectedOptionId: question.options[0].id, confidenceLevel: null }] : []) };
+      throw new Error('Unexpected repository access');
+    }) };
+    const service = baseService({ dataSource: { transaction: jest.fn(async callback => callback(manager)) } });
+    const finalize = jest.spyOn(service as any, 'finalizeLockedAttempt').mockResolvedValue({ ...attempt, status: TestAttemptStatus.SUBMITTED, score: '1.00' });
+    if (answered) {
+      await expect(service.submit(attempt.id, actor)).resolves.toMatchObject({ status: TestAttemptStatus.SUBMITTED });
+      expect(finalize).toHaveBeenCalledTimes(1);
+    } else {
+      await expect(service.submit(attempt.id, actor)).rejects.toThrow('Answer every question before submitting.');
+      expect(finalize).not.toHaveBeenCalled();
+    }
+  });
+});

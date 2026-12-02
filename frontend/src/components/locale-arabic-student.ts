@@ -122,6 +122,12 @@ export const studentArabic = new Map<string, string>([
   ["Load more", "عرض المزيد"],
   ["Your plan is ready. Open an activity when you want to study; mark it done when you finish.", "خطتك جاهزة. افتح النشاط عندما تريد الدراسة وحدده كمكتمل بعد الانتهاء."],
   ["Rest and recharge", "راحة واستعادة النشاط"],
+  ["Confidence (optional)", "درجة التأكد (اختياري)"],
+  ["Your answer saves immediately. Leave this blank if you prefer.", "تُحفظ إجابتك فورًا. يمكنك ترك درجة التأكد دون اختيار."],
+  ["Answers are not saved yet", "لم تُحفظ الإجابات بعد"],
+  ["Wait for saving to finish, or retry the answer that failed to save.", "انتظر اكتمال الحفظ أو أعد محاولة حفظ الإجابة التي تعذر حفظها."],
+  ["Answers required", "توجد أسئلة دون إجابة"],
+  ["Answer every question before ending Tutor practice. Confidence is optional.", "أجب عن كل الأسئلة قبل إنهاء التدريب. اختيار درجة التأكد اختياري."],
 ]);
 
 export function studentArabicPattern(text: string): string | null {

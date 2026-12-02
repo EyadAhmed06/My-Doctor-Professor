@@ -106,7 +106,6 @@ test('Tutor mode reveals concise feedback and all five option explanations only 
   await expect(page.getByRole('radio')).toHaveCount(5);
 
   await page.getByRole('radio').nth(1).click();
-  await page.getByRole('button', { name: 'High', exact: true }).click();
   await expect(page.locator('.tutor-explanation')).toContainText('Incorrect');
   await expect(page.locator('.tutor-explanation')).toContainText('Your choice: Wrong-answer explanation.');
   await expect(page.locator('.tutor-explanation')).toContainText('Correct answer: Correct-answer explanation.');
@@ -121,11 +120,60 @@ test('Tutor mode reveals concise feedback and all five option explanations only 
   await page.getByRole('button', { name: /Next question/i }).click();
   await expect(page.getByRole('radio')).toHaveCount(5);
   await page.getByRole('radio').first().click();
-  await page.getByRole('button', { name: 'High', exact: true }).click();
   await expect(page.locator('.tutor-explanation')).toContainText('Correct');
   await expect(page.locator('.tutor-explanation')).toContainText('Correct-answer explanation is visible immediately.');
   await page.getByText('Review all 5 options').click();
   await expect(page.locator('.tutor-option-review-row')).toHaveCount(5);
   await expect(page.locator('.tutor-option-review-row.is-selected.is-correct')).toContainText('Your choice');
   await expect(page.locator('.tutor-option-review-row.is-selected.is-correct')).toContainText('Correct answer');
+});
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`normal question text, larger choices and optional confidence in ${theme}`, async ({ page }) => {
+    await mockTutor(page);
+    await page.addInitScript(value => localStorage.setItem('mdp-theme', value), theme);
+    const writes:Record<string,unknown>[]=[];
+    page.on('request', request => { if (request.method()==='PUT' && /\/answers\//.test(request.url())) writes.push(request.postDataJSON()); });
+    await page.goto(`/mock-exam/session?attempt=${attemptId}&test=${testId}&source=rounds`);
+    await expect(page.locator('.exam-annotation-surface > h1')).toHaveCSS('font-size','17px');
+    await expect(page.locator('.exam-annotation-surface > h1')).toHaveCSS('font-weight','400');
+    await expect(page.locator('.exam-option-highlight-text').first()).toHaveCSS('font-size','18px');
+    await page.getByRole('radio').first().click();
+    await expect(page.locator('.tutor-explanation')).toContainText('Correct');
+    expect(writes[0]).toEqual({selected_option_id:q1Options[0]});
+    const confidence=page.getByRole('region',{name:'Answer confidence'});
+    await expect(confidence).toContainText('Confidence (optional)');
+    await expect(confidence.getByRole('button',{name:'High',exact:true})).toHaveAttribute('aria-pressed','false');
+    await page.getByRole('button',{name:/Next question/}).click();
+    await expect(page.locator('.exam-question-stem-text')).toHaveText('Question two asks for the correct management.');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  });
+}
+
+test('optional confidence can be rated and cleared after the answer saves',async({page})=>{
+ await mockTutor(page);const writes:Record<string,unknown>[]=[];page.on('request',r=>{if(r.method()==='PUT'&&/\/answers\//.test(r.url()))writes.push(r.postDataJSON());});
+ await page.goto(`/mock-exam/session?attempt=${attemptId}&test=${testId}`);await page.getByRole('radio').first().click();
+ const high=page.getByRole('button',{name:'High',exact:true});await high.click();await expect(high).toHaveAttribute('aria-pressed','true');
+ expect(writes[1]).toEqual({selected_option_id:q1Options[0],confidence_level:'HIGH'});
+ await page.getByRole('button',{name:'Clear',exact:true}).click();await expect(high).toHaveAttribute('aria-pressed','false');
+ expect(writes[2]).toEqual({selected_option_id:q1Options[0],confidence_level:null});
+});
+
+test('failed answer save retains a retry and blocks leaving an unsaved answer',async({page})=>{
+ await mockTutor(page);await page.route(`**/answers/${q1}`,route=>route.fulfill({status:409,json:{message:'Answer save failed'}}));
+ await page.goto(`/mock-exam/session?attempt=${attemptId}&test=${testId}`);await page.getByRole('radio').first().click();
+ await expect(page.locator('.exam-session-error')).toBeVisible();
+ await expect(page.getByRole('button',{name:/Next question/})).toBeDisabled();
+ await page.unroute(`**/answers/${q1}`);await page.getByRole('radio').first().click();await expect(page.getByRole('button',{name:/Next question/})).toBeEnabled();
+});
+
+test('Tutor practice can finish with every answer saved and every confidence left blank',async({page})=>{
+ await mockTutor(page);let submits=0;
+ await page.route(`**/attempts/${attemptId}/submit`,async route=>{submits++;await route.fulfill({json:{id:attemptId,status:'SUBMITTED'}});});
+ await page.route(`**/attempts/${attemptId}/review`,route=>route.fulfill({json:{attempt:{id:attemptId,testId,testMode:'TUTOR',status:'SUBMITTED',test:{title:'Optional confidence completed'}},questions:[]}}));
+ await page.goto(`/mock-exam/session?attempt=${attemptId}&test=${testId}`);
+ await page.getByRole('radio').first().click();await page.getByRole('button',{name:/Next question/}).click();await page.getByRole('radio').first().click();
+ await expect(page.locator('.tutor-explanation')).toBeVisible();
+ page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'End practice',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Optional confidence completed'})).toBeVisible();expect(submits).toBe(1);
 });

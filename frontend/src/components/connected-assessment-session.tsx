@@ -537,7 +537,7 @@ export function ConnectedAssessmentSession({ attemptId, testId, source = "assess
   }
   function clearQuestionDrawings(questionId: string) { setDrawings((value) => { const next = { ...value }; delete next[questionId]; return next; }); }
 
-  async function choose(optionId: string, confidenceLevel: ConfidenceLevel) {
+  async function choose(optionId: string, confidenceLevel?: ConfidenceLevel | null) {
     if (!current || expired || Boolean(tutor && feedback[current.question.id] && answers[current.question.id] !== optionId)) return;
     const questionId = current.question.id;
     if (answerRequests.current.has(questionId)) return;
@@ -545,21 +545,21 @@ export function ConnectedAssessmentSession({ attemptId, testId, source = "assess
     const previousConfidence = confidence[questionId];
     answerRequests.current.add(questionId);
     setAnswers((value) => ({ ...value, [questionId]: optionId }));
-    setConfidence((value) => ({ ...value, [questionId]: confidenceLevel }));
+    setConfidence((value) => { const next = { ...value }; if (confidenceLevel) next[questionId] = confidenceLevel; else delete next[questionId]; return next; });
     setSavingQuestionId(questionId); setError(null);
     try {
       const result = await request<Answer & TutorFeedback>(`/tests/attempts/${attemptId}/answers/${questionId}`, { method: "PUT", body: { selected_option_id: optionId, confidence_level: confidenceLevel } });
       setAnswers((value) => ({ ...value, [questionId]: result.selectedOptionId || optionId }));
-      setConfidence((value) => ({ ...value, [questionId]: result.confidenceLevel || confidenceLevel }));
+      setConfidence((value) => { const next = { ...value }; const saved = result.confidenceLevel === undefined ? confidenceLevel : result.confidenceLevel; if (saved) next[questionId] = saved; else delete next[questionId]; return next; });
       setPendingAnswers((value) => { const next = { ...value }; delete next[questionId]; return next; });
       if (tutor) setFeedback((value) => ({ ...value, [questionId]: { isCorrect: result.isCorrect ?? null, explanation: result.explanation, tutor_feedback: result.tutor_feedback ?? null } }));
-      celebrate({ id: "assessment-first-answer", title: "First answer recorded", description: "Your answer and confidence were saved.", points: 20 });
+      celebrate({ id: "assessment-first-answer", title: "First answer recorded", description: "Your answer was saved.", points: 20 });
     } catch (cause) {
       setAnswers((value) => { const next = { ...value }; if (previous) next[questionId] = previous; else delete next[questionId]; return next; });
       setConfidence((value) => { const next = { ...value }; if (previousConfidence) next[questionId] = previousConfidence; else delete next[questionId]; return next; });
       const message = cause instanceof Error ? cause.message : "Unable to save this answer.";
       setError(message);
-      notify({ title: "Answer was not saved", description: cause instanceof ApiError ? `${message} (${cause.status})` : message, tone: "error", duration: 7000 });
+      notify({ title: previous === optionId ? "Confidence was not saved" : "Answer was not saved", description: cause instanceof ApiError ? `${message} (${cause.status})` : message, tone: "error", duration: 7000 });
     } finally { answerRequests.current.delete(questionId); setSavingQuestionId(null); }
   }
 
@@ -568,7 +568,7 @@ export function ConnectedAssessmentSession({ attemptId, testId, source = "assess
     const questionId = current.question.id;
     setPendingAnswers((value) => ({ ...value, [questionId]: optionId }));
     const existingConfidence = confidence[questionId];
-    if (existingConfidence) void choose(optionId, existingConfidence);
+    void choose(optionId, existingConfidence);
   }
   async function toggleFlag() {
     if (!current || expired) return;
@@ -622,8 +622,8 @@ export function ConnectedAssessmentSession({ attemptId, testId, source = "assess
   function clearQuestionStrikes(questionId: string) { setStruck((value) => { const next = { ...value }; delete next[questionId]; return next; }); }
 
   const finalize = useCallback(async (auto = false) => {
-    const missingConfidence = items.some((item) => !(pendingAnswers[item.question.id] || answers[item.question.id]) || !confidence[item.question.id]);
-    if (!auto && tutor && missingConfidence) { notify({ title: "Confidence required", description: "Answer every question and choose a confidence level for each one before ending Tutor practice.", tone: "error" }); return; }
+    if (!auto && (answerRequests.current.size || Object.keys(pendingAnswers).length)) { notify({ title: "Answers are not saved yet", description: "Wait for saving to finish, or retry the answer that failed to save.", tone: "error" }); return; }
+    if (!auto && tutor && items.some((item) => !answers[item.question.id])) { notify({ title: "Answers required", description: "Answer every question before ending Tutor practice. Confidence is optional.", tone: "error" }); return; }
     if (!auto && !window.confirm(`Submit this assessment with ${totalAnswered} of ${items.length} questions answered?`)) return;
     setSubmitting(true); setError(null);
     try {
@@ -667,7 +667,7 @@ export function ConnectedAssessmentSession({ attemptId, testId, source = "assess
       }
       setError(cause instanceof Error ? cause.message : "Unable to submit the assessment.");
     } finally { setSubmitting(false); }
-  }, [answers, attemptId, celebrate, confidence, items, notify, pendingAnswers, request, totalAnswered, tutor, highlights, struck, drawings, serverAnnotationsReady, noteDraftKey]);
+  }, [answers, attemptId, celebrate, items, notify, pendingAnswers, request, totalAnswered, tutor, highlights, struck, drawings, serverAnnotationsReady, noteDraftKey]);
 
   function endBlock() {
     if (tutor || blockIndex === blockCount - 1) { void finalize(Boolean(expired)); return; }
@@ -736,7 +736,7 @@ export function ConnectedAssessmentSession({ attemptId, testId, source = "assess
           <div ref={drawingSurfaceRef} className={`exam-annotation-surface ${penMode ? "is-pen-mode" : ""} ${eraserMode === "pen" ? "is-pen-eraser" : ""}`} onPointerDown={startDrawing} onPointerMove={continueDrawing} onPointerUp={stopDrawing} onPointerCancel={stopDrawing}><svg className="exam-pen-layer" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">{(drawings[current.question.id] || []).map((stroke, strokeIndex) => <polyline key={strokeIndex} stroke={stroke.color || "red"} points={stroke.points.map((point) => `${point.x},${point.y}`).join(" ")} />)}</svg>
           <h1><HighlightableText className="exam-question-stem-text" text={current.question.questionText} ranges={questionHighlights(current.question.id).stem} enabled={highlightMode} eraserEnabled={eraserMode === "highlight"} onHighlight={(start, end) => addHighlight(current.question.id, "stem", start, end)} onErase={(start, end) => eraseHighlight(current.question.id, "stem", start, end)} /></h1>
           <div className="exam-answer-list" role="radiogroup" aria-label={`Answers for question ${index + 1}`}>{current.question.options.map((option, i) => { const selected = (pendingAnswers[current.question.id] || answers[current.question.id]) === option.id; const crossed = (struck[current.question.id] || []).includes(option.id); const tutorResult = feedback[current.question.id]; const judgedClass = tutorResult && selected ? (tutorResult.isCorrect ? "answer-correct" : "answer-incorrect") : ""; return <div className={`exam-answer-row ${selected ? "selected" : ""} ${crossed ? "struck" : ""} ${judgedClass}`} key={option.id}><div className="exam-answer-select" role="radio" tabIndex={expired ? -1 : 0} aria-checked={selected} aria-disabled={expired || savingQuestionId === current.question.id || Boolean(tutor && feedback[current.question.id])} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.currentTarget.click(); } }} onClick={() => { if (expired || savingQuestionId === current.question.id || Boolean(tutor && feedback[current.question.id])) return; if (highlightMode) return; if (strikeMode) { toggleStrike(option.id); return; } selectOption(option.id); }}><b>{String.fromCharCode(65 + i)}</b><span><HighlightableText className="exam-option-highlight-text" text={option.optionText} ranges={questionHighlights(current.question.id).options[option.id] || []} enabled={highlightMode} eraserEnabled={eraserMode === "highlight"} onHighlight={(start, end) => addHighlight(current.question.id, option.id, start, end)} onErase={(start, end) => eraseHighlight(current.question.id, option.id, start, end)} /></span>{savingQuestionId === current.question.id && selected ? <small>Saving…</small> : selected ? <FiCheck /> : null}</div><button type="button" className="exam-strike-toggle" aria-label={`${crossed ? "Restore" : "Strike out"} option ${String.fromCharCode(65 + i)}`} aria-pressed={crossed} disabled={expired} onClick={() => toggleStrike(option.id)}>S̶</button></div>; })}</div>
-          {(pendingAnswers[current.question.id] || answers[current.question.id]) && <section className="exam-confidence" aria-label="Answer confidence"><div><b>How confident are you?</b><small>Required before this answer is saved. You can change it later.</small></div><div>{(["LOW", "MEDIUM", "HIGH"] as ConfidenceLevel[]).map((level) => <button type="button" key={level} className={confidence[current.question.id] === level ? "active" : ""} aria-pressed={confidence[current.question.id] === level} disabled={expired || savingQuestionId === current.question.id} onClick={() => void choose(pendingAnswers[current.question.id] || answers[current.question.id], level)}>{level === "LOW" ? "Low" : level === "MEDIUM" ? "Medium" : "High"}</button>)}</div></section>}
+          {(pendingAnswers[current.question.id] || answers[current.question.id]) && <section className="exam-confidence" aria-label="Answer confidence"><div><b>Confidence (optional)</b><small>Your answer saves immediately. Leave this blank if you prefer.</small></div><div>{(["LOW", "MEDIUM", "HIGH"] as ConfidenceLevel[]).map((level) => <button type="button" key={level} className={confidence[current.question.id] === level ? "active" : ""} aria-pressed={confidence[current.question.id] === level} disabled={expired || savingQuestionId === current.question.id} onClick={() => void choose(pendingAnswers[current.question.id] || answers[current.question.id], level)}>{level === "LOW" ? "Low" : level === "MEDIUM" ? "Medium" : "High"}</button>)}{confidence[current.question.id] && <button type="button" disabled={expired || savingQuestionId === current.question.id} onClick={() => void choose(answers[current.question.id], null)}>Clear</button>}</div></section>}
           </div>
           {tutor && feedback[current.question.id] && <div className={`tutor-explanation ${feedback[current.question.id].isCorrect ? "correct" : "incorrect"}`} role="status"><b>{feedback[current.question.id].isCorrect ? "Correct" : "Incorrect"}</b><p>{feedback[current.question.id].explanation || "No explanation has been published for this question."}</p>{feedback[current.question.id].tutor_feedback && <TutorOptionReview feedback={feedback[current.question.id].tutor_feedback!} options={current.question.options} />}</div>}
         </article>
@@ -750,7 +750,7 @@ export function ConnectedAssessmentSession({ attemptId, testId, source = "assess
         </section>
         <aside className="exam-overview-card"><header><b>Exam Overview</b></header><section className="overview-time"><small>Time remaining</small><strong>{hideTime ? "••:••:••" : clock}</strong><button type="button" onClick={() => setHideTime((value) => !value)}><FiEyeOff /> {hideTime ? "Show" : "Hide"}</button></section><dl><div className="answered"><dt>Answered</dt><dd>{blockAnswered} / {blockItems.length} <small>{progress}%</small></dd></div><div className="normal-flagged"><dt>Flagged</dt><dd>{blockItems.filter((item) => flags.includes(item.question.id)).length}</dd></div><div className="flagged"><dt>Hard questions</dt><dd>{blockItems.filter((item) => hardFlags.includes(item.question.id)).length}</dd></div><div className="unanswered"><dt>Unanswered</dt><dd>{unanswered}</dd></div></dl><section className="overview-pace"><span><small>Your pace</small><b>{pace}</b></span><Progress value={Math.min(100, Math.max(0, progress))} /></section><section className="overview-legend"><b>Question status legend</b><span className="answered">Answered</span><span className="unanswered">Unanswered</span><span className="current">Current question</span><span className="normal-flagged">Flagged</span><span className="flagged">Hard question</span></section><section className="overview-lock"><FiFileText /><p>{tutor ? "Tutor explanations appear after the server confirms each saved answer." : "Explanations are hidden during the exam. You will see detailed explanations after submission."}</p></section></aside>
       </div>
-      <footer className="exam-session-footer"><button type="button" disabled={index === 0} onClick={() => setIndex((value) => value - 1)}><FiArrowLeft /> Previous</button><b>Question {questionInBlock} of {blockItems.length}{forensicCode ? ` · ${forensicCode}` : ""}</b><div><button type="button" className="end" disabled={submitting} onClick={endBlock}>{expired ? (submitting ? "Submitting…" : "Retry submission") : tutor ? "End practice" : blockIndex === blockCount - 1 ? "Submit exam" : "End block"}</button><button type="button" className="next" disabled={index === items.length - 1 || Boolean(pendingAnswers[current.question.id] && !confidence[current.question.id])} onClick={() => setIndex((value) => Math.min(items.length - 1, value + 1))}>Next question <FiArrowRight /></button></div></footer>
+      <footer className="exam-session-footer"><button type="button" disabled={index === 0} onClick={() => setIndex((value) => value - 1)}><FiArrowLeft /> Previous</button><b>Question {questionInBlock} of {blockItems.length}{forensicCode ? ` · ${forensicCode}` : ""}</b><div><button type="button" className="end" disabled={submitting} onClick={endBlock}>{expired ? (submitting ? "Submitting…" : "Retry submission") : tutor ? "End practice" : blockIndex === blockCount - 1 ? "Submit exam" : "End block"}</button><button type="button" className="next" disabled={index === items.length - 1 || savingQuestionId === current.question.id || Boolean(pendingAnswers[current.question.id])} onClick={() => setIndex((value) => Math.min(items.length - 1, value + 1))}>Next question <FiArrowRight /></button></div></footer>
     </> : <Panel title="No questions"><p>This assessment contains no accessible questions.</p></Panel>}
 
   </main></ProductShell>;
