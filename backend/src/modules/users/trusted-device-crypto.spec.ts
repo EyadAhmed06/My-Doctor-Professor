@@ -30,7 +30,7 @@ function registrationMessage(deviceId: string, publicKeyJwk: Record<string, any>
 }
 
 describe('Trusted student device cryptography', () => {
-  it('denies a second browser key and records a pending device request', async () => {
+  it('denies a third browser key and records a pending device request', async () => {
     const first = await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']);
     const second = await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']);
     const firstKey = await webcrypto.subtle.exportKey('jwk', first.publicKey);
@@ -45,7 +45,7 @@ describe('Trusted student device cryptography', () => {
     const db = {
       query: jest.fn(async (sql: string) => {
         statements.push(sql);
-        if (sql.includes('FROM trusted_devices')) return [{ id: randomUUID(), client_device_id: firstId, public_key_jwk: firstKey }];
+        if (sql.includes('FROM trusted_devices')) return [{ id: randomUUID(), client_device_id: firstId, public_key_jwk: firstKey }, { id: randomUUID(), client_device_id: randomUUID(), public_key_jwk: firstKey }];
         if (sql.includes('FROM device_access_requests')) return [];
         if (sql.includes('INSERT INTO device_access_requests')) return [{ id: randomUUID() }];
         return [];
@@ -63,6 +63,45 @@ describe('Trusted student device cryptography', () => {
     });
     expect(statements.some((sql) => sql.includes('INSERT INTO device_access_requests'))).toBe(true);
     expect(statements.some((sql) => sql.includes('UPDATE trusted_devices SET status='))).toBe(false);
+  });
+
+  it.each([0, 1])('automatically enrolls a signed browser with %i existing devices', async (count) => {
+    const pair = await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']);
+    const key = await webcrypto.subtle.exportKey('jwk', pair.publicKey);
+    const deviceId = randomUUID();
+    const signature = Buffer.from(await webcrypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, pair.privateKey, registrationMessage(deviceId, key))).toString('base64url');
+    const query = jest.fn(async (sql: string) => {
+      if (sql.includes('FROM trusted_devices')) return Array.from({length: count}, () => ({id: randomUUID(), client_device_id: randomUUID(), public_key_jwk: key}));
+      if (sql.includes('INSERT INTO trusted_devices')) return [{id: 'enrolled'}];
+      return [];
+    });
+    const db = {query, transaction: async callback => callback({query})};
+    const service = new UsersService({} as never, {} as never, {} as never, {} as never, {} as never, db as never);
+    const user = {id: randomUUID(), email: 'student@example.test', role: UserRole.STUDENT} as never;
+    await expect(service.authorizeStudentDevice(user, {clientDeviceId: deviceId, publicKeyJwk: key, registrationSignature: signature})).resolves.toBe('enrolled');
+    expect(query.mock.calls.some(([sql]) => sql.includes('FOR UPDATE'))).toBe(true);
+    query.mockClear();
+    await expect(service.authorizeStudentDevice(user, {clientDeviceId: deviceId, publicKeyJwk: key})).rejects.toThrow('possession proof failed');
+    expect(query.mock.calls.some(([sql]) => sql.includes('INSERT INTO'))).toBe(false);
+  });
+
+  it('rechecks the last automatic slot under lock and requests review when another browser wins', async () => {
+    const pair = await webcrypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']);
+    const key = await webcrypto.subtle.exportKey('jwk',pair.publicKey);
+    const clientId = randomUUID();
+    const signature = Buffer.from(await webcrypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},pair.privateKey,registrationMessage(clientId,key))).toString('base64url');
+    let reads=0;
+    const devices=[{id:'first',client_device_id:'first-client',public_key_jwk:key},{id:'winner',client_device_id:'winning-client',public_key_jwk:key}];
+    const query=jest.fn(async (sql:string) => {
+      if(sql.includes('FROM trusted_devices')) return ++reads===1 ? devices.slice(0,1) : devices;
+      if(sql.includes('INSERT INTO device_access_requests')) return [{id:'pending'}];
+      return [];
+    });
+    const db={query,transaction:async callback=>callback({query})};
+    const service=new UsersService({} as never,{} as never,{} as never,{} as never,{} as never,db as never);
+    await expect(service.authorizeStudentDevice({id:'user',email:'student@example.test',role:UserRole.STUDENT} as never,{clientDeviceId:clientId,publicKeyJwk:key,registrationSignature:signature})).rejects.toBeInstanceOf(ForbiddenException);
+    expect(query.mock.calls.some(([sql])=>sql.includes('INSERT INTO trusted_devices'))).toBe(false);
+    expect(query.mock.calls.some(([sql])=>sql.includes('INSERT INTO device_access_requests'))).toBe(true);
   });
 
   it('verifies a P-256 device signature over the issued challenge bytes', () => {
