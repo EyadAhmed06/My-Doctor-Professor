@@ -186,3 +186,32 @@ test('cancelling an upload keeps its file and metadata ready to retry', async ({
   await expect(page.getByRole('link', { name: 'Preview file' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Upload resource', exact: true })).toBeEnabled();
 });
+
+
+test('preview rebuilds a disguised file with explicit PDF MIME and rejects HTML', async ({ page }) => {
+  await page.addInitScript(() => {
+    const create = URL.createObjectURL.bind(URL);
+    const previews: Record<string, { type: string; rawFile: boolean }> = {};
+    Object.assign(window, { previewBlobs: previews });
+    URL.createObjectURL = blob => {
+      const url = create(blob);
+      previews[url] = { type: blob instanceof Blob ? blob.type : '', rawFile: blob instanceof File };
+      return url;
+    };
+  });
+  await installUploadApi(page);
+  await page.goto('/resources/upload');
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'disguised.pdf', mimeType: 'application/pdf',
+    buffer: Buffer.from('<!doctype html><script>document.title="PREVIEW_SCRIPT_EXECUTED";localStorage.setItem("preview-script-executed","yes")</script>'),
+  });
+  const preview = page.getByRole('link', { name: 'Preview file' });
+  await expect(preview).toBeVisible();
+  const href = await preview.getAttribute('href');
+  const previewBlob = await page.evaluate(url => (window as unknown as {previewBlobs: Record<string, {type: string; rawFile: boolean}>}).previewBlobs[url!], href);
+  expect(previewBlob).toEqual({type:'application/pdf',rawFile:false});
+  await expect(preview).toHaveAttribute('rel', 'noopener noreferrer');
+  await page.locator('input[type=file]').setInputFiles({ name:'unsupported.html',mimeType:'text/html',buffer:Buffer.from('<h1>Unsupported</h1>') });
+  await expect(preview).toHaveCount(0);
+  await expect(page.getByRole('alert').filter({hasText:'That file type is not supported.'})).toBeVisible();
+});

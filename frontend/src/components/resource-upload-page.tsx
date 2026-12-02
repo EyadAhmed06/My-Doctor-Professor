@@ -51,7 +51,16 @@ export function ResourceUploadPage({ embedded = false }: { embedded?: boolean })
   const [dragging,setDragging]=useState(false),[loading,setLoading]=useState(true),[detailLoading,setDetailLoading]=useState(false),[uploading,setUploading]=useState(false),[changingPublication,setChangingPublication]=useState(false),[progress,setProgress]=useState(0),[error,setError]=useState<string|null>(null);
 
   const [previewUrl, setPreviewUrl] = useState("");
-  useEffect(() => { if (!file) { setPreviewUrl(""); return; } const url = URL.createObjectURL(file); setPreviewUrl(url); return () => URL.revokeObjectURL(url); }, [file]);
+  useEffect(() => { if (!file) { setPreviewUrl(""); return; } // Rebuild the preview with an explicit media MIME type instead of trusting
+  // user-supplied File metadata when creating a navigable URL.
+  const previewType = file.type === "application/pdf" ? "application/pdf"
+    : file.type === "image/png" ? "image/png"
+    : file.type === "image/jpeg" ? "image/jpeg"
+    : file.type === "image/webp" ? "image/webp"
+    : file.type === "video/mp4" ? "video/mp4"
+    : file.type === "video/webm" ? "video/webm" : null;
+  if (!previewType) { setPreviewUrl(""); return; }
+  const url = URL.createObjectURL(new Blob([file], { type: previewType })); setPreviewUrl(url); return () => URL.revokeObjectURL(url); }, [file]);
   useEffect(() => () => { activeUpload.current?.abort(); }, []);
 
   const allowed=user?.role==="INSTRUCTOR"||user?.role==="SYSTEM_ADMIN";
