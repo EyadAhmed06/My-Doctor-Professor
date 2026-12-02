@@ -3,7 +3,6 @@ import Script from "next/script";
 import "./globals.css";
 import "@/components/product-pages.css";
 import { AppThemeProvider } from "@/components/app-theme";
-import { AchievementFeedbackBridge } from "@/components/achievement-feedback-bridge";
 import { BRAND_NAME, BRAND_TAGLINE } from "@/components/brand";
 import { AuthProvider } from "@/components/auth-provider";
 import { BundleQuizAvailabilityGuard } from "@/components/bundle-quiz-availability-guard";
@@ -21,10 +20,6 @@ import "@/components/phase-five-ux.css";
 import "@/components/phase-five-shell.css";
 import "@/components/phase-five-achievements.css";
 import "@/components/completion-ux.css";
-import "@/components/notifications-completion.css";
-import "@/components/analytics-completion.css";
-import "@/components/study-plan-completion.css";
-import "@/components/study-plan-calendar-polish.css";
 import "@/components/notebook-completion.css";
 import "@/components/study-guides-completion.css";
 import "@/components/bundles-completion.css";
@@ -73,6 +68,6 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="en" suppressHydrationWarning>
     <head><Script src="/preference-bootstrap.js" strategy="beforeInteractive" /></head>
-    <body><LocaleProvider><AppThemeProvider><PublicThemeAccess /><AuthProvider><UxProvider><AchievementFeedbackBridge /><GlobalKeyboardShortcuts /><BundleQuizAvailabilityGuard /><InstructorTeachingProvider>{children}</InstructorTeachingProvider></UxProvider></AuthProvider></AppThemeProvider></LocaleProvider></body>
+    <body><LocaleProvider><AppThemeProvider><PublicThemeAccess /><AuthProvider><UxProvider><GlobalKeyboardShortcuts /><BundleQuizAvailabilityGuard /><InstructorTeachingProvider>{children}</InstructorTeachingProvider></UxProvider></AuthProvider></AppThemeProvider></LocaleProvider></body>
   </html>;
 }

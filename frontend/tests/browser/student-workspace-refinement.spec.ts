@@ -6,14 +6,15 @@ const course = {id:'course-1',courseCode:'CARD301',courseName:'Cardiovascular Me
 const saved = {question_id:'question-1',question_text:'Which valve opens during ventricular ejection?',explanation:'The aortic valve opens when left ventricular pressure exceeds aortic pressure.',difficulty:'MEDIUM',test_title:'Cardiac practice',course_name:course.courseName,lecture_title:lecture.title,is_hard:true,is_flagged:true,student_was_correct:false,selected_option_id:'b',saved_at:'2026-12-01T10:00:00Z',options:[{id:'a',option_text:'Aortic valve',is_correct:true,display_order:1,explanation:null},{id:'b',option_text:'Mitral valve',is_correct:false,display_order:2,explanation:null}]};
 
 async function install(page:Page, theme:'light'|'dark', locked=false) {
-  let contentRequests=0;
+  let contentRequests=0; const requests:string[]=[];
   await page.addInitScript(({theme})=>{localStorage.removeItem('mdp_logged_out_at');localStorage.setItem('mdp-theme',theme);localStorage.setItem('mdp-locale','en');},{theme});
   await page.route('**/api/v1/**',async route=>{
-    const req=route.request();const endpoint=new URL(req.url()).pathname.split('/api/v1')[1];
+    const req=route.request();const endpoint=new URL(req.url()).pathname.split('/api/v1')[1]; requests.push(endpoint);
     const respond=(body:unknown,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
     const user={id:'student-1',email:'student@example.test',full_name:'Eyad Student',role:'STUDENT',status:'ACTIVE',emailVerified:true,current_semester:3};
     if(endpoint==='/auth/refresh')return respond({access_token:'student-preview-token',user});
     if(endpoint==='/auth/me')return respond(user);
+    if(endpoint==='/study-plan/calendar')return respond({data:[]});
     if(endpoint==='/catalog/bundles')return respond([]);
     if(endpoint==='/notifications/unread/count')return respond({count:0});
     if(endpoint==='/dashboard/student')return respond({courses:[{id:'progress-1',completionPercentage:'50',lecturesCompleted:3,totalLectures:6,course}],questions:{attempts:48,correct_attempts:36,accuracy:'75',bookmarked:1},essay_cases:{solved:4},flashcards:{reviewed:20,mastered:10,due:7},clinical_momentum:{study_streak:4,study_minutes:180,xp:240,level:3,level_progress:40},weekly_activity:[],topic_mastery:[{id:'topic-1',course_name:course.courseName,mastery:75,questions_attempted:12}],recent_attempts:[]});
@@ -27,23 +28,30 @@ async function install(page:Page, theme:'light'|'dark', locked=false) {
     if(endpoint.startsWith('/notebook/notes'))return respond({data:[]});
     return respond({data:[]});
   });
-  return {contentRequests:()=>contentRequests};
+  return {contentRequests:()=>contentRequests,requests};
 }
 async function noOverflow(page:Page){expect(await page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth+1)).toBe(false);}
 async function capture(page:Page,name:string){if(test.info().project.name==='chromium-desktop'||test.info().project.name==='chromium-mobile-small')await page.screenshot({path:test.info().outputPath(`${name}.png`),fullPage:true});}
 
 for(const theme of ['light','dark'] as const){
- test(`student dashboard offers real curriculum progress and next actions in ${theme}`,async({page})=>{
-   await install(page,theme);await page.goto('/dashboard');
-   await expect(page.getByRole('heading',{name:'Welcome back, Eyad'})).toBeVisible();
-   await expect(page.getByRole('link',{name:'Open my curriculum'})).toHaveAttribute('href','/bundles?tab=curriculum');
-   await expect(page.getByRole('link',{name:/Review flashcards.*7 cards due/})).toBeVisible();
-   await expect(page.getByRole('progressbar',{name:'Cardiovascular Medicine completion'})).toHaveAttribute('aria-valuenow','50');
+ test(`student dashboard connects real learning without analytics or gamification in ${theme}`,async({page})=>{
+   const api=await install(page,theme);await page.goto('/dashboard');
+   await expect(page.getByRole('heading',{name:'Your study desk, Eyad'})).toBeVisible();
+   await expect(page.getByRole('link',{name:'Continue learning',exact:true})).toHaveAttribute('href','/bundles?bundle=cardiac-semester-3&tab=curriculum');
+   await expect(page.getByRole('link',{name:'Set up my plan'})).toBeVisible();
+   await expect(page.locator('.student-continue p')).toHaveCSS('font-size','16px');
+   const contrast=await page.locator('.student-continue .student-primary').evaluate(element=>{
+    const style=getComputedStyle(element);
+    const luminance=(color:string)=>{const rgb=color.match(/\d+(\.\d+)?/g)!.slice(0,3).map(Number).map(n=>{const v=n/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];};
+    const a=luminance(style.color),b=luminance(style.backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+   });expect(contrast).toBeGreaterThanOrEqual(4.5);
+
+   await expect(page.locator('.student-progress-anchor,.forensic-watermark')).toHaveCount(0);
+   await expect(page.getByRole('button',{name:/achievements|your progress/i})).toHaveCount(0);
+   expect(api.requests.filter(path=>/dashboard\/student|analytics|readiness|achievements/.test(path))).toEqual([]);
    await noOverflow(page);
    const profile=await page.locator('.pp-profile').boundingBox();
-   expect(profile).not.toBeNull();
-   expect(profile!.x).toBeGreaterThanOrEqual(0);
-   expect(profile!.x+profile!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+   expect(profile).not.toBeNull();expect(profile!.x).toBeGreaterThanOrEqual(0);expect(profile!.x+profile!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
    await capture(page,`student-dashboard-${theme}`);
  });
  test(`bundle map keeps hierarchy, bundle context and locked weeks in ${theme}`,async({page})=>{
@@ -88,16 +96,16 @@ test('practice scope retains topic selection and generation request',async({page
 test('Arabic student actions and due-review copy are translated',async({page})=>{
  await install(page,'light');await page.addInitScript(()=>localStorage.setItem('mdp-locale','ar'));
  await page.goto('/dashboard');await expect(page.locator('html')).toHaveAttribute('dir','rtl');
- await expect(page.getByRole('link',{name:'افتح منهجي الدراسي'})).toBeVisible();
- await expect(page.getByText('7 بطاقات مستحقة للمراجعة',{exact:true})).toBeVisible();
+ await expect(page.getByRole('link',{name:'تابع التعلّم',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'مكتب دراستك, Eyad'})).toBeVisible();
  await noOverflow(page);
 });
 test('dashboard request failure shows retry without invented progress totals',async({page})=>{
- await install(page,'light');await page.route('**/dashboard/student',route=>route.fulfill({status:503,json:{message:'Dashboard temporarily unavailable'}}));
+ await install(page,'light');await page.route('**/bundles/mine',route=>route.fulfill({status:503,json:{message:'Dashboard temporarily unavailable'}}));
  await page.goto('/dashboard');await expect(page.getByRole('alert').filter({hasText:'Dashboard temporarily unavailable'})).toBeVisible();
  await expect(page.getByRole('button',{name:'Retry',exact:true})).toBeVisible();
  await expect(page.getByRole('heading',{name:'Clinical Momentum'})).toHaveCount(0);
- await expect(page.getByRole('link',{name:'Open my curriculum'})).toHaveCount(0);
+ await expect(page.getByRole('link',{name:'Continue learning',exact:true})).toHaveCount(0);
 });
 
 

@@ -176,17 +176,17 @@ for (const theme of ['light', 'dark'] as const) {
   test(`dashboard fills the workspace without card overlap in ${theme} mode`, async ({ page }) => {
     await installApi(page, 'STUDENT', theme);
     await page.goto('/dashboard');
-    await expect(page.getByRole('heading', { name: /Welcome back/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Your study desk/i })).toBeVisible();
     await expectTheme(page, theme);
     await expectNoHorizontalOverflow(page);
 
-    const content = await page.locator('.dashboard-embedded-content').boundingBox();
+    const content = await page.locator('.student-home').boundingBox();
     const viewport = page.viewportSize();
     expect(content).not.toBeNull();
     expect(viewport).not.toBeNull();
     if (content && viewport) expect(content.width).toBeGreaterThan(viewport.width * .78);
 
-    const cards = await page.locator('.main-grid > .column-main > .two-col:first-child > .dash-card').all();
+    const cards = await page.locator('.student-home-lead > section').all();
     for (const card of cards) {
       const box = await card.boundingBox();
       expect(box?.width || 0).toBeGreaterThan(220);
@@ -196,7 +196,7 @@ for (const theme of ['light', 'dark'] as const) {
   test(`study guide resource preview is usable in ${theme} mode`, async ({ page }) => {
     await installApi(page, 'STUDENT', theme);
     await page.goto('/guidelines?course=course-1&lecture=lecture-1');
-    await expect(page.getByRole('heading', { name: 'Study Guides' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Lecture resources', exact: true })).toBeVisible();
     await page.getByRole('button', { name: /Preview/i }).click();
     const drawer = page.getByRole('dialog', { name: /Preview Cardiac cycle diagram/i });
     await expect(drawer).toBeVisible();
@@ -304,14 +304,15 @@ test('mobile workspace menu keeps essential tools reachable', async ({ page }) =
   test.skip((page.viewportSize()?.width || 1280) > 820, 'Mobile navigation contract');
   await installApi(page, 'STUDENT', 'light');
   await page.goto('/guidelines?course=course-1&lecture=lecture-1');
-  await expect(page.getByRole('heading', { name: 'Study Guides' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Lecture resources', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Open menu' }).click();
   const navigation = page.getByRole('navigation', { name: 'Primary navigation' });
   await expect(navigation).toBeVisible();
-  await expect(navigation.getByRole('link', { name: /Notifications/ })).toBeVisible();
-  await expect(navigation.getByRole('button', { name: 'Help' })).toBeVisible();
-  await expect(navigation.getByRole('button', { name: 'Achievements' })).toBeVisible();
-  await expect(navigation.getByRole('button', { name: 'Progress' })).toBeVisible();
+  await expect(navigation.getByRole('link', { name: 'My Learning', exact: true })).toBeVisible();
+  await navigation.locator('summary').filter({hasText:'Practice'}).click();
+  await expect(navigation.getByRole('link', { name: 'Mock Exams', exact: true })).toBeVisible();
+  await expect(navigation.getByRole('link', {name:/Analytics|Notifications|Study Guides/})).toHaveCount(0);
+  await expect(page.getByRole('button', {name:/Achievements|Progress/,exact:true})).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
 });
 
@@ -365,7 +366,7 @@ test('administrator navigation is limited to operational tools', async ({ page }
     await expect(menu).toHaveAttribute('aria-expanded', 'true');
   }
   await expect(navigation).toBeVisible();
-  for (const [label, href] of [['Overview', '/admin'], ['Users', '/admin/users'], ['Audit', '/admin/audit'], ['Notifications', '/notifications'], ['Settings', '/settings']] as const) {
+  for (const [label, href] of [['Overview', '/admin'], ['Users', '/admin/users'], ['Audit', '/admin/audit'], ['Settings', '/settings']] as const) {
     const link = navigation.getByRole('link', { name: label, exact: true });
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute('href', href);

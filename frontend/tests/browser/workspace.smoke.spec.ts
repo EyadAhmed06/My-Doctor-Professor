@@ -193,7 +193,7 @@ test('authenticated shell menus, theme, and command palette are keyboard usable'
   await expect(palette).toBeHidden();
 
   await page.getByRole('button', { name: /unread notifications/i }).click();
-  await expect(page.getByRole('dialog', { name: 'Notification preview' })).toContainText('Upcoming review');
+  await expect(page.getByRole('dialog', { name: 'Notifications', exact: true })).toContainText('Upcoming review');
   await expectNoHorizontalOverflow(page);
 });
 
@@ -211,31 +211,20 @@ test('Bundle curriculum preserves hierarchy and canonical deep links', async ({ 
 
   await weeks.nth(1).locator('button').first().click();
   await expect(weeks.nth(1)).toHaveClass(/open/);
-  await expect(weeks.nth(1).getByRole('link', { name: /Gas exchange/i })).toHaveAttribute('href', '/guidelines?course=med101&lecture=2-gas-exchange');
+  await expect(weeks.nth(1).getByRole('link', { name: /Gas exchange/i })).toHaveAttribute('href', '/learn?course=med101&lecture=2-gas-exchange&bundle=bundle-1');
   await expectNoHorizontalOverflow(page);
 });
 
-test('Analytics counters and study-consistency chart expose real values to keyboard users', async ({ page }) => {
-  await mockApi(page);
-  await page.goto('/analytics');
-  await expect(page.getByRole('heading', { name: 'Analytics Dashboard' })).toBeVisible();
-
-  const questionsMetric = page.locator('.analytics-metric').filter({ hasText: 'Validated answers · overall' });
-  await expect(questionsMetric.locator('b')).toHaveText('120');
-
-  const chartPoint = page.locator('.chart-bar-point').first();
-  await chartPoint.focus();
-  await expect(chartPoint).toBeFocused();
-  await expect(chartPoint).toHaveAttribute('data-tooltip', /2 completed, 1 skipped, 3 planned/);
+test('retired analytics links return students to the useful study dashboard', async ({ page }) => {
+  await mockApi(page); await page.goto('/analytics');
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole('heading',{name:/Your study desk/})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Analytics Dashboard'})).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
 });
 
-test('reduced motion resolves animated values immediately', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await mockApi(page);
-  await page.goto('/analytics');
-
-  const questionsMetric = page.locator('.analytics-metric').filter({ hasText: 'Validated answers · overall' });
-  await expect(questionsMetric.locator('b')).toHaveText('120');
-  await expect.poll(() => questionsMetric.evaluate((element) => getComputedStyle(element).animationName)).toBe('none');
+test('student entry transitions respect reduced motion', async ({ page }) => {
+  await page.emulateMedia({reducedMotion:'reduce'}); await mockApi(page); await page.goto('/dashboard');
+  await expect(page.getByRole('heading',{name:/Your study desk/})).toBeVisible();
+  await expect(page.locator('.student-home')).toHaveCSS('animation-name','none');
 });

@@ -85,15 +85,16 @@ test('Arabic dashboard translates dynamic learning copy instead of only changing
       flashcards: { reviewed: 8, mastered: 3, due: 6 },
     } };
     if (path.startsWith('/notebook/notes')) return { body: { data: [] } };
+    if (path === '/bundles/mine') return { body: [] };
     if (path === '/study-plan/calendar') return { body: { from: '2026-08-07', to: '2026-08-13', data: [] } };
     return null;
   });
 
   await page.goto('/dashboard');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  await expect(page.getByRole('heading', { name: /مرحبًا بعودتك، Test/ })).toBeVisible();
-  await expect(page.getByText('التقدم السريري')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'الاستوديو' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /مكتب دراستك, Test/ })).toBeVisible();
+  await expect(page.getByText('التقدم السريري')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'أنشئ جلسة تدريب' })).toBeVisible();
   await expect(page.getByText('Clinical Momentum')).toHaveCount(0);
 });
 
@@ -241,7 +242,7 @@ test('student previews a protected managed resource through an authenticated blo
     return null;
   });
 
-  await page.goto('/guidelines');
+  await page.goto('/learn?bundle=bundle-1&course=course-1&lecture=lecture-1');
   await expect(page.getByText('Cardiac diagram')).toBeVisible();
   await page.getByRole('button', { name: /Preview/i }).click();
   const previewImage = page.locator('.resource-preview-drawer img');

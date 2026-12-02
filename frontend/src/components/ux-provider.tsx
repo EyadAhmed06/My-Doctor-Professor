@@ -137,7 +137,7 @@ export function UxProvider({ children }: { children: React.ReactNode }) {
   }), []);
 
   const celebrate = useCallback((input: AchievementInput) => {
-    if (!user) return false;
+    if (!user || user.role === "STUDENT") return false;
     const stored = readAchievements(achievementStorageKey);
     if (unlockedIds.current.has(input.id) || stored.some(item => item.id === input.id)) {
       unlockedIds.current.add(input.id);
@@ -164,7 +164,7 @@ export function UxProvider({ children }: { children: React.ReactNode }) {
   }, [achievementStorageKey, notify, user]);
 
   useEffect(() => {
-    const stored = user ? readAchievements(achievementStorageKey) : [];
+    const stored = user && user.role !== "STUDENT" ? readAchievements(achievementStorageKey) : [];
     setAchievements(stored);
     setActiveAchievement(null);
     unlockedIds.current = new Set(stored.map(item => item.id));

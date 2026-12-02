@@ -1,6 +1,2 @@
-import { Suspense } from "react";
-import { AdvancedStudyGuidesPage } from "@/components/advanced-study-guides-page";
-
-export default function Page() {
-  return <Suspense fallback={<div className="product-auth-loading">Loading study guides…</div>}><AdvancedStudyGuidesPage /></Suspense>;
-}
+import {redirect} from 'next/navigation';
+export default async function Page({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){const values=await searchParams;const query=new URLSearchParams();for(const key of ['bundle','course','lecture','resource']){const value=values[key];if(typeof value==='string')query.set(key,value);}redirect(query.size?`/learn?${query}`:'/bundles?tab=curriculum');}

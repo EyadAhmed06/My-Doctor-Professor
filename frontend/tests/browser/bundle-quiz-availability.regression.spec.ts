@@ -155,6 +155,7 @@ test('Questions uses the same bundle access as the bundle Question Bank', async 
   const menu = page.getByRole('button', { name: 'Open menu' });
   if (await menu.isVisible()) await menu.click();
   const navigation = page.getByRole('navigation', { name: 'Primary navigation' });
+  await navigation.locator('summary').filter({hasText:'Practice'}).click();
   await navigation.getByRole('link', { name: 'Questions', exact: true }).click();
   await expect(page).toHaveURL(/\/assessments$/);
   await expect(page.getByRole('combobox', { name: 'Bundle' })).toHaveValue(bundleId);
