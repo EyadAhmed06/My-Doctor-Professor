@@ -59,6 +59,8 @@ export function ConnectedSettingsPage() {
   const { user, request, refreshUser, logout } = useAuth();
   const { theme, preference, setTheme } = useAppTheme();
   const { locale } = useLocale();
+  const [adminSection, setAdminSection] = useState<"profile" | "security" | "appearance">("profile");
+  const isAdmin = user?.role === "SYSTEM_ADMIN";
   const [profile, setProfile] = useState<Profile | null>(null);
   const [security, setSecurity] = useState<SecurityOverview | null>(null);
   const [draft, setDraft] = useState<ProfileDraft>({ name: "", phone: "", dateOfBirth: "", gender: "", current_semester: 1 });
@@ -291,11 +293,11 @@ export function ConnectedSettingsPage() {
   const otherSessions=security?.sessions.filter(session=>!session.current).length||0;
   const profileImage = picturePreview || apiAssetUrl(profile?.profilePictureUrl);
 
-  return <ProductShell><main className="pp-page settings-complete-page settings-v2-page">
+  return <ProductShell><main className={`pp-page settings-complete-page settings-v2-page ${isAdmin ? `admin-settings-page admin-settings-${adminSection}` : ""}`}>
     <div className="pp-title settings-v2-heading"><div><small className="page-eyebrow">ACCOUNT CONTROL</small><h1>{locale==="ar"?"الإعدادات":"Settings"}</h1><p>{locale==="ar"?"إدارة هويتك وأمان الحساب والجلسات والمظهر واللغة من مكان واحد.":"One place for identity, account security, active sessions, appearance, language, and accessibility."}</p></div>{(dirty || pictureFile) && <span className="settings-unsaved-badge">Unsaved changes</span>}</div>
     {error && <p className="form-error" role="alert">{error}</p>}{message && <p className="form-success"><FiCheck /> {message}</p>}
     {loading ? <div className="product-auth-loading">Loading settings…</div> : <div className="settings-v2-layout">
-      <nav className="settings-section-nav" aria-label="Settings sections"><a href="#profile"><FiUser/> Identity</a><a href="#security"><FiShield/> Security</a><a href="#appearance"><FiGlobe/> Appearance & language</a>{user?.role==="STUDENT"&&<a href="#delete-account"><FiTrash2/> Delete account</a>}</nav>
+      <nav className="settings-section-nav" aria-label="Settings sections">{isAdmin ? <>{([{ id:"profile", label:locale==="ar"?"الهوية":"Identity", Icon:FiUser }, { id:"security", label:locale==="ar"?"الأمان والجلسات":"Security & sessions", Icon:FiShield }, { id:"appearance", label:locale==="ar"?"المظهر واللغة":"Appearance & language", Icon:FiGlobe }] as const).map(({id,label,Icon}) => <button key={id} type="button" aria-pressed={adminSection===id} onClick={()=>setAdminSection(id)}><Icon aria-hidden="true"/>{label}</button>)}</> : <><a href="#profile"><FiUser/> Identity</a><a href="#security"><FiShield/> Security</a><a href="#appearance"><FiGlobe/> Appearance & language</a></>}{user?.role==="STUDENT"&&<a href="#delete-account"><FiTrash2/> Delete account</a>}</nav>
       <div className="settings-v2-content">
         <Panel id="profile" title="Profile & identity">
           <div className="profile-card settings-avatar-preview">
