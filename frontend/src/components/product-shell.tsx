@@ -10,6 +10,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FiAward,
+  FiBookOpen, FiLayers, FiCheckSquare, FiStar, FiClipboard, FiEdit3, FiFileText, FiBarChart2, FiCalendar,
   FiGrid,
   FiUsers,
   FiShield,
@@ -45,6 +46,7 @@ import { useUx } from "./ux-provider";
 import { useWorkspaceContinuity } from "./workspace-continuity";
 import "./content-protection.css";
 import "./admin-workspace-redesign.css";
+import "./student-experience.css";
 
 type NavItem = { label: string; href: string; Icon?: IconType };
 type NotificationPreview = {
@@ -59,16 +61,16 @@ type NotificationPreview = {
 type Page<T> = { data: T[] };
 
 const studentNav: NavItem[] = [
-  { label: "My Bundles", href: "/bundles" },
-  { label: "Questions", href: "/assessments" },
-  { label: "Studio", href: "/studio" },
-  { label: "Mock Exams", href: "/past-exams" },
-  { label: "Flashcards", href: "/flashcards" },
-  { label: "Essay Cases", href: "/essay-practice" },
-  { label: "Notebook", href: "/notebook" },
-  { label: "Study Guides", href: "/guidelines" },
-  { label: "Analytics", href: "/analytics" },
-  { label: "Study Plan", href: "/study-plan" },
+  { label: "My Bundles", href: "/bundles", Icon: FiLayers },
+  { label: "Questions", href: "/assessments", Icon: FiCheckSquare },
+  { label: "Studio", href: "/studio", Icon: FiStar },
+  { label: "Mock Exams", href: "/past-exams", Icon: FiClipboard },
+  { label: "Flashcards", href: "/flashcards", Icon: FiLayers },
+  { label: "Essay Cases", href: "/essay-practice", Icon: FiEdit3 },
+  { label: "Notebook", href: "/notebook", Icon: FiFileText },
+  { label: "Study Guides", href: "/guidelines", Icon: FiBookOpen },
+  { label: "Analytics", href: "/analytics", Icon: FiBarChart2 },
+  { label: "Study Plan", href: "/study-plan", Icon: FiCalendar },
 ];
 
 const instructorNav: NavItem[] = teachingDestinations.map(item => ({ label: item.label, href: item.href, Icon: item.Icon }));
@@ -322,7 +324,7 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
 
   const teaching = user.role === "INSTRUCTOR" && (path.startsWith("/instructor") || path === "/bundles" || path === "/resources/upload");
   const admin = user.role === "SYSTEM_ADMIN";
-  return <div className={admin ? `product-app admin-workspace-shell ${adminCollapsed ? "admin-sidebar-collapsed" : ""}` : teaching ? "product-app instructor-teaching-shell" : "product-app"}>
+  return <div className={admin ? `product-app admin-workspace-shell ${adminCollapsed ? "admin-sidebar-collapsed" : ""}` : teaching ? "product-app instructor-teaching-shell" : user.role === "STUDENT" ? "product-app student-workspace-shell" : "product-app"}>
     <a className="pp-skip-to-content" href="#workspace-main">{translate("Skip to main content")}</a>
     {user.role === "STUDENT" && <div className="student-content-watermark" aria-hidden="true">
       <span>{user.forensic_code || user.id}</span>
@@ -335,8 +337,8 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
       <nav id="product-navigation" className={open ? "open" : ""} style={open ? { display: "flex", visibility: "visible", transform: "translateX(0)", pointerEvents: "auto" } : undefined} aria-label="Primary navigation">
         <button className="pp-nav-close" type="button" onClick={() => setOpen(false)} aria-label={translate("Close menu")}><FiX /></button>
         {nav.map(item => <Link key={item.href} prefetch={true} aria-current={isNavActive(path, item.href) ? "page" : undefined} className={isNavActive(path, item.href) ? "active" : ""} href={user.role === "INSTRUCTOR" ? scopedTeachingHref(item.href, teachingScope) : item.href} onClick={() => { if (path !== item.href) startNavigation(); if (open) setOpen(false); }}>{item.Icon && <item.Icon aria-hidden="true" />}<span>{translate(item.label)}</span></Link>)}
-        {!nav.some(item => item.href === "/notifications") && <Link className={`pp-mobile-nav-link${path.startsWith("/notifications") ? " active" : ""}`} href="/notifications" prefetch={true} onClick={() => setOpen(false)}>{translate("Notifications")}{unread > 0 && <span>{unread > 99 ? "99+" : unread}</span>}</Link>}
-        {!nav.some(item => item.href === "/settings") && <Link href="/settings" prefetch={true} className={path.startsWith("/settings") ? "active" : ""} onClick={() => { if (open) setOpen(false); }}>{translate("Settings")}</Link>}
+        {!nav.some(item => item.href === "/notifications") && <Link className={`pp-mobile-nav-link${path.startsWith("/notifications") ? " active" : ""}`} href="/notifications" prefetch={true} onClick={() => setOpen(false)}>{user.role === "STUDENT" && <FiBell aria-hidden="true" />}{translate("Notifications")}{unread > 0 && <span>{unread > 99 ? "99+" : unread}</span>}</Link>}
+        {!nav.some(item => item.href === "/settings") && <Link href="/settings" prefetch={true} className={path.startsWith("/settings") ? "active" : ""} onClick={() => { if (open) setOpen(false); }}>{user.role === "STUDENT" && <FiSettings aria-hidden="true" />}{translate("Settings")}</Link>}
         <div className="pp-mobile-tools" aria-label={translate("Workspace tools")}>
           <button type="button" onClick={() => { setOpen(false); setHelpOpen(true); setAchievementsOpen(false); setProgressOpen(false); }}>{translate("Help")}</button>
           <button type="button" onClick={() => { setOpen(false); setAchievementsOpen(true); setHelpOpen(false); setProgressOpen(false); }}>{translate("Achievements")}</button>

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
   FiActivity,
+  FiArrowRight, FiLayers, FiCheckSquare,
   FiBarChart2,
   FiBookOpen,
   FiClipboard,
@@ -21,6 +22,8 @@ import { useUx } from "./ux-provider";
 import { WorkspaceResumeStrip } from "./workspace-resume-strip";
 import "./dashboard.css";
 import "./product-pages.css";
+import { TeachingIdentity } from "./teaching-identity";
+import "./student-experience.css";
 
 type StudentCourse = {
   id: string;
@@ -192,34 +195,51 @@ function StudentDashboardScreen({
     router.push(href);
   }
 
-  const focusText = continueCourse
-    ? translate(`Continue ${continueCourse.course.courseName}: ${continueCourse.lecturesCompleted} of ${continueCourse.totalLectures} lectures completed.`)
-    : translate("Your focus will appear after you open your first course.");
+
   const progressLabel = hasCurriculumProgress ? translate(`${overallProgress}% complete`) : translate("Ready to start");
   const lectureProgressLabel = hasCurriculumProgress
     ? translate(`${completedLectures} of ${totalLectures} lectures completed`)
     : translate("Open your first bundle lecture to begin curriculum progress.");
 
-  return <div className="dashboard-shell dashboard-embedded">
+  return <div className="dashboard-shell dashboard-embedded student-dashboard-refined">
     <main className="dash-content dashboard-embedded-content">
-      <WorkspaceResumeStrip />
+
       {error && <p className="form-error" role="alert">{error} <button onClick={() => void reload()}>{translate("Retry")}</button></p>}
       <section className="welcome dashboard-welcome-actions">
-        <div><p className="eyebrow">{translate("TODAY'S FOCUS")}</p><h1>{translate(`Welcome back, ${firstName}`)}</h1><p>{translate("You're building clinical expertise every day.")}</p><strong>{focusText}</strong></div>
+        <div><p className="eyebrow">{translate("TODAY'S FOCUS")}</p><h1>{translate(`Welcome back, ${firstName}`)}</h1><p>{translate("Your learning, one clear next step at a time.")}</p></div>
         <button className="pp-button secondary" type="button" disabled={refreshing} onClick={() => void reload()}><FiRefreshCw className={refreshing ? "is-spinning" : ""} /> {translate(refreshing ? "Refreshing" : "Refresh")}</button>
       </section>
 
-      <Card title={translate("Clinical Momentum")} subtitle={translate("Your progress at a glance")} className="momentum-card">
+      <WorkspaceResumeStrip />
+      {!loading && !error && <section className="student-next-actions" aria-label={translate("Choose your next study activity")}>
+        <div className="student-next-primary"><span className="student-step-label">{translate("YOUR CURRICULUM")}</span>
+          <div className="student-next-title"><TeachingIdentity name={continueCourse?.course.courseName || "Curriculum"} /><h2>{continueCourse?.course.courseName || translate("Start with your bundles")}</h2></div>
+          <p>{continueCourse ? translate(`${continueCourse.lecturesCompleted} of ${continueCourse.totalLectures} lectures completed. Open your curriculum to choose the next lecture.`) : translate("Your courses, weeks, lectures, and learning resources in one place.")}</p>
+          <Link className="pp-button" href="/bundles?tab=curriculum">{translate("Open my curriculum")} <FiArrowRight /></Link>
+        </div>
+        <div className="student-next-secondary">
+          <Link href="/assessments"><FiCheckSquare /><span><b>{translate("Practice questions")}</b><small>{translate("Choose a course, lecture, or topic")}</small></span><FiArrowRight /></Link>
+          <Link href="/flashcards"><FiLayers /><span><b>{translate("Review flashcards")}</b><small>{number(data?.flashcards?.due) ? translate(`${number(data?.flashcards?.due)} cards due for review`) : translate("Open your review queue")}</small></span><FiArrowRight /></Link>
+        </div>
+      </section>}
+
+      {data && <Card title={translate("Clinical Momentum")} subtitle={translate("Your progress at a glance")} className="momentum-card">
         <div className="metrics">
           <div className="metric primary"><span className="metric-icon"><FiClipboard /></span><div><small>{translate("Questions answered")}</small><b>{number(data?.questions.attempts)}</b><span>{translate("All time")}</span><em>{translate(`${accuracy}% accuracy`)}</em></div><FiBarChart2 /></div>
           <div className="metric"><span className="metric-icon"><FiBookOpen /></span><div><small>{translate("Essay cases solved")}</small><b>{number(data?.essay_cases?.solved)}</b><span>{translate("Distinct submitted cases")}</span><em>{translate("One case is counted once")}</em></div></div>
           <div className="metric"><span className="metric-icon flame"><FiActivity /></span><div><small>{translate("Study streak")}</small><b>{streak} <sup>{locale === "ar" ? "يوم" : "days"}</sup></b><span>{translate(streak ? "Built from questions, flashcards, lectures, and completed sessions" : "Complete learning activity today to begin")}</span><div className="streak">{[0, 1, 2, 3, 4, 5, 6].map((day) => <i className={day < Math.min(streak, 7) ? "" : "off"} key={day} />)}</div></div></div>
           <div className="metric"><span className="metric-icon"><FiClock /></span><div><small>{translate("Study hours")}</small><b>{Math.round(studyMinutes / 6) / 10} <sup>{locale === "ar" ? "س" : "hrs"}</sup></b><span>{translate("Recorded lecture time and completed non-lecture plan sessions")}</span></div></div>
         </div>
-      </Card>
+      </Card>}
 
       {loading && !data ? <PageSkeleton variant="workspace" label={translate("Loading your dashboard")} /> : <div className="main-grid">
         <div className="column-main">
+          <Card title={translate("Your courses")} subtitle={translate("Curriculum progress, connected to your lectures")} action={<Link href="/bundles?tab=curriculum">{translate("View curriculum")} <FiArrowRight /></Link>} className="student-course-progress">
+            {data?.courses?.length ? data.courses.map(item => <Link className="student-course-row" key={item.id} href={`/guidelines?course=${encodeURIComponent(item.course.id)}`}>
+              <TeachingIdentity name={item.course.courseName} compact /><div><small>{item.course.courseCode}</small><strong data-academic-content>{item.course.courseName}</strong><span>{translate(`${item.lecturesCompleted} of ${item.totalLectures} lectures completed`)}</span>
+              <div className="student-course-meter" role="progressbar" aria-label={`${item.course.courseName} ${translate("completion")}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={clamp(number(item.completionPercentage))}><i style={{width:`${clamp(number(item.completionPercentage))}%`}} /></div></div><b>{clamp(number(item.completionPercentage))}%</b><FiArrowRight /></Link>) : <p className="student-empty-copy">{translate("Course progress appears here after you begin studying. Open My Bundles to explore your curriculum.")}</p>}
+          </Card>
+
           <Card title={translate("Studio")} subtitle={translate("Your hard-question review queue")} action={<Link href="/studio">{translate("Open Studio")} →</Link>} className="studio-dashboard-card">
             <div className="studio-card-content" onClick={() => navigate("/studio")} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); navigate("/studio"); } }}>
               <div className="studio-card-lead">
@@ -238,7 +258,7 @@ function StudentDashboardScreen({
           </Card>
           {latestPearl && <Card title={translate("Professor\'s Pearls")} className="pearl-dashboard-card"><p>{latestPearl.title}</p><p>{latestPearl.content}</p></Card>}
           <Card title={translate("Weekly Activity")} action={<Link href="/analytics">{translate("Open analytics")} →</Link>} className="activity-card">
-            <div className="chart-legend"><span><i />{translate("Learning interactions")}</span></div><div className="bar-chart">{activity.map((item) => <div key={item.label}><span title={translate(`${item.value} interactions: ${number(item.detail?.questions)} MCQs, ${number(item.detail?.essay_cases)} essay cases, ${number(item.detail?.flashcards)} flashcards, ${number(item.detail?.lectures)} lectures, ${number(item.detail?.plan_sessions)} plan sessions`)} style={{ height: `${Math.max(2, Math.round(item.value / maxActivity * 92))}px` }} /><small>{item.label}</small></div>)}</div>
+            {activity.every(item => item.value === 0) ? <p className="student-empty-copy">{translate("No activity recorded in the last seven days. Complete a lecture, answer questions, or review flashcards to begin.")}</p> : <><div className="chart-legend"><span><i />{translate("Learning interactions")}</span></div><div className="bar-chart">{activity.map((item) => <div key={item.label}><span title={translate(`${item.value} interactions: ${number(item.detail?.questions)} MCQs, ${number(item.detail?.essay_cases)} essay cases, ${number(item.detail?.flashcards)} flashcards, ${number(item.detail?.lectures)} lectures, ${number(item.detail?.plan_sessions)} plan sessions`)} style={{ height: `${Math.max(2, Math.round(item.value / maxActivity * 92))}px` }} /><small>{item.label}</small></div>)}</div></>}
           </Card>
         </div>
 

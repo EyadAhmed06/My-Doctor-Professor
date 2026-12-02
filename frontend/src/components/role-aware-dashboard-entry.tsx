@@ -52,7 +52,7 @@ export function RoleAwareDashboardEntry() {
   }
 
   if (user.role === "STUDENT") {
-    return <ProductShell search="Search cases, topics, or concepts"><ConnectedDashboardPage /><AchievementMilestonesPanel /></ProductShell>;
+    return <ProductShell search="Search cases, topics, or concepts"><ConnectedDashboardPage /><details className="student-milestones"><summary>Learning milestones</summary><AchievementMilestonesPanel /></details></ProductShell>;
   }
 
   return <RoleDashboardPage />;

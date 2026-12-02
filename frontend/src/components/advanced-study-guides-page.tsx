@@ -27,7 +27,7 @@ import "./product-pages.css";
 type Lecture = { id: string; lectureNumber: number; title: string; description: string | null; isPublished?: boolean };
 type Week = { id: string; weekNumber: number; title: string | null; lectures: Lecture[] };
 type Course = { id: string; courseName: string; courseCode: string; weeks: Week[] };
-type Bundle = { id: string; title: string; status: "DRAFT" | "PUBLISHED" | "ARCHIVED"; read_only?: boolean };
+type Bundle = { id: string; slug?: string; accessible?: boolean; title: string; status: "DRAFT" | "PUBLISHED" | "ARCHIVED"; read_only?: boolean };
 type BundleContent = { courses: Course[] };
 type Resource = {
   id: string;
@@ -79,6 +79,8 @@ export function AdvancedStudyGuidesPage() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const requestedBundle = searchParams.get("bundle");
+  const [sourceBundle, setSourceBundle] = useState<Bundle | null>(null);
   const requestedCourse = searchParams.get("course");
   const requestedLecture = searchParams.get("lecture");
   const requestedResource = searchParams.get("resource");
@@ -134,12 +136,18 @@ export function AdvancedStudyGuidesPage() {
     if (!user) return;
     let active = true;
     setLoading(true);
+    setCourses([]);
+    setSelected(null);
     setError(null);
     void (async () => {
       try {
         const endpoint = user.role === "STUDENT" ? "/bundles/mine" : "/bundles/managed";
         const bundleRows = await request<Bundle[]>(endpoint);
-        const visibleBundles = user.role === "STUDENT" ? bundleRows.filter((bundle) => bundle.status === "PUBLISHED") : bundleRows;
+        const visibleBundles = user.role === "STUDENT"
+          ? bundleRows.filter(bundle => bundle.status === "PUBLISHED" && bundle.accessible !== false && (!requestedBundle || bundle.id === requestedBundle || bundle.slug === requestedBundle))
+          : bundleRows;
+        if (active) setSourceBundle(user.role === "STUDENT" && requestedBundle ? visibleBundles[0] || null : null);
+        if (user.role === "STUDENT" && requestedBundle && !visibleBundles.length) throw new Error("This bundle is not available in your study guides.");
         const results = await Promise.allSettled(visibleBundles.map((bundle) => request<BundleContent>(`/bundles/${bundle.id}/content`)));
         const contents = results.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
         if (!contents.length) {
@@ -166,7 +174,7 @@ export function AdvancedStudyGuidesPage() {
       }
     })();
     return () => { active = false; };
-  }, [request, user]);
+  }, [request, requestedBundle, user]);
 
   useEffect(() => {
     if (!courses.length) return;
@@ -333,7 +341,7 @@ export function AdvancedStudyGuidesPage() {
 
     {error && <ErrorState description={error} onRetry={() => globalThis.location.reload()} />}
     {loading ? <PageSkeleton variant="workspace" label="Loading your bundle curriculum" /> : !courses.length ? <EmptyState title="No study guides available" description="Your account does not currently have a published course in an accessible bundle." /> : <>
-      <nav className="workspace-breadcrumb" aria-label="Breadcrumb"><Link href="/bundles">Bundles</Link><span>›</span><button type="button" onClick={() => course && chooseCourse(course.id)}>{course?.courseName}</button>{selectedWeek && <><span>›</span><span>Week {selectedWeek.weekNumber}</span></>}{selected && <><span>›</span><span aria-current="page">{selected.title}</span></>}</nav>
+      <nav className="workspace-breadcrumb" aria-label="Breadcrumb"><Link href={sourceBundle ? `/bundles?bundle=${encodeURIComponent(sourceBundle.slug || sourceBundle.id)}&tab=curriculum` : "/bundles"}>{sourceBundle?.title || "Bundles"}</Link><span>›</span><button type="button" onClick={() => course && chooseCourse(course.id)}>{course?.courseName}</button>{selectedWeek && <><span>›</span><span>Week {selectedWeek.weekNumber}</span></>}{selected && <><span>›</span><span aria-current="page">{selected.title}</span></>}</nav>
       <div className="guide-global-search"><FiSearch /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search lectures or resources" />{query && <button type="button" onClick={() => setQuery("")}><FiX /></button>}</div>
 
       <div className="study-guide-layout">
