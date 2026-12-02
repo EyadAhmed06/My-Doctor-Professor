@@ -1,11 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { TeachingIdentity } from "./teaching-identity";
+import { ResourceUploadPage } from "./resource-upload-page";
+import "./instructor-refinement.css";
 import { useCallback, useEffect, useState } from "react";
 import {
-  FiArrowLeft, FiArrowRight, FiBookOpen, FiBox, FiCalendar, FiCheckSquare, FiClipboard,
+  FiArrowLeft, FiArrowRight, FiBox, FiCalendar, FiCheckSquare, FiClipboard,
   FiEdit3, FiFileText, FiGrid, FiLayers, FiList, FiLock, FiMonitor, FiMoreHorizontal,
-  FiPlus, FiRefreshCw, FiSearch, FiTarget, FiUnlock,
+  FiPlus, FiRefreshCw, FiSearch, FiTarget, FiUnlock, FiX, FiChevronRight,
 } from "react-icons/fi";
 import { AcademicCreateDialog, type AcademicCreation } from "./academic-create-dialog";
 import { ContentRecordActions } from "./content-record-actions";
@@ -26,6 +30,10 @@ type WorkspaceView = "explore" | "index";
 
 export function InstructorTeachingWorkspace({ bundlesMode = false }: { bundlesMode?: boolean }) {
   const { user, request } = useAuth();
+  const query = useSearchParams();
+  const [resourcesOpen, setResourcesOpen] = useState<boolean | null>(null);
+  const selectedLectureId = query.get("lecture_id");
+  useEffect(() => { setResourcesOpen(null); }, [selectedLectureId]);
   const { notify, confirm } = useUx();
   const { scope, ready, courses, semesters, course, loading, error, updateScope, refresh } = useTeachingScope();
   const [bundleDirectory, setBundleDirectory] = useState<{ owner: string; items: Bundle[] }>({ owner: "", items: [] });
@@ -33,7 +41,7 @@ export function InstructorTeachingWorkspace({ bundlesMode = false }: { bundlesMo
   const [bundleContent, setBundleContent] = useState<BundleContent | null>(null);
   const [bundleLoading, setBundleLoading] = useState(false);
   const [bundleError, setBundleError] = useState("");
-  const [manageBundle, setManageBundle] = useState(false);
+  const [manageBundle, setManageBundle] = useState(query.get("manage") === "1");
   const [search, setSearch] = useState("");
   const [view, setView] = useState<WorkspaceView>("explore");
   const [action, setAction] = useState<AcademicCreation | null>(null);
@@ -146,7 +154,7 @@ export function InstructorTeachingWorkspace({ bundlesMode = false }: { bundlesMo
       {teachingDestinations.filter(item => ["questions", "cases", "flashcards", "resources", "assessments"].includes(item.key)).map(({ key, label, href, Icon }) => {
         const target = key === "cases" ? { ...selected, lecture_id: "", topic_id: "" } : selected;
         if (key === "resources" && !parentLecture) return null;
-        return <Link className="teaching-identity" key={key} href={scopeHref(href, target)}>
+        return <Link className="teaching-identity" key={key} href={scopeHref(href, target)} onClick={key === "resources" && parentLecture ? event => { event.preventDefault(); setResourcesOpen(true); } : undefined}>
           <Icon /><strong>{label}</strong><small>{key === "cases" ? parentWeek ? `Week ${parentWeek.weekNumber}` : "Course cases" : key === "resources" ? `${parentLecture?.resources?.length || 0} lecture files` : parentLecture ? "In this lecture" : parentWeek ? "In this week" : "In this course"}</small>
         </Link>;
       })}
@@ -156,7 +164,7 @@ export function InstructorTeachingWorkspace({ bundlesMode = false }: { bundlesMo
   if (user && user.role !== "INSTRUCTOR") return <ProductShell><main className="pp-page"><h1>Instructor access required</h1></main></ProductShell>;
 
   return <ProductShell search="Find teaching content"><main className={lecture ? "pp-page teaching-workspace is-focused" : "pp-page teaching-workspace"}>
-    <header className="teaching-workspace-heading"><div><p className="teaching-eyebrow">{bundlesMode ? "BUNDLE WORKSPACE" : "INSTRUCTOR WORKSPACE"}</p><h1>{contextName}</h1></div>
+    <header className="teaching-workspace-heading"><div><p className="teaching-eyebrow">{bundlesMode ? "BUNDLE WORKSPACE" : "INSTRUCTOR WORKSPACE"}</p><h1>{contextName}</h1><p className="teaching-heading-description">{course ? "Follow the curriculum. Keep every teaching tool connected to its lecture." : bundlesMode ? "Package your curriculum and manage access." : "Your curriculum, connected. Choose a course to see its weeks and lectures."}</p></div>
       <div className="teaching-actions">
         <button className="teaching-quiet-button" onClick={() => { refresh(); void loadBundles(); }}><FiRefreshCw /><span>Refresh</span></button>
         {course && !bundlesMode ? <button className="pp-button" onClick={() => setAction({ kind: "week", parentId: course.id, parentName: course.courseName, number: Math.max(0, ...(course.weeks || []).map(item => item.weekNumber)) + 1 })}><FiPlus /> Add week</button>
@@ -180,7 +188,7 @@ export function InstructorTeachingWorkspace({ bundlesMode = false }: { bundlesMo
         {bundle.description && <p className="teaching-description">{bundle.description}</p>}
         {manageBundle ? <BundleManagementPanel bundleId={bundle.id} onChanged={loadBundles} onDeleted={async () => { updateScope(emptyTeachingScope); await loadBundles(); }} />
           : bundleLoading ? <PageSkeleton variant="list" label="Loading linked courses" /> : <section className="teaching-course-directory" aria-label="Bundle courses">
-            {bundleContent?.courses.map(item => <Link key={item.id} className="teaching-course-object" href={scopedTeachingHref("/instructor/courses", { ...scope, course_id: item.id, semester_id: item.semesterId || "", week_id: "", lecture_id: "", topic_id: "" })}><FiBookOpen /><strong>{item.courseName}</strong><small>{item.weeks?.length || 0} linked weeks</small><span>Open curriculum <FiArrowRight /></span></Link>)}
+            {bundleContent?.courses.map(item => <Link key={item.id} className="teaching-course-object" href={scopedTeachingHref("/instructor/courses", { ...scope, course_id: item.id, semester_id: item.semesterId || "", week_id: "", lecture_id: "", topic_id: "" })}><TeachingIdentity name={item.courseName} /><strong>{item.courseName}</strong><small>{item.weeks?.length || 0} linked weeks</small><span>Open curriculum <FiArrowRight /></span></Link>)}
             {!bundleContent?.courses.length && !bundleError && <EmptyState title="No courses linked" description="Attach teaching content in Access & settings." />}
             {Boolean(bundleContent?.past_exams?.length) && <div className="teaching-linked-assessments"><h2>Linked assessments</h2>{bundleContent?.past_exams?.map(exam => <Link key={exam.id} href={scopeHref(`/instructor/assessments?assessment_id=${exam.id}`)}><FiClipboard />{exam.title}<FiArrowRight /></Link>)}</div>}
           </section>}
@@ -196,7 +204,7 @@ export function InstructorTeachingWorkspace({ bundlesMode = false }: { bundlesMo
       </div>
       {term && <div className="teaching-scope-settings"><ContentRecordActions kind="semester" name={term.title || `Semester ${term.semesterNumber}`} nameField="title" description={term.description || null} endpoint={`/academic/semesters/${term.id}`} afterChange={async () => { refresh(); }} removable /></div>}
       <section className={view === "index" ? "teaching-course-index" : "teaching-course-directory"} aria-label="Courses">
-        {visibleCourses.map(item => <button className="teaching-course-object" key={item.id} onClick={() => chooseCourse(item)}><FiBookOpen /><strong>{item.courseName}</strong><small>{item.courseCode} · Semester {item.semester?.semesterNumber ?? semesters.find(value => value.id === item.semesterId)?.semesterNumber ?? "—"}</small><span>Explore curriculum <FiArrowRight /></span></button>)}
+        {visibleCourses.map(item => <button className="teaching-course-object" key={item.id} onClick={() => chooseCourse(item)}><TeachingIdentity name={item.courseName} /><strong>{item.courseName}</strong><small>{item.courseCode}<span className="teaching-card-semester">Semester {item.semester?.semesterNumber ?? semesters.find(value => value.id === item.semesterId)?.semesterNumber ?? "—"}</span></small><span>Explore curriculum <FiArrowRight /></span></button>)}
         {!visibleCourses.length && !loading && <EmptyState title={needle ? "No courses match" : "No courses in this scope"} description="Choose another semester, clear the search, or create a course." />}
       </section>
       <nav className="teaching-content-identities teaching-global-library" aria-label="Teaching library">{teachingDestinations.filter(item => !["workspace", "curriculum"].includes(item.key)).map(({ key, label, href, Icon }) => <Link className="teaching-identity" key={key} href={scopeHref(href)}><Icon /><strong>{label}</strong></Link>)}</nav>
@@ -206,8 +214,14 @@ export function InstructorTeachingWorkspace({ bundlesMode = false }: { bundlesMo
       </div>
       {view === "index" ? <div className="teaching-matrix-scroll"><table className="teaching-matrix"><caption>Lecture content in {course.courseName}</caption><thead><tr><th>Lectures</th><th><FiTarget /> Topics</th><th><FiCheckSquare /> MCQs & essays</th><th><FiLayers /> Flashcards</th><th><FiFileText /> Resources</th></tr></thead><tbody>
         {visibleWeeks.map(item => <WeekIndex key={item.id} week={item} scopeFor={lesson => lectureScope(lesson, item)} onSelect={lesson => { chooseLecture(lesson, item); chooseView("explore"); }} />)}
-      </tbody></table></div> : <>
-        <nav className="teaching-week-spine" aria-label="Course weeks">{visibleWeeks.map(item => <button aria-current={week?.id === item.id ? "step" : undefined} key={item.id} onClick={() => chooseWeek(item)}><FiCalendar /><strong>Week {item.weekNumber}</strong><span>{item.title || "Untitled week"}</span><small>{item.isLocked ? <><FiLock /> Locked</> : `${item.lectures?.length || 0} lectures`}</small></button>)}</nav>
+      </tbody></table></div> : <div className="teaching-curriculum-layout">
+        <nav className="teaching-outline" aria-label="Course weeks">
+          <header><TeachingIdentity name={course.courseName} compact /><div><small>COURSE OUTLINE</small><strong>{course.courseCode}</strong></div></header>
+          <ol>{visibleWeeks.map(item => <li key={item.id} className={week?.id === item.id ? "selected" : ""}>
+            <button className="teaching-outline-week" aria-current={week?.id === item.id ? "step" : undefined} onClick={() => chooseWeek(item)}><FiCalendar /><span><strong>Week {item.weekNumber}</strong><span>{item.title || "Untitled week"}</span><small>{item.isLocked ? "Locked" : `${item.lectures?.length || 0} lectures`}</small></span><FiChevronRight /></button>
+            {week?.id === item.id && <ol className="teaching-outline-lectures">{(item.lectures || []).filter(lesson => !needle || [lesson.title, ...(lesson.topics || []).map(topic => topic.topicName)].some(text => text.toLowerCase().includes(needle))).map(lesson => <li key={lesson.id}><button aria-pressed={lecture?.id === lesson.id} onClick={() => chooseLecture(lesson, item)}><FiMonitor /><span><strong>{lesson.title}</strong><small>{lesson.isPublished ? "Published" : "Draft"}{lesson.isLocked ? " · Locked" : ""}</small></span></button></li>)}</ol>}
+          </li>)}</ol>
+        </nav><div className="teaching-curriculum-stage">
         {week ? <>
           <div className="teaching-section-heading"><div><p className="teaching-eyebrow">WEEK {week.weekNumber}</p><h2>{week.title || `Week ${week.weekNumber}`}</h2></div><div className="teaching-actions">
             <button className="pp-button" onClick={() => setAction({ kind: "lecture", parentId: week.id, parentName: week.title || `Week ${week.weekNumber}`, number: Math.max(0, ...(week.lectures || []).map(item => item.lectureNumber)) + 1 })}><FiPlus /> Add lecture</button>
@@ -218,7 +232,7 @@ export function InstructorTeachingWorkspace({ bundlesMode = false }: { bundlesMo
             </div></details>
           </div></div>
           <div className="teaching-week-relations"><Link href={scopeHref("/instructor/essay-cases", { ...scope, lecture_id: "", topic_id: "" })}><FiEdit3 /> Week&apos;s essay cases <FiArrowRight /></Link><Link href={scopeHref("/instructor/flashcards", { ...scope, lecture_id: "", topic_id: "" })}><FiLayers /> Week&apos;s flashcard decks <FiArrowRight /></Link></div>
-          <section className="teaching-lecture-objects" aria-label="Week lectures">{(week.lectures || []).filter(item => !needle || [item.title, ...(item.topics || []).map(topic => topic.topicName)].some(text => text.toLowerCase().includes(needle))).map(item => <button className={lecture?.id === item.id ? "teaching-lecture-object selected" : "teaching-lecture-object"} aria-pressed={lecture?.id === item.id} key={item.id} onClick={() => chooseLecture(item, week)}><FiMonitor /><strong>{item.title}</strong><small>{item.isPublished ? "Published" : "Draft"}{item.isLocked ? " · Locked" : ""}</small></button>)}</section>
+          {!lecture && Boolean(week.lectures?.length) && <section className="teaching-week-intro"><FiMonitor /><h3>Choose a lecture</h3><p>Select a lecture under Week {week.weekNumber} in the outline to work with its topics and related content.</p></section>}
           {!week.lectures?.length && <EmptyState title="No lectures in this week" description="Add a lecture to begin linking topics and files." />}
           {lecture && <section className="teaching-focus" aria-label="Lecture workspace">
             <header><div><p className="teaching-eyebrow">LECTURE · WEEK {week.weekNumber}</p><h2>{lecture.title}</h2></div><div className="teaching-actions"><button disabled={mutationBusy} className="pp-button secondary" onClick={() => void publishLecture(lecture)}>{lecture.isPublished ? "Return to draft" : "Publish lecture"}</button>
@@ -226,12 +240,13 @@ export function InstructorTeachingWorkspace({ bundlesMode = false }: { bundlesMo
             </div></header>
             {lecture.description && <p className="teaching-description">{lecture.description}</p>}
             {entityLinks(scope, week, lecture)}
+            {resourcesOpen !== null && <section hidden={!resourcesOpen} className="teaching-inline-resources" aria-label="Lecture resource manager"><header><div><p className="teaching-eyebrow">LECTURE FILES</p><h3>Resources for {lecture.title}</h3></div><button className="teaching-quiet-button" type="button" aria-label="Close lecture resources" onClick={() => setResourcesOpen(false)}><FiX /></button></header><ResourceUploadPage embedded /></section>}
             <div className="teaching-section-heading"><h3 id="lecture-topics" tabIndex={-1}><FiTarget /> Topics in this lecture</h3><button className="pp-button secondary" onClick={() => setAction({ kind: "topic", parentId: lecture.id, parentName: lecture.title })}><FiPlus /> Add topic</button></div>
-            <div className="teaching-topic-rows">{lecture.topics?.map(topic => <div className="teaching-topic-row" key={topic.id}><FiTarget /><div><strong>{topic.topicName}</strong>{topic.description && <p>{topic.description}</p>}</div><Link href={scopeHref("/instructor/questions", { ...scope, topic_id: topic.id })}><FiCheckSquare /> Questions</Link><button disabled={mutationBusy} aria-label={`${topic.isLocked ? "Open" : "Lock"} topic ${topic.topicName}`} onClick={() => void changeAccess("topic", topic.id, Boolean(topic.isLocked))}>{topic.isLocked ? <FiLock /> : <FiUnlock />}<span>{topic.isLocked ? "Locked" : "Open"}</span></button><details className="teaching-object-menu"><summary><FiMoreHorizontal /><span>Topic actions</span></summary><div><ContentRecordActions kind="topic" name={topic.topicName} nameField="topic_name" description={topic.description || null} endpoint={`/academic/topics/${topic.id}`} afterChange={removed => { if (removed && scope.topic_id === topic.id) updateScope({ topic_id: "" }); refresh(); return Promise.resolve(); }} removable /></div></details></div>)}</div>
+            <div className="teaching-topic-rows">{lecture.topics?.map((topic, index) => <div className="teaching-topic-row" key={topic.id}><span className="teaching-topic-number" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span><div><small>TOPIC {index + 1}</small><strong>{topic.topicName}</strong>{topic.description && <p>{topic.description}</p>}</div><Link href={scopeHref("/instructor/questions", { ...scope, topic_id: topic.id })}><FiCheckSquare /> Questions</Link><button disabled={mutationBusy} aria-label={`${topic.isLocked ? "Open" : "Lock"} topic ${topic.topicName}`} onClick={() => void changeAccess("topic", topic.id, Boolean(topic.isLocked))}>{topic.isLocked ? <FiLock /> : <FiUnlock />}<span>{topic.isLocked ? "Locked" : "Open"}</span></button><details className="teaching-object-menu"><summary><FiMoreHorizontal /><span>Topic actions</span></summary><div><ContentRecordActions kind="topic" name={topic.topicName} nameField="topic_name" description={topic.description || null} endpoint={`/academic/topics/${topic.id}`} afterChange={removed => { if (removed && scope.topic_id === topic.id) updateScope({ topic_id: "" }); refresh(); return Promise.resolve(); }} removable /></div></details></div>)}</div>
             {!lecture.topics?.length && <p className="teaching-empty-inline">No topics yet. Add a topic before creating its questions.</p>}
           </section>}
-        </> : <p className="teaching-empty-inline">Choose a week to work with its lectures and content.</p>}
-      </>}
+        </> : <section className="teaching-course-overview"><TeachingIdentity name={course.courseName} /><p className="teaching-eyebrow">CURRICULUM AT A GLANCE</p><h2>Your course outline</h2><p>Select a week in the outline to reveal its lectures. Each lecture connects its topics, questions, resources and assessments.</p><dl><div><dt>Weeks</dt><dd>{course.weeks?.length || 0}</dd></div><div><dt>Lectures</dt><dd>{course.weeks?.reduce((sum, item) => sum + (item.lectures?.length || 0), 0) || 0}</dd></div></dl>{entityLinks(scope)}</section>}
+        </div></div>}
       {!visibleWeeks.length && <EmptyState title={needle ? "No matching curriculum" : "No weeks yet"} description={needle ? "Try a lecture or topic name, or clear your search." : "Add a week to organize this course."} />}
     </> : !error && <EmptyState title="Course unavailable" description="Clear the teaching context or try refreshing." />}
     <AcademicCreateDialog key={action ? action.kind + (action.parentId || "") : "closed"} action={action} onClose={() => setAction(null)} onCreated={afterCreated} />

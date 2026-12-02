@@ -172,3 +172,17 @@ test('compact navigation opens and follows an instructor destination', async ({ 
   await expect(page).toHaveURL(url => url.pathname === '/instructor/courses' && url.searchParams.get('teaching_context') === '1');
   await expect(navigation).not.toBeVisible();
 });
+
+test('cancelling an upload keeps its file and metadata ready to retry', async ({ page }) => {
+  await installUploadApi(page);
+  await page.route('**/academic/lectures/lecture-1/resources/upload', () => { /* Leave the request pending until the user cancels it. */ });
+  await page.goto('/resources/upload');
+  await page.locator('input[type=file]').setInputFiles({ name: 'retained.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\nretained\n') });
+  await page.getByRole('textbox', { name: 'Resource name' }).fill('Retained teaching handout');
+  await page.getByRole('button', { name: 'Return to draft & upload' }).click();
+  await page.getByRole('button', { name: 'Cancel upload', exact: true }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Upload cancelled.' }).first()).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Resource name' })).toHaveValue('Retained teaching handout');
+  await expect(page.getByRole('link', { name: 'Preview file' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Upload resource', exact: true })).toBeEnabled();
+});

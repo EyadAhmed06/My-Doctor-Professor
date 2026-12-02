@@ -226,71 +226,9 @@ export function BundleManagementPanel({ bundleId, onChanged, onDeleted }: {
   }
 
   return <section className="bundle-management-stack">
-    <ContentRecordActions kind="bundle" name={data.bundle.title} nameField="title" description={data.bundle.description || null} endpoint={`/bundles/${bundleId}`} afterChange={async () => { await load(); await onChanged?.(); }}  />
-    <Panel title="Delete bundle">
-      <p>Delete this bundle and its membership links. Original courses, weeks, questions and tests are preserved. Enrolments, their payment details and access grants are also permanently deleted.</p>
-      <button type="button" className="pp-button secondary" disabled={busy} onClick={() => void deleteBundle()}><FiTrash2 /> Delete bundle permanently</button>
-    </Panel>
-    <Panel
-      title={data.bundle.semesterNumber || data.bundle.semester_number ? `Bundle access (Semester ${data.bundle.semesterNumber ?? data.bundle.semester_number})` : "Bundle access"}
-      className="bundle-management-policy"
-    >
-      <form className="bundle-policy-form" onSubmit={saveAccess}>
-        <label>
-          Type
-          <select
-            aria-label="Bundle type"
-            value={isFree ? "FREE" : "PAID"}
-            onChange={(event) => setIsFree(event.target.value === "FREE")}
-          >
-            <option value="FREE">Free</option>
-            <option value="PAID">Paid</option>
-          </select>
-        </label>
-        {!isFree && <>
-          <label>
-            Price
-            <input
-              aria-label="Bundle price"
-              required
-              min="0.01"
-              step="0.01"
-              type="number"
-              value={price}
-              onChange={(event) => setPrice(event.target.value)}
-            />
-          </label>
-          <label>
-            Currency
-            <input
-              aria-label="Bundle currency"
-              required
-              minLength={3}
-              maxLength={3}
-              value={currency}
-              onChange={(event) => setCurrency(event.target.value.toUpperCase())}
-            />
-          </label>
-        </>}
-        <label>
-          Expiry
-          <input
-            aria-label="Bundle expiry"
-            type="datetime-local"
-            value={expiry}
-            onChange={(event) => setExpiry(event.target.value)}
-          />
-        </label>
-        <button className="pp-button" type="submit" disabled={busy}>
-          {busy ? "Saving…" : "Save"}
-        </button>
-      </form>
-      <p className="bundle-section-copy">
-        {isFree
-          ? "Students can join this bundle immediately for free."
-          : "Students see the bundle as locked until their payment is confirmed."}
-      </p>
-    </Panel>
+    <div className="bundle-setup-toolbar"><h2>Compose this bundle</h2><ContentRecordActions kind="bundle" name={data.bundle.title} nameField="title" description={data.bundle.description || null} endpoint={`/bundles/${bundleId}`} afterChange={async () => { await load(); await onChanged?.(); }}  /></div>
+
+
 
     <Panel
       title="Curriculum composition"
@@ -363,6 +301,67 @@ export function BundleManagementPanel({ bundleId, onChanged, onDeleted }: {
           );
         }) : <EmptyState title="No courses available" description="No active courses are assigned to you." />}
       </div>
+    </Panel>
+
+    <Panel
+      title={data.bundle.semesterNumber || data.bundle.semester_number ? `Bundle access (Semester ${data.bundle.semesterNumber ?? data.bundle.semester_number})` : "Bundle access"}
+      className="bundle-management-policy"
+    >
+      <form className="bundle-policy-form" onSubmit={saveAccess}>
+        <label>
+          Type
+          <select
+            aria-label="Bundle type"
+            value={isFree ? "FREE" : "PAID"}
+            onChange={(event) => setIsFree(event.target.value === "FREE")}
+          >
+            <option value="FREE">Free</option>
+            <option value="PAID">Paid</option>
+          </select>
+        </label>
+        {!isFree && <>
+          <label>
+            Price
+            <input
+              aria-label="Bundle price"
+              required
+              min="0.01"
+              step="0.01"
+              type="number"
+              value={price}
+              onChange={(event) => setPrice(event.target.value)}
+            />
+          </label>
+          <label>
+            Currency
+            <input
+              aria-label="Bundle currency"
+              required
+              minLength={3}
+              maxLength={3}
+              value={currency}
+              onChange={(event) => setCurrency(event.target.value.toUpperCase())}
+            />
+          </label>
+        </>}
+        <label>
+          Expiry
+          <input
+            aria-label="Bundle expiry"
+            type="datetime-local"
+            value={expiry}
+            onChange={(event) => setExpiry(event.target.value)}
+          />
+        </label>
+        <button className="pp-button" type="submit" disabled={busy}>
+          {busy ? "Saving…" : "Save"}
+        </button>
+      </form>
+      <p className="bundle-section-copy">
+        {isFree
+          ? "Students can join this bundle immediately for free."
+          : "Students see the bundle as locked until their payment is confirmed."}
+      </p>
     </Panel>
 
     <Panel title="Past assessments">
@@ -643,6 +642,10 @@ export function BundleManagementPanel({ bundleId, onChanged, onDeleted }: {
           <FiCreditCard /> {data.bundle.status === "PUBLISHED" ? "Unpublish" : "Publish"}
         </button>
       </div>
+    </Panel>
+    <Panel title="Delete bundle">
+      <p>Delete this bundle and its membership links. Original courses, weeks, questions and tests are preserved. Enrolments, their payment details and access grants are also permanently deleted.</p>
+      <button type="button" className="pp-button secondary" disabled={busy} onClick={() => void deleteBundle()}><FiTrash2 /> Delete bundle permanently</button>
     </Panel>
   </section>;
 }

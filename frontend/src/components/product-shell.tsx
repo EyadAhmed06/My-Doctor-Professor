@@ -5,6 +5,7 @@ import type { IconType } from "react-icons";
 import { scopedTeachingHref, teachingDestinations, useTeachingScope } from "./teaching-scope";
 import { TeachingContextBar } from "./teaching-context-bar";
 import "./instructor-workspace.css";
+import "./instructor-refinement.css";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
