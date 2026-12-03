@@ -56,6 +56,7 @@ async function mockPearls(page: Page) {
     if (path === '/auth/me') return respond(user);
     if (path === '/notifications/unread/count') return respond({ count: 0 });
     if (path === '/notifications') return respond({ data: [] });
+    if (path === '/bundles/mine') return respond([]);
     if (path === '/notebook/collections') return respond([]);
     if (path === `/notebook/notes/${pearlId}` && request.method() === 'GET') return respond(pearl);
     if (path === `/notebook/notes/${pearlId}` && request.method() === 'PUT') {
@@ -103,6 +104,17 @@ test('Pearl editing preserves PEARL type and the latest Pearl surfaces on the da
   expect(state.getPearl().noteType).toBe('PEARL');
 
   await page.goto('/dashboard');
-  await expect(page.getByText('Professor\'s Pearls')).toBeVisible();
+  await expect(page.getByRole('heading',{name:"Professor's Pearls"})).toBeVisible();
   await expect(page.getByText(/narrow pulse pressure supports severe aortic stenosis/i)).toBeVisible();
+});
+
+
+test('pearl loading failure does not block learning and offers recovery',async({page})=>{
+ await mockPearls(page);let fail=true;
+ await page.route('**/notebook/notes?*',async route=>{if(fail)return route.fulfill({status:503,json:{message:'Unavailable'}});return route.fallback();});
+ await page.goto('/dashboard');await expect(page.getByRole('heading',{name:/Your study desk/})).toBeVisible();
+ await expect(page.getByText('Your saved pearls could not load.')).toBeVisible();
+ fail=false;await page.getByRole('region',{name:"Professor's Pearls"}).getByRole('button',{name:'Try again'}).click();
+ await expect(page.getByRole('heading',{name:'Aortic stenosis clue'})).toBeVisible();
+ await expect(page.getByRole('link',{name:'Open pearl',exact:true})).toHaveAttribute('href',`/notebook/pearl?note=${pearlId}`);
 });

@@ -133,8 +133,8 @@ export class AssessmentAttemptService {
       let essayAnswer: string | null = null;
 
       if (question.questionType === QuestionType.MCQ) {
-        if (!dto.selected_option_id || dto.essay_answer !== undefined || !dto.confidence_level) {
-          throw new BadRequestException('MCQ answers require selected_option_id and confidence_level');
+        if (!dto.selected_option_id || dto.essay_answer !== undefined) {
+          throw new BadRequestException('MCQ answers require selected_option_id');
         }
         selectedOption = await manager.getRepository(McqOption).findOne({
           where: { id: dto.selected_option_id, questionId },
@@ -160,7 +160,9 @@ export class AssessmentAttemptService {
       answer ??= repository.create({ attemptId, questionId });
       answer.selectedOptionId = selectedOption?.id ?? null;
       answer.essayAnswer = essayAnswer;
-      answer.confidenceLevel = question.questionType === QuestionType.MCQ ? dto.confidence_level! : null;
+      answer.confidenceLevel = question.questionType === QuestionType.MCQ
+        ? dto.confidence_level === undefined ? answer.confidenceLevel ?? null : dto.confidence_level
+        : null;
       answer.answeredAt = new Date();
       answer.feedback = null;
       answer.gradedBy = null;
@@ -250,12 +252,12 @@ export class AssessmentAttemptService {
           const answer = byQuestion.get(assignment.questionId);
           if (!answer) return true;
           if (assignment.question.questionType === QuestionType.MCQ) {
-            return !answer.selectedOptionId || !answer.confidenceLevel;
+            return !answer.selectedOptionId;
           }
           return !answer.essayAnswer?.trim();
         });
         if (incomplete.length) {
-          throw new BadRequestException(`Answer every question and choose a confidence level for every MCQ before submitting. ${incomplete.length} question(s) remain incomplete.`);
+          throw new BadRequestException(`Answer every question before submitting. ${incomplete.length} question(s) remain incomplete.`);
         }
       }
 

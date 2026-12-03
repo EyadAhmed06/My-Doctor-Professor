@@ -79,7 +79,7 @@ test('retries only the idempotent answer/save and submit mutations after transie
         startedAt: new Date().toISOString(),
         test: { title: 'Transient Retry Proof', durationMinutes: 40, testType: 'CUSTOM' },
       },
-      answers: saved ? [{ questionId, selectedOptionId: optionIds[0], confidenceLevel: 'HIGH' }] : [],
+      answers: saved ? [{ questionId, selectedOptionId: optionIds[0], confidenceLevel: null }] : [],
       flagged_question_ids: [], hard_question_ids: [], notes: [],
     });
     if (target === `/tests/${testId}/questions`) return respond([assignment]);
@@ -87,7 +87,7 @@ test('retries only the idempotent answer/save and submit mutations after transie
       answerCalls += 1;
       if (answerCalls === 1) return respond({ message: 'temporary upstream failure' }, 503);
       saved = true;
-      return respond({ questionId, selectedOptionId: optionIds[0], confidenceLevel: 'HIGH' });
+      return respond({ questionId, selectedOptionId: optionIds[0], confidenceLevel: null });
     }
     if (target === `/tests/attempts/${attemptId}/submit` && request.method() === 'POST') {
       submitCalls += 1;
@@ -114,10 +114,9 @@ test('retries only the idempotent answer/save and submit mutations after transie
   await expect(page.getByText('Transient retry question')).toBeVisible();
 
   await page.getByRole('radio').first().click();
-  await page.getByRole('button', { name: 'High', exact: true }).click();
   await expect.poll(() => answerCalls).toBe(2);
   await expect(page.getByRole('radio').first()).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByRole('button', { name: 'High', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'High', exact: true })).toHaveAttribute('aria-pressed', 'false');
 
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: /Submit exam/i }).click();
