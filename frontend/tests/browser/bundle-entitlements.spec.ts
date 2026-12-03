@@ -170,17 +170,22 @@ test('bundle manager composes weeks, excludes assigned instructors, and confirms
 
   await page.goto(`/bundles?bundle=${paidPendingBundle.slug}`);
   await expect(page.getByRole('heading', { name: paidPendingBundle.title, exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Courses & weeks', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Access & settings', exact: true }).click();
+  const sections = page.getByRole('navigation', { name: 'Bundle sections' });
+  await expect(sections.getByRole('button', { name: 'Overview', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await sections.getByRole('button', { name: 'Curriculum', exact: true }).click();
   await expect(page.getByText('Curriculum composition')).toBeVisible();
 
+  await sections.getByRole('button', { name: 'Settings', exact: true }).click();
   const instructorPicker = page.getByLabel('Instructor to assign');
   await expect(instructorPicker.getByRole('option', { name: 'Unassigned Instructor · other@example.test' })).toBeAttached();
   await expect(instructorPicker.getByRole('option', { name: /Assigned Owner/ })).toHaveCount(0);
 
+  await sections.getByRole('button', { name: 'Curriculum', exact: true }).click();
+  await page.getByRole('button', { name: 'Weeks & plan' }).click();
   await page.getByRole('button', { name: /Week 2 · Clinical cardiology/i }).click();
   await expect.poll(() => weekAttached).toBe(true);
 
+  await sections.getByRole('button', { name: 'Students', exact: true }).click();
   const entitlementBadges = page.locator('.bundle-entitlement-badges');
   await expect(entitlementBadges).toContainText('PENDING PAYMENT');
   await page.getByRole('button', { name: 'Confirm payment' }).click();

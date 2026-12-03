@@ -7,7 +7,7 @@ import { ResourceUploadPage } from "./resource-upload-page";
 import "./instructor-refinement.css";
 import { useCallback, useEffect, useState } from "react";
 import {
-  FiArrowLeft, FiArrowRight, FiBox, FiCalendar, FiCheckSquare, FiClipboard,
+  FiArrowLeft, FiArrowRight, FiBox, FiCalendar, FiCheckSquare,
   FiEdit3, FiFileText, FiGrid, FiLayers, FiList, FiLock, FiMonitor, FiMoreHorizontal,
   FiPlus, FiRefreshCw, FiSearch, FiTarget, FiUnlock, FiX, FiChevronRight,
 } from "react-icons/fi";
@@ -41,7 +41,6 @@ export function InstructorTeachingWorkspace({ bundlesMode = false }: { bundlesMo
   const [bundleContent, setBundleContent] = useState<BundleContent | null>(null);
   const [bundleLoading, setBundleLoading] = useState(false);
   const [bundleError, setBundleError] = useState("");
-  const [manageBundle, setManageBundle] = useState(query.get("manage") === "1");
   const [search, setSearch] = useState("");
   const [view, setView] = useState<WorkspaceView>("explore");
   const [action, setAction] = useState<AcademicCreation | null>(null);
@@ -172,7 +171,7 @@ export function InstructorTeachingWorkspace({ bundlesMode = false }: { bundlesMo
       </div>
     </header>
     {(error || bundleError) && <div className="teaching-error" role="alert"><p>{error || bundleError}</p><button onClick={() => { refresh(); void loadBundles(); }}>Try again</button></div>}
-    <div className="teaching-workspace-toolbar">
+    {(!bundlesMode || !bundle) && <div className="teaching-workspace-toolbar">
       <label className="teaching-search"><FiSearch /><input aria-label="Search teaching workspace" placeholder={course ? "Find a week, lecture or topic" : bundlesMode ? "Find a bundle" : "Find a course"} value={search} onChange={event => setSearch(event.target.value)} /></label>
       {!bundlesMode && <div className="teaching-view-toggle" role="group" aria-label="Workspace display">
         <button aria-pressed={view === "explore"} onClick={() => chooseView("explore")}><FiGrid /> Explore</button>
@@ -180,20 +179,15 @@ export function InstructorTeachingWorkspace({ bundlesMode = false }: { bundlesMo
       </div>}
     </div>
 
+    }
+
     {!ready || (loading && !scope.course_id && !bundlesMode) ? <PageSkeleton variant="workspace" label="Loading teaching workspace" /> : bundlesMode ? <>
       {bundle ? <>
-        <div className="teaching-bundle-toolbar"><button className="teaching-quiet-button" onClick={() => { updateScope(emptyTeachingScope); setManageBundle(false); }}><FiArrowLeft /> All bundles</button>
-          <div role="group" aria-label="Bundle view"><button className={manageBundle ? "teaching-quiet-button" : "teaching-quiet-button selected"} onClick={() => setManageBundle(false)}>Courses & weeks</button><button className={manageBundle ? "teaching-quiet-button selected" : "teaching-quiet-button"} onClick={() => setManageBundle(true)}>Access & settings</button></div>
-        </div>
+        <div className="teaching-bundle-toolbar"><button className="teaching-quiet-button" onClick={() => updateScope(emptyTeachingScope)}><FiArrowLeft /> All bundles</button></div>
         {bundle.description && <p className="teaching-description">{bundle.description}</p>}
-        {manageBundle ? <BundleManagementPanel bundleId={bundle.id} onChanged={loadBundles} onDeleted={async () => { updateScope(emptyTeachingScope); await loadBundles(); }} />
-          : bundleLoading ? <PageSkeleton variant="list" label="Loading linked courses" /> : <section className="teaching-course-directory" aria-label="Bundle courses">
-            {bundleContent?.courses.map(item => <Link key={item.id} className="teaching-course-object" href={scopedTeachingHref("/instructor/courses", { ...scope, course_id: item.id, semester_id: item.semesterId || "", week_id: "", lecture_id: "", topic_id: "" })}><TeachingIdentity name={item.courseName} /><strong>{item.courseName}</strong><small>{item.weeks?.length || 0} linked weeks</small><span>Open curriculum <FiArrowRight /></span></Link>)}
-            {!bundleContent?.courses.length && !bundleError && <EmptyState title="No courses linked" description="Attach teaching content in Access & settings." />}
-            {Boolean(bundleContent?.past_exams?.length) && <div className="teaching-linked-assessments"><h2>Linked assessments</h2>{bundleContent?.past_exams?.map(exam => <Link key={exam.id} href={scopeHref(`/instructor/assessments?assessment_id=${exam.id}`)}><FiClipboard />{exam.title}<FiArrowRight /></Link>)}</div>}
-          </section>}
+        <BundleManagementPanel key={bundle.id} bundleId={bundle.id} initialSection={query.get("manage") === "1" ? "settings" : "overview"} onChanged={loadBundles} onDeleted={async () => { updateScope(emptyTeachingScope); await loadBundles(); }} />
       </> : bundleLoading ? <PageSkeleton variant="list" label="Loading bundles" /> : <section className="teaching-course-directory" aria-label="Bundles">
-        {bundles.filter(item => item.title.toLowerCase().includes(needle)).map(item => <button className="teaching-course-object" key={item.id} onClick={() => { updateScope({ ...emptyTeachingScope, bundle_id: item.id }); setSearch(""); setManageBundle(false); }}><FiBox /><strong>{item.title}</strong><small>{item.status.toLowerCase()}</small><span>Courses, weeks & access <FiArrowRight /></span></button>)}
+        {bundles.filter(item => item.title.toLowerCase().includes(needle)).map(item => <button className="teaching-course-object" key={item.id} onClick={() => { updateScope({ ...emptyTeachingScope, bundle_id: item.id }); setSearch(""); }}><FiBox /><strong>{item.title}</strong><small>{item.status.toLowerCase()}</small><span>Courses, weeks & access <FiArrowRight /></span></button>)}
         {!bundles.length && <EmptyState title="No bundles yet" description="Create a bundle to package your teaching content." />}
         <Link className="teaching-course-object teaching-create-bundle" href="/bundles?create=1"><FiPlus /><strong>Create bundle</strong><small>Set up content and access</small></Link>
       </section>}

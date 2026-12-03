@@ -619,7 +619,7 @@ test('publication has a destination preview, preserves edits on failure, and onl
  await page.getByRole('button',{name:'Approve all ready',exact:true}).click();await page.getByRole('button',{name:/Publish approved/}).click();
  await expect(page.getByRole('heading',{name:'Check before publishing'})).toBeVisible();expect(calls).toBe(0);
  await expect(page.getByRole('dialog',{name:'Publication review'})).toContainText('Cardiac anatomy and circulation');
- if(test.info().project.name==='chromium-desktop'){while(await page.getByRole('button',{name:'Dismiss message',exact:true}).count())await page.getByRole('button',{name:'Dismiss message',exact:true}).first().click();await page.screenshot({path:test.info().outputPath('import-publish-dark.png'),fullPage:true});}
+ if(test.info().project.name==='chromium-desktop')await page.screenshot({path:test.info().outputPath('import-publish-dark.png'),fullPage:true});
  await page.getByRole('button',{name:/Confirm publication/}).click();await expect(page.getByRole('dialog',{name:'Publication review'}).locator('.form-error')).toHaveText('Publication is temporarily blocked');
  await page.getByRole('button',{name:'Back to review'}).click();await expect(page.getByLabel('Marks',{exact:true})).toHaveValue('2');
  await page.getByRole('button',{name:/Publish approved/}).click();await page.getByRole('button',{name:/Confirm publication/}).click();

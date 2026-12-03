@@ -115,6 +115,7 @@ async function installApi(page: Page, role: Role, theme: 'light' | 'dark', testQ
     if (endpoint === '/bundles/mine' || endpoint === '/bundles/managed') return respond([{
       id: 'bundle-1', title: 'Clinical Foundations', status: 'PUBLISHED', read_only: false,
     }]);
+    if (endpoint === '/bundles/bundle-1/management') return respond({ bundle: { id: 'bundle-1', title: 'Clinical Foundations', status: 'PUBLISHED', isFree: true, priceAmount: null, priceCurrency: 'EGP', availableUntil: null }, courses: [{ ...course, linked: true, weeks: course.weeks.map(week => ({ ...week, linked: true })) }], tests: [], instructors: { assigned: [], available: [] }, students: { enrollments: [], available: [] } });
     if (endpoint === '/bundles/bundle-1/content') return respond({ courses: [course] });
     if (endpoint === '/academic/lectures/lecture-1/resources') return respond([{
       id: 'resource-1', resourceName: 'Cardiac cycle diagram', resourceType: 'IMAGE',
@@ -209,8 +210,10 @@ for (const theme of ['light', 'dark'] as const) {
     await installApi(page, 'INSTRUCTOR', theme);
     await page.goto('/instructor/assessments');
     await expect(page.getByRole('heading', { name: 'Assessment builder' })).toBeVisible();
+    await page.getByRole('navigation', { name: 'Assessment sections' }).getByRole('button', { name: /Publish checks/ }).click();
     await expect(page.getByText('Publishing is blocked')).toBeVisible();
     await expect(page.getByText('Attach at least one active question before publishing.')).toBeVisible();
+    if (test.info().project.name === 'chromium-desktop' && theme === 'dark') await page.screenshot({ path: test.info().outputPath('staff-assessment-checks.png'), fullPage: true });
     await page.getByRole('button', { name: /Preview as student/i }).click();
     const preview = page.getByRole('dialog', { name: 'Student preview' });
     await expect(preview).toBeVisible();
@@ -272,6 +275,17 @@ test('instructor identities open a lecture and preserve context across content t
   await page.getByRole('button', { name: /Week 1.*Cardiac foundations/ }).click();
   await page.getByRole('button', { name: 'Cardiac cycle Published', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Lecture workspace' })).toBeVisible();
+  if ((page.viewportSize()?.width || 0) >= 1181) {
+    const primary = page.getByRole('navigation', { name: 'Primary navigation' });
+    await primary.locator('.instructor-content-menu > summary').click();
+    for (const name of ['MCQs & essays', 'Essay cases', 'Flashcards', 'Resources']) {
+      const link = primary.getByRole('link', { name, exact: true });
+      await expect(link).toBeVisible();
+      expect(new URL(await link.getAttribute('href') || '', 'http://127.0.0.1:3001').searchParams.get('course_id')).toBe('course-1');
+    }
+    await page.keyboard.press('Escape');
+    await expect(primary.locator('.instructor-content-menu')).not.toHaveAttribute('open', '');
+  }
   await expectNoHorizontalOverflow(page);
   if (test.info().project.name === 'chromium-desktop') await page.screenshot({ path: test.info().outputPath('instructor-connected-desktop.png'), fullPage: true });
   await page.getByRole('navigation', { name: 'Related teaching content' }).getByRole('link', { name: /MCQs & essays/ }).click();
@@ -478,7 +492,7 @@ test('academic creation dialog traps keyboard focus and restores its trigger', a
   await expect(trigger).toBeFocused();
 });
 
-test('instructor directory ends at its library and distributes desktop navigation equally', async ({ page }) => {
+test('instructor directory ends at its library and uses compact student-style navigation', async ({ page }) => {
   await installApi(page, 'INSTRUCTOR', 'dark');
   await page.route('**/academic/courses?*', route => route.fulfill({ json: { data: Array.from({ length: 12 }, (_, i) => ({ ...course, id: `course-${i + 1}`, courseName: `${['Cardiovascular Medicine', 'Anatomy', 'Neurology', 'Histology'][i % 4]} ${i + 1}` })), total: 12 } }));
   await page.goto('/instructor/courses');
@@ -489,10 +503,19 @@ test('instructor directory ends at its library and distributes desktop navigatio
   const bottomGap = await library.evaluate(node => document.documentElement.scrollHeight - (node.getBoundingClientRect().bottom + scrollY));
   expect(bottomGap).toBeLessThanOrEqual(2);
   await expectNoHorizontalOverflow(page);
+  if ((page.viewportSize()?.width || 0) <= 760) {
+    await expect(page.locator('.pp-topbar')).toHaveCSS('height', '70px');
+    await expect(page.locator('.pp-search-command')).toHaveCSS('width', '40px');
+  }
   if ((page.viewportSize()?.width || 0) >= 1181) {
-    const widths = await page.getByRole('navigation', { name: 'Primary navigation' }).locator(':scope > a:visible, :scope > details:visible').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().width));
-    expect(widths).toHaveLength(5);
-    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(2);
+    const navigation = page.getByRole('navigation', { name: 'Primary navigation' });
+    await expect(navigation.locator(':scope > a:visible, :scope > details:visible')).toHaveCount(5);
+    await expect(page.locator('.pp-topbar')).toHaveCSS('height', '80px');
+    const boxes = await navigation.locator(':scope > a:visible, :scope > details:visible').evaluateAll(nodes => nodes.map(node => { const b = node.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, height: b.height }; }));
+    expect(boxes.every(box => box.height >= 44)).toBe(true);
+    expect(Math.max(...boxes.map(box => (box.top + box.bottom) / 2)) - Math.min(...boxes.map(box => (box.top + box.bottom) / 2))).toBeLessThan(3);
+    await expect(navigation.locator(':scope > a > svg')).toHaveCount(0);
+    await expect(page.locator('.pp-search-command > span')).toBeHidden();
   }
   if (test.info().project.name === 'chromium-desktop') await page.screenshot({ path: test.info().outputPath('refined-course-directory.png'), fullPage: true });
 });
@@ -553,5 +576,114 @@ test('bundle builder previews paid access, preserves errors and opens saved draf
   rejectSave = false;
   await page.getByRole('button', { name: 'Create draft', exact: true }).click();
   await expect(page).toHaveURL(url => url.pathname === '/bundles' && url.searchParams.get('bundle_id') === 'bundle-1' && url.searchParams.get('manage') === '1');
-  await expect(page.getByRole('button', { name: 'Access & settings', exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Bundle sections' }).getByRole('button', { name: 'Settings', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
+
+for (const role of ['INSTRUCTOR', 'SYSTEM_ADMIN'] as const) {
+  test(`${role} has no Help, achievement controls or reward notifications`, async ({ page }) => {
+    await installApi(page, role, 'dark');
+    await page.goto(role === 'INSTRUCTOR' ? '/instructor/courses' : '/admin');
+    await expect(page.locator('.pp-topbar')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Open contextual help' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /unlocked achievements/i })).toHaveCount(0);
+    await page.keyboard.press('?');
+    await expect(page.getByRole('dialog', { name: 'Workspace help' })).toHaveCount(0);
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('mdp:achievement', { detail: { id: 'retired-reward', title: 'Retired reward', description: 'Must stay absent', points: 20 } })));
+    await expect(page.locator('.phase5-achievement,.phase5-milestone-list,.phase5-achievement-drawer')).toHaveCount(0);
+    await expect(page.getByText('Retired reward', { exact: true })).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+  });
+}
+
+test('essay workbench changes weeks without rendering a long empty-week stack', async ({ page }) => {
+  await installApi(page, 'INSTRUCTOR', 'dark');
+  await page.goto('/instructor/essay-cases');
+  const weeks = page.getByRole('navigation', { name: 'Essay case weeks' });
+  await expect(weeks.getByRole('button')).toHaveCount(2);
+  await expect(page.getByRole('heading', { name: 'Week 1 · Cardiac foundations' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Week 2 · Other week' })).toHaveCount(0);
+  await weeks.getByRole('button', { name: /Week 2/ }).click();
+  await expect(page.getByRole('heading', { name: 'Week 2 · Other week' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Week 1 · Cardiac foundations' })).toHaveCount(0);
+  if (test.info().project.name === 'chromium-desktop') await page.screenshot({ path: test.info().outputPath('staff-essay-workbench.png'), fullPage: true });
+  await page.getByRole('button', { name: 'New case in Week 2' }).click();
+  await expect(page.getByRole('heading', { name: 'Create case' })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+});
+
+test('bundle sections bound long lists, retain unsaved access settings and preserve scope', async ({ page }) => {
+  await installApi(page, 'INSTRUCTOR', 'dark');
+  const managedCourses = Array.from({ length: 28 }, (_, i) => ({ id: `managed-${i}`, courseCode: `MD${i}`, courseName: `Teaching course ${String(i).padStart(2, '0')}`, linked: i < 14, weeks: [{ id: `managed-week-${i}`, weekNumber: 1, title: 'Foundations', linked: true }] }));
+  const enrolled = Array.from({ length: 31 }, (_, i) => ({ id: `enrollment-${i}`, student: { id: `learner-${i}`, fullName: `Learner ${String(i).padStart(2, '0')}`, email: `learner-${i}@example.test`, forensicCode: `CODE${i}` }, status: 'ACTIVE', paymentStatus: 'PAID', access_status: 'ACTIVE', accessible: true, read_only: false, enrolled_at: '2026-01-01', expires_at: null }));
+  await page.route('**/bundles/bundle-1/management', route => route.fulfill({ json: {
+    bundle: { id: 'bundle-1', title: 'Clinical Foundations', status: 'PUBLISHED', isFree: false, priceAmount: '250', priceCurrency: 'EGP', availableUntil: null },
+    courses: managedCourses, tests: Array.from({ length: 17 }, (_, i) => ({ id: `linked-test-${i}`, title: `Linked assessment ${i}`, testType: 'COURSE', linked: true })),
+    instructors: { assigned: [], available: [] }, students: { enrollments: enrolled, available: [] },
+  } }));
+  await page.goto('/bundles?teaching_context=1&bundle_id=bundle-1');
+  const sections = page.getByRole('navigation', { name: 'Bundle sections' });
+  await expect(sections.getByRole('button')).toHaveCount(5);
+  await expect(page.getByRole('region', { name: 'Bundle overview' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Curriculum composition' })).toBeHidden();
+  await expect(page.locator('.staff-bundle-outline>a')).toHaveCount(4);
+  await sections.getByRole('button', { name: 'Curriculum', exact: true }).click();
+  await expect(page.locator('.bundle-manage-course:visible')).toHaveCount(12);
+  await expect(page.getByLabel('Planned week count for Teaching course 00')).toBeHidden();
+  await page.getByRole('button', { name: 'Weeks & plan', exact: true }).first().click();
+  await expect(page.getByLabel('Planned week count for Teaching course 00')).toBeVisible();
+  await page.getByLabel('Find course', { exact: true }).fill('course 13');
+  await expect(page.locator('.bundle-manage-course:visible')).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'Open curriculum', exact: true })).toHaveAttribute('href', /bundle_id=bundle-1&course_id=managed-13/);
+  await sections.getByRole('button', { name: 'Students', exact: true }).click();
+  await expect(page.locator('.role-table tbody tr:visible')).toHaveCount(15);
+  await page.getByLabel('Find student', { exact: true }).fill('learner-30@');
+  await expect(page.locator('.role-table tbody tr:visible')).toHaveCount(1);
+  await expect(page.locator('.role-table tbody')).toContainText('Learner 30');
+  await sections.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByLabel('Bundle price', { exact: true }).fill('375');
+  await sections.getByRole('button', { name: 'Assessments', exact: true }).click();
+  await expect(page.locator('.bundle-manage-list:visible>article')).toHaveCount(12);
+  await page.getByLabel('Find assessment', { exact: true }).fill('assessment 16');
+  await expect(page.locator('.bundle-manage-list:visible>article')).toHaveCount(1);
+  await sections.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(page.getByLabel('Bundle price', { exact: true })).toHaveValue('375');
+  await expect(page.getByRole('button', { name: 'Delete bundle permanently' })).toBeHidden();
+  await expect(page).toHaveURL(/bundle_view=settings/);
+  await expectNoHorizontalOverflow(page);
+  await sections.getByRole('button', { name: 'Overview', exact: true }).click();
+  if (['chromium-desktop', 'chromium-mobile'].includes(test.info().project.name)) await page.screenshot({ path: test.info().outputPath('staff-bundle-overview.png'), fullPage: true });
+});
+
+test('essay cases move between weeks with retained ordering and keyboard controls', async ({ page }) => {
+  await installApi(page, 'INSTRUCTOR', 'dark');
+  const caseRecord = { id: 'case-1', weekId: 'week-1', displayOrder: 1, title: 'Cardiac case', stem: 'Case details', section: null, isPublished: false, questions: [] };
+  const curriculum = { course_id: 'course-1', weeks: [{ id: 'week-1', weekNumber: 1, title: 'Foundations', cases: [caseRecord] }, { id: 'week-2', weekNumber: 2, title: 'Clinical', cases: [] as typeof caseRecord[] }] };
+  let moves = 0;
+  await page.route('**/essay-cases?course_id=*', route => route.fulfill({ json: curriculum }));
+  await page.route('**/essay-cases/order', async route => {
+    const body = route.request().postDataJSON();
+    expect(body).toMatchObject({ course_id: 'course-1', items: [{ case_id: 'case-1', week_id: moves % 2 === 0 ? 'week-2' : 'week-1', display_order: 1 }] });
+    const target = body.items[0].week_id;
+    curriculum.weeks.forEach(week => { week.cases = week.id === target ? [{ ...caseRecord, weekId: target }] : []; });
+    moves++;
+    await route.fulfill({ json: curriculum });
+  });
+  await page.goto('/instructor/essay-cases');
+  await page.getByRole('button', { name: 'Move case to next week', exact: true }).click();
+  await expect.poll(() => moves).toBe(1);
+  const weeks = page.getByRole('navigation', { name: 'Essay case weeks' });
+  await weeks.getByRole('button', { name: /Week 2/ }).click();
+  await expect(page.locator('.case-summary')).toContainText('Cardiac case');
+  await page.getByRole('button', { name: 'Move case to previous week', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => moves).toBe(2);
+  await weeks.getByRole('button', { name: /Week 1/ }).click();
+  await expect(page.locator('.case-summary')).toContainText('Cardiac case');
+  if (test.info().project.name === 'chromium-desktop') {
+    await page.locator('.instructor-case-list article').dragTo(weeks.getByRole('button', { name: /Week 2/ }));
+    await expect.poll(() => moves).toBe(3);
+    await weeks.getByRole('button', { name: /Week 2/ }).click();
+    await expect(page.locator('.case-summary')).toContainText('Cardiac case');
+  }
+  await expectNoHorizontalOverflow(page);
 });

@@ -289,6 +289,11 @@ test('question bank creates A-D, edits A-D to A-E, edits back to A-D, and preser
 
   const card = page.locator('.role-content-card').filter({ hasText: /Which chamber receives oxygenated blood/ }).first();
   await expect(card).toBeVisible();
+  await expect(card.locator('input[type=checkbox]')).toHaveCSS('width', '20px');
+  expect(await card.getByRole('heading').evaluate(node => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(17);
+  await expect(card.getByText('Which chamber receives oxygenated blood directly from the pulmonary veins?', { exact: true })).toHaveCount(1);
+  if (test.info().project.name === 'chromium-desktop') await page.screenshot({ path: test.info().outputPath('staff-question-bank.png'), fullPage: true });
+  await card.getByText('More actions', { exact: true }).click();
   await card.getByRole('button', { name: /Activate/i }).click();
   await expect.poll(() => state.questions[0].isActive).toBe(true);
 
