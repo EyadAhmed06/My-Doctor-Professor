@@ -275,6 +275,17 @@ test('instructor identities open a lecture and preserve context across content t
   await page.getByRole('button', { name: /Week 1.*Cardiac foundations/ }).click();
   await page.getByRole('button', { name: 'Cardiac cycle Published', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Lecture workspace' })).toBeVisible();
+  if ((page.viewportSize()?.width || 0) >= 1181) {
+    const primary = page.getByRole('navigation', { name: 'Primary navigation' });
+    await primary.locator('.instructor-content-menu > summary').click();
+    for (const name of ['MCQs & essays', 'Essay cases', 'Flashcards', 'Resources']) {
+      const link = primary.getByRole('link', { name, exact: true });
+      await expect(link).toBeVisible();
+      expect(new URL(await link.getAttribute('href') || '', 'http://127.0.0.1:3001').searchParams.get('course_id')).toBe('course-1');
+    }
+    await page.keyboard.press('Escape');
+    await expect(primary.locator('.instructor-content-menu')).not.toHaveAttribute('open', '');
+  }
   await expectNoHorizontalOverflow(page);
   if (test.info().project.name === 'chromium-desktop') await page.screenshot({ path: test.info().outputPath('instructor-connected-desktop.png'), fullPage: true });
   await page.getByRole('navigation', { name: 'Related teaching content' }).getByRole('link', { name: /MCQs & essays/ }).click();
@@ -481,7 +492,7 @@ test('academic creation dialog traps keyboard focus and restores its trigger', a
   await expect(trigger).toBeFocused();
 });
 
-test('instructor directory ends at its library and distributes desktop navigation equally', async ({ page }) => {
+test('instructor directory ends at its library and uses compact student-style navigation', async ({ page }) => {
   await installApi(page, 'INSTRUCTOR', 'dark');
   await page.route('**/academic/courses?*', route => route.fulfill({ json: { data: Array.from({ length: 12 }, (_, i) => ({ ...course, id: `course-${i + 1}`, courseName: `${['Cardiovascular Medicine', 'Anatomy', 'Neurology', 'Histology'][i % 4]} ${i + 1}` })), total: 12 } }));
   await page.goto('/instructor/courses');
@@ -493,14 +504,14 @@ test('instructor directory ends at its library and distributes desktop navigatio
   expect(bottomGap).toBeLessThanOrEqual(2);
   await expectNoHorizontalOverflow(page);
   if ((page.viewportSize()?.width || 0) >= 1181) {
-    const widths = await page.getByRole('navigation', { name: 'Primary navigation' }).locator(':scope > a:visible').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().width));
-    expect(widths).toHaveLength(8);
-    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(2);
-    const command = page.locator('.pp-search-command');
-    await expect(command).toHaveCSS('display', 'flex');
-    const geometry = await command.evaluate(node => { const box = node.getBoundingClientRect(); return [...node.children].map(child => { const rect = child.getBoundingClientRect(); return { inside: rect.top >= box.top && rect.bottom <= box.bottom, center: (rect.top + rect.bottom) / 2 }; }); });
-    expect(geometry.every(item => item.inside)).toBe(true);
-    expect(Math.max(...geometry.map(item => item.center)) - Math.min(...geometry.map(item => item.center))).toBeLessThan(3);
+    const navigation = page.getByRole('navigation', { name: 'Primary navigation' });
+    await expect(navigation.locator(':scope > a:visible, :scope > details:visible')).toHaveCount(5);
+    await expect(page.locator('.pp-topbar')).toHaveCSS('height', '80px');
+    const boxes = await navigation.locator(':scope > a:visible, :scope > details:visible').evaluateAll(nodes => nodes.map(node => { const b = node.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, height: b.height }; }));
+    expect(boxes.every(box => box.height >= 44)).toBe(true);
+    expect(Math.max(...boxes.map(box => (box.top + box.bottom) / 2)) - Math.min(...boxes.map(box => (box.top + box.bottom) / 2))).toBeLessThan(3);
+    await expect(navigation.locator(':scope > a > svg')).toHaveCount(0);
+    await expect(page.locator('.pp-search-command > span')).toBeHidden();
   }
   if (test.info().project.name === 'chromium-desktop') await page.screenshot({ path: test.info().outputPath('refined-course-directory.png'), fullPage: true });
 });

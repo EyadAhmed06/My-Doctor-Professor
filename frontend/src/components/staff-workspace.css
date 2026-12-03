@@ -60,19 +60,6 @@
 .product-app.instructor-teaching-shell .teaching-content-identities{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));width:100%;box-sizing:border-box}
 .product-app.instructor-teaching-shell .teaching-global-library .teaching-identity{border:1px solid var(--teaching-line);border-radius:10px;min-height:112px}
 .product-app.instructor-teaching-shell .teaching-global-library{padding-bottom:2px!important;overflow:visible}
-/* Desktop separates brand/account controls from the evenly distributed teaching destinations. */
-@media(min-width:1181px){
- .product-app.instructor-teaching-shell .pp-topbar{display:grid!important;grid-template-columns:minmax(220px,1fr) auto auto;grid-template-rows:68px 54px;gap:0 20px;padding:0 28px!important;height:auto;min-height:122px}
- .product-app.instructor-teaching-shell .pp-topbar>.pp-brand{grid-column:1;grid-row:1;width:auto}
- .product-app.instructor-teaching-shell .pp-topbar>.pp-search-command{grid-column:2;grid-row:1;width:auto!important;min-width:220px!important;padding:0 12px;margin:0!important;display:flex;align-items:center;gap:12px}
- .product-app.instructor-teaching-shell .pp-topbar>.pp-search-command span{display:inline!important;font-size:13px}.product-app.instructor-teaching-shell .pp-search-command kbd{display:inline!important;font-size:10px}
- .product-app.instructor-teaching-shell .pp-topbar>.pp-profile{grid-column:3;grid-row:1;gap:12px}
- .product-app.instructor-teaching-shell .pp-topbar>nav#product-navigation{grid-column:1/-1;grid-row:2;display:grid!important;grid-template-columns:repeat(8,minmax(0,1fr));width:100%;border-top:1px solid var(--p-line);gap:0!important;align-self:stretch}
- .product-app.instructor-teaching-shell .pp-topbar>nav#product-navigation>a{width:auto!important;display:flex!important;flex-direction:row!important;gap:9px!important;align-items:center!important;justify-content:center!important;font-size:14px!important;white-space:nowrap!important;padding:12px 4px!important;border-radius:0}
- .product-app.instructor-teaching-shell .pp-topbar>nav#product-navigation>a[href="/settings"]{display:none!important}
- .product-app.instructor-teaching-shell .pp-topbar>nav#product-navigation>a svg{width:18px;height:18px}
- .instructor-teaching-shell .teaching-outline{top:145px}
-}
 @media(max-width:800px){
  .staff-primary-filters{grid-template-columns:1fr 1fr}.staff-primary-filters>label:first-child{grid-column:1/-1}.staff-advanced-filters .role-filters{grid-template-columns:1fr 1fr}
  .staff-essay-layout{grid-template-columns:1fr;gap:14px}.staff-week-list{flex-direction:row;overflow-x:auto}.staff-week-list button{flex:0 0 170px;min-height:90px}
@@ -92,8 +79,3 @@
 
 .staff-week-list button[data-drop-target=true]{border:1px dashed var(--p-teal)}
 .advanced-assessments-page .staff-assessment-search{grid-column:1/-1}
-@media(min-width:1181px){
- .product-app.instructor-teaching-shell .pp-topbar>.pp-search-command{display:flex!important;flex-direction:row!important;justify-content:flex-start!important;padding:0 12px!important;box-sizing:border-box;min-width:260px!important;width:260px!important;height:42px}
- .product-app.instructor-teaching-shell .pp-topbar>.pp-search-command span{min-width:0;flex:1;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
- .product-app.instructor-teaching-shell .pp-topbar>.pp-search-command svg,.product-app.instructor-teaching-shell .pp-topbar>.pp-search-command kbd{flex:none}
-}
