@@ -503,6 +503,10 @@ test('instructor directory ends at its library and uses compact student-style na
   const bottomGap = await library.evaluate(node => document.documentElement.scrollHeight - (node.getBoundingClientRect().bottom + scrollY));
   expect(bottomGap).toBeLessThanOrEqual(2);
   await expectNoHorizontalOverflow(page);
+  if ((page.viewportSize()?.width || 0) <= 760) {
+    await expect(page.locator('.pp-topbar')).toHaveCSS('height', '70px');
+    await expect(page.locator('.pp-search-command')).toHaveCSS('width', '40px');
+  }
   if ((page.viewportSize()?.width || 0) >= 1181) {
     const navigation = page.getByRole('navigation', { name: 'Primary navigation' });
     await expect(navigation.locator(':scope > a:visible, :scope > details:visible')).toHaveCount(5);

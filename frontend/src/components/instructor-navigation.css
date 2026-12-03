@@ -30,5 +30,6 @@ html[data-theme] body .instructor-workspace-v2 .instructor-content-menu>div>a{di
  html[data-theme] body .product-app.instructor-workspace-v2 .pp-topbar{height:70px!important;min-height:70px!important;padding-inline:16px!important;gap:12px!important}
  html[data-theme] body .product-app.instructor-workspace-v2 .pp-topbar>.pp-brand{width:48px!important;min-width:48px!important;flex:0 0 48px!important;margin:0!important}
  .instructor-workspace-v2 .pp-topbar>.pp-brand .brand-words{display:none!important}
+ html[data-theme] body .product-app.instructor-workspace-v2 .pp-search-command{width:40px!important;min-width:40px!important;flex:0 0 40px!important;margin:0!important;display:grid!important;place-items:center!important;padding:0!important}
  html[data-theme] body .product-app.instructor-workspace-v2 .pp-profile{margin-inline-start:auto;gap:10px!important}
 }
