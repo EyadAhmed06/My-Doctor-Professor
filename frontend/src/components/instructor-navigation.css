@@ -1,0 +1,31 @@
+/* Group teaching destinations without losing the selected academic context. */
+html[data-theme] body .product-app.instructor-workspace-v2 .pp-topbar{height:80px!important;gap:20px!important;padding-inline:clamp(20px,3vw,48px)!important;background:var(--p-bg)!important;box-shadow:none!important;border-color:var(--p-line)!important;}
+.instructor-workspace-v2 .instructor-content-menu{position:relative;min-width:0;}
+.instructor-workspace-v2 .instructor-content-menu summary{display:flex;align-items:center;justify-content:center;gap:9px;min-height:48px;border-radius:9px;padding:10px 12px;cursor:pointer;list-style:none;color:var(--p-muted);font-size:16px;font-weight:600;}
+.instructor-workspace-v2 .instructor-content-menu summary::-webkit-details-marker{display:none;}
+.instructor-workspace-v2 .instructor-content-menu summary>svg{width:19px;height:19px;flex:none;}
+.instructor-workspace-v2 .instructor-content-menu summary>svg:last-child{width:14px;height:14px;}
+.instructor-workspace-v2 .instructor-content-menu summary.active,.instructor-workspace-v2 .instructor-content-menu[open] summary{color:var(--p-teal);background:color-mix(in srgb,var(--p-teal) 9%,var(--p-panel));}
+.instructor-workspace-v2 .instructor-content-menu>div{position:absolute;inset-block-start:calc(100% + 12px);inset-inline-start:0;z-index:130;width:260px;padding:8px;border:1px solid var(--p-line);border-radius:12px;background:var(--p-panel);box-shadow:0 10px 30px #0003;display:grid;gap:3px;}
+html[data-theme] body .instructor-workspace-v2 .instructor-content-menu>div>a{display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 12px;border:0;border-radius:7px;text-decoration:none;font-size:16px!important;color:var(--p-text)!important;}
+.instructor-workspace-v2 .instructor-content-menu>div>a:hover,.instructor-workspace-v2 .instructor-content-menu>div>a[aria-current=page]{background:var(--p-panel2);}
+.instructor-workspace-v2 .instructor-content-menu>div>a>svg{flex:none;width:19px;height:19px;}
+.instructor-workspace-v2 :is(summary,a):focus-visible{outline:3px solid var(--p-teal);outline-offset:4px;}
+@media(min-width:1181px){
+ html[data-theme] body .product-app.instructor-workspace-v2 .pp-topbar>nav#product-navigation{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:6px!important;flex:1!important;overflow:visible!important;align-items:center!important;}
+ html[data-theme] body .product-app.instructor-workspace-v2 .pp-topbar>nav#product-navigation>a{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:9px!important;min-width:0!important;width:auto!important;min-height:48px!important;padding:10px 12px!important;height:auto!important;border:0!important;border-radius:9px;font-size:14px!important;color:var(--p-muted)!important;}
+ html[data-theme] body .product-app.instructor-workspace-v2 .pp-topbar>nav#product-navigation>a[aria-current=page]{background:var(--p-panel2)!important;color:var(--p-teal)!important;}
+ html[data-theme] body .product-app.instructor-workspace-v2 .pp-topbar>nav#product-navigation>a>svg{width:19px;height:19px;}
+ .instructor-workspace-v2 .instructor-content-menu{width:100%;}
+ html[data-theme] body .product-app.instructor-workspace-v2 .pp-topbar .pp-search-command{min-width:44px!important;width:44px!important;flex:0 0 44px!important;}
+ html[data-theme] body .product-app.instructor-workspace-v2 .pp-topbar .pp-search-command :is(span,kbd){display:none!important;}
+}
+@media(max-width:1180px){
+ .instructor-workspace-v2 .instructor-content-menu{width:100%;}
+ .instructor-workspace-v2 .instructor-content-menu summary{justify-content:start;padding-inline:0;font-size:18px;}
+ .instructor-workspace-v2 .instructor-content-menu>div{position:static;width:100%;box-shadow:none;border:0;padding:4px 0 4px 20px;background:transparent;}
+ html[data-theme] body .product-app.instructor-workspace-v2 .pp-topbar>nav#product-navigation>a{font-size:18px!important;min-height:48px;}
+}
+@media(max-width:760px){html[data-theme] body .product-app.instructor-workspace-v2 .pp-topbar{height:70px!important;padding-inline:14px!important;gap:10px!important;}}
+
+@media(min-width:1181px){html[data-theme] body .product-app.instructor-workspace-v2 #product-navigation>.instructor-content-menu{min-width:0;width:auto;} .instructor-workspace-v2 .instructor-content-menu summary{font-size:14px;gap:5px;padding-inline:6px;}html[data-theme] body .product-app.instructor-workspace-v2 #product-navigation>.pp-mobile-tools,html[data-theme] body .product-app.instructor-workspace-v2 #product-navigation>.pp-nav-close{display:none!important;}}

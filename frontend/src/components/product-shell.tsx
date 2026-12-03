@@ -7,6 +7,7 @@ import { scopedTeachingHref, teachingDestinations, useTeachingScope } from "./te
 import { TeachingContextBar } from "./teaching-context-bar";
 import "./instructor-workspace.css";
 import "./instructor-refinement.css";
+import "./instructor-navigation.css";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -71,6 +72,7 @@ const studentNav: NavItem[] = [
   { label: "Notebook", href: "/notebook", Icon: FiFileText },
   { label: "Study Plan", href: "/study-plan", Icon: FiCalendar },
 ];
+const instructorContentPaths = new Set(["/instructor/questions", "/instructor/essay-cases", "/instructor/flashcards", "/resources/upload"]);
 const practicePaths = new Set(["/assessments", "/past-exams", "/flashcards", "/essay-practice"]);
 
 const instructorNav: NavItem[] = teachingDestinations.map(item => ({ label: item.label, href: item.href, Icon: item.Icon }));
@@ -133,6 +135,7 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
   const [previewPage, setPreviewPage] = useState(1);
   const [previewHasMore, setPreviewHasMore] = useState(false);
   const practiceRef = useRef<HTMLDetailsElement>(null);
+  const contentRef = useRef<HTMLDetailsElement>(null);
   const [preview, setPreview] = useState<NotificationPreview[]>([]);
   const [unread, setUnread] = useState(0);
   const profileRef = useRef<HTMLDivElement>(null);
@@ -198,6 +201,7 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
     const shortcut = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); setPaletteOpen(value => !value); return; }
       if (event.key === "Escape" && practiceRef.current) practiceRef.current.open = false;
+      if (event.key === "Escape" && contentRef.current) contentRef.current.open = false;
       if (event.key !== "?" || event.metaKey || event.ctrlKey || event.altKey || isEditableTarget(event.target)) return;
       event.preventDefault();
       setHelpOpen(value => !value);
@@ -233,6 +237,7 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
   useEffect(() => {
     function outside(event: PointerEvent) {
       const target = event.target as Node;
+      if (contentRef.current && !contentRef.current.contains(target)) contentRef.current.open = false;
       if (practiceRef.current && !practiceRef.current.contains(target)) practiceRef.current.open = false;
       if (profileOpen && !profileRef.current?.contains(target)) setProfileOpen(false);
       if (notificationsOpen && !notificationsRef.current?.contains(target)) setNotificationsOpen(false);
@@ -342,7 +347,7 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
 
   const teaching = user.role === "INSTRUCTOR" && (path.startsWith("/instructor") || path === "/bundles" || path === "/resources/upload");
   const admin = user.role === "SYSTEM_ADMIN";
-  return <div className={admin ? `product-app admin-workspace-shell ${adminCollapsed ? "admin-sidebar-collapsed" : ""}` : teaching ? "product-app instructor-teaching-shell" : user.role === "STUDENT" ? "product-app student-workspace-shell student-workspace-v2" : "product-app"}>
+  return <div className={admin ? `product-app admin-workspace-shell ${adminCollapsed ? "admin-sidebar-collapsed" : ""}` : teaching ? "product-app instructor-teaching-shell instructor-workspace-v2" : user.role === "STUDENT" ? "product-app student-workspace-shell student-workspace-v2" : user.role === "INSTRUCTOR" ? "product-app instructor-workspace-v2" : "product-app"}>
     <a className="pp-skip-to-content" href="#workspace-main">{translate("Skip to main content")}</a>
     <header className="pp-topbar">
       <BrandLockup className="pp-brand" href={homeFor(user.role)} />
@@ -354,8 +359,12 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
           {nav.filter(item => item.href === "/dashboard" || item.href === "/bundles").map(item => <Link key={item.href} prefetch={false} href={item.href} aria-current={isNavActive(path,item.href) || item.href === "/bundles" && path === "/learn" ? "page" : undefined} onClick={()=>setOpen(false)}>{translate(item.label)}</Link>)}
           <details ref={practiceRef} className="student-practice-menu"><summary className={practicePaths.has(path)?"active":""}>{translate("Practice")}<FiChevronDown/></summary><div>{nav.filter(item=>practicePaths.has(item.href)).map(item=><Link key={item.href} prefetch={false} href={item.href} aria-current={isNavActive(path,item.href)?"page":undefined} onClick={()=>{setOpen(false);if(practiceRef.current)practiceRef.current.open=false;}}>{item.Icon&&<item.Icon/>}{translate(item.label)}</Link>)}</div></details>
           {nav.filter(item=>!["/dashboard","/bundles"].includes(item.href)&&!practicePaths.has(item.href)).map(item=><Link key={item.href} prefetch={false} href={item.href} aria-current={isNavActive(path,item.href)?"page":undefined} onClick={()=>setOpen(false)}>{translate(item.label)}</Link>)}
+        </> : user.role === "INSTRUCTOR" ? <>
+          {nav.filter(item=>item.href==='/instructor'||item.href==='/instructor/courses').map(item=><Link key={item.href} prefetch={false} href={scopedTeachingHref(item.href,teachingScope)} aria-current={isNavActive(path,item.href)?'page':undefined} onClick={()=>{setOpen(false);if(path!==item.href)startNavigation();}}>{item.Icon&&<item.Icon/>}<span>{translate(item.label)}</span></Link>)}
+          <details className="instructor-content-menu" ref={contentRef}><summary className={[...instructorContentPaths].some(href=>isNavActive(path,href))?'active':''}><FiLayers/><span>{translate('Teaching content')}</span><FiChevronDown/></summary><div>{nav.filter(item=>instructorContentPaths.has(item.href)).map(item=><Link key={item.href} prefetch={false} aria-current={isNavActive(path,item.href)?'page':undefined} href={scopedTeachingHref(item.href,teachingScope)} onClick={()=>{setOpen(false);if(contentRef.current)contentRef.current.open=false;startNavigation();}}>{item.Icon&&<item.Icon/>}<span>{translate(item.label)}</span></Link>)}</div></details>
+          {nav.filter(item=>item.href==='/instructor/assessments'||item.href==='/bundles').map(item=><Link key={item.href} prefetch={false} href={scopedTeachingHref(item.href,teachingScope)} aria-current={isNavActive(path,item.href)?'page':undefined} onClick={()=>{setOpen(false);startNavigation();}}>{item.Icon&&<item.Icon/>}<span>{translate(item.label)}</span></Link>)}
         </> : nav.map(item => <Link key={item.href} prefetch={true} aria-current={isNavActive(path, item.href) ? "page" : undefined} className={isNavActive(path, item.href) ? "active" : ""} href={user.role === "INSTRUCTOR" ? scopedTeachingHref(item.href, teachingScope) : item.href} onClick={() => { if (path !== item.href) startNavigation(); if (open) setOpen(false); }}>{item.Icon && <item.Icon aria-hidden="true" />}<span>{translate(item.label)}</span></Link>)}
-        {user.role !== "STUDENT" && !nav.some(item => item.href === "/settings") && <Link href="/settings" onClick={()=>setOpen(false)}>{translate("Settings")}</Link>}
+        {user.role === "SYSTEM_ADMIN" && !nav.some(item => item.href === "/settings") && <Link href="/settings" onClick={()=>setOpen(false)}>{translate("Settings")}</Link>}
         <div className="pp-mobile-tools" aria-label={translate("Workspace tools")}>
           <button type="button" onClick={() => { setOpen(false); setHelpOpen(true); setAchievementsOpen(false);  }}>{translate("Help")}</button>
         </div>
