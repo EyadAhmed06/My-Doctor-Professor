@@ -172,9 +172,10 @@ test('instructor inspects a five-option PDF candidate and publishes an approved 
     });
   });
 
-  await expect(page.getByText('96%').first()).toBeVisible();
+  if(await page.getByText('96%').first().isVisible())await expect(page.getByText('96%').first()).toBeVisible();else{await page.getByRole('button',{name:'Source details'}).click();await expect(page.getByText(/Extraction 96%/)).toBeVisible();await page.getByRole('button',{name:'Return to review'}).click();}
   await expect(page.locator('input[value="Left atrium"]')).toBeVisible();
   await expect(page.locator('input[value="Aorta"]')).toBeVisible();
+  await page.getByRole('button',{name:'Explanations',exact:true}).click();
   await expect(page.getByText(/A\) Incorrect:/i)).toBeVisible();
   await expect(page.getByText(/B\) Correct:/i)).toBeVisible();
   const explanationEditors = page.locator('.question-import-option-explanation');
@@ -367,7 +368,6 @@ test('bulk confirmation approves the intent of every four-choice MCQ at once', a
   }).locator('input[type="checkbox"]');
   await expect(visibleConfirmations.first()).not.toBeChecked();
 
-  await page.locator('.import-batch-tools > summary').click();
   const confirmAll = page.getByRole('button', { name: /Confirm all 4-choice MCQs \(3\)/i });
   await expect(confirmAll).toBeEnabled();
   await confirmAll.click();
@@ -435,14 +435,15 @@ test('incomplete structural extraction is visible and blocks bulk approval', asy
   await expect(page.getByText(/Missing: 2, 3/)).toBeVisible();
   await expect(page.getByText(/Page 1 · OCR · 88%/)).toBeVisible();
   await expect(page.getByRole('button', { name: /Approve all ready/i }).first()).toBeDisabled();
-  await page.locator('.import-batch-tools > summary').click();
   await expect(page.getByRole('button', { name: /Generate missing explanations/i })).toBeDisabled();
+  await page.getByRole('button',{name:'Explanations',exact:true}).click();
   await expect(page.getByRole('button', { name: /Regenerate explanation/i })).toBeDisabled();
 });
 
 test('manual explanation UI enforces 700 characters and blocks more than three sentences', async ({ page }) => {
   await openInspection(page);
 
+  await page.getByRole('button',{name:'Explanations',exact:true}).click();
   const takeaway = page.getByLabel(/Question-level takeaway/i);
   await expect(takeaway).toHaveAttribute('maxlength', '700');
   await expect(page.getByText(/\/700$/).last()).toBeVisible();
@@ -470,6 +471,7 @@ test('AI generation explains a stale backend 404 instead of showing a generic 40
     });
   });
 
+  await page.getByRole('button',{name:'Explanations',exact:true}).click();
   await page.getByRole('button', { name: 'Regenerate explanation' }).click();
 
   await expect(page.getByText(/frontend and backend are on different builds/i).first()).toBeVisible();
@@ -506,6 +508,7 @@ test('AI candidate failures are reported as failures instead of a false success'
     });
   });
 
+  await page.getByRole('button',{name:'Explanations',exact:true}).click();
   await page.getByRole('button', { name: 'Regenerate explanation' }).click();
 
   await expect(page.getByText('Explanation generation failed')).toBeVisible();
@@ -561,7 +564,6 @@ test('billing exhaustion stops later enrichment batches and reports deferred que
     });
   });
 
-  await page.locator('.import-batch-tools > summary').click();
   await page.getByRole('button', { name: /Generate missing explanations/i }).click();
 
   await expect.poll(() => enrichCalls).toBe(1);
@@ -571,6 +573,7 @@ test('billing exhaustion stops later enrichment batches and reports deferred que
   // second candidate, which the mocked provider marked DEFERRED_BILLING.
   const mobileNavigator = page.locator('.question-import-mobile-list');
   if (await mobileNavigator.count()) {
+    await page.locator('.import-mobile-queue > summary').click();
     await mobileNavigator.locator('button').nth(1).click();
   } else {
     await page.getByRole('button', { name: 'Open question 2' }).click();
@@ -600,6 +603,7 @@ test('mobile review mounts only one full MCQ editor for a large inspected PDF', 
   await expect(page.locator('.question-import-option-row')).toHaveCount(5);
   await expect(page.locator('.question-import-candidate')).toContainText('Question 1');
 
+  await page.locator('.import-mobile-queue > summary').click();
   await page.locator('.question-import-mobile-list > button').nth(39).click();
 
   await expect(page.locator('.question-import-candidate')).toHaveCount(1);
@@ -614,9 +618,9 @@ test('publication has a destination preview, preserves edits on failure, and onl
  await page.getByLabel('Marks',{exact:true}).fill('2');
  await page.getByRole('button',{name:'Approve all ready',exact:true}).click();await page.getByRole('button',{name:/Publish approved/}).click();
  await expect(page.getByRole('heading',{name:'Check before publishing'})).toBeVisible();expect(calls).toBe(0);
- await expect(page.getByRole('region',{name:'Publication review'})).toContainText('Cardiac anatomy and circulation');
+ await expect(page.getByRole('dialog',{name:'Publication review'})).toContainText('Cardiac anatomy and circulation');
  if(test.info().project.name==='chromium-desktop'){while(await page.getByRole('button',{name:'Dismiss message',exact:true}).count())await page.getByRole('button',{name:'Dismiss message',exact:true}).first().click();await page.screenshot({path:test.info().outputPath('import-publish-dark.png'),fullPage:true});}
- await page.getByRole('button',{name:/Confirm publication/}).click();await expect(page.locator('.question-import-page > .form-error')).toHaveText('Publication is temporarily blocked');
+ await page.getByRole('button',{name:/Confirm publication/}).click();await expect(page.getByRole('dialog',{name:'Publication review'}).locator('.form-error')).toHaveText('Publication is temporarily blocked');
  await page.getByRole('button',{name:'Back to review'}).click();await expect(page.getByLabel('Marks',{exact:true})).toHaveValue('2');
  await page.getByRole('button',{name:/Publish approved/}).click();await page.getByRole('button',{name:/Confirm publication/}).click();
  await expect(page.getByRole('heading',{name:'Question bank updated'})).toBeVisible();expect(calls).toBe(2);
@@ -629,12 +633,17 @@ test('source details preserve the draft and cancelling a new import keeps the cu
  await page.getByRole('button',{name:'Return to review'}).click();await expect(page.getByLabel('Question stem')).toHaveValue('Keep this unpublished edit.');
 });
 
-test('import stages and controls stay readable in both themes',async({page})=>{
- await openInspection(page);while(await page.getByRole('button',{name:'Dismiss message',exact:true}).count())await page.getByRole('button',{name:'Dismiss message',exact:true}).first().click();await expect(page.getByRole('navigation',{name:'Import steps'}).getByRole('button',{name:/Review/})).toHaveAttribute('aria-current','step');
- await expect(page.locator('.question-import-upload-form')).toHaveCount(0);
+test('workbench shows the editor without a wizard, keeps explanations optional, and fits both themes',async({page})=>{
+ await openInspection(page);
+ while(await page.getByRole('button',{name:'Dismiss message',exact:true}).count())await page.getByRole('button',{name:'Dismiss message',exact:true}).first().click();
+ await expect(page.locator('.import-steps')).toHaveCount(0);await expect(page.locator('.question-import-upload-form')).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Question & answers'})).toHaveAttribute('aria-pressed','true');
+ await expect(page.getByLabel(/Question-level takeaway/)).not.toBeVisible();
  const checkbox=page.locator('.question-import-approve input');await expect(checkbox).toHaveCSS('width','20px');await expect(checkbox).toHaveCSS('height','20px');
- await expect(page.getByRole('heading',{name:'Import questions'})).toHaveCSS('font-size','34px');
+ await expect(page.getByRole('heading',{name:'Import questions'})).toHaveCSS('font-size','28px');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ for(const part of ['.import-file-identity strong','.import-file-identity > button']){const box=await page.locator(part).boundingBox();expect(box!.x).toBeGreaterThanOrEqual(0);expect(box!.x+box!.width).toBeLessThanOrEqual((page.viewportSize()?.width||1280)+1);}
+ if(test.info().project.name==='chromium-desktop'){const rect=await page.locator('.question-import-candidate').boundingBox();expect(rect!.y).toBeLessThan(740);}
  if(['chromium-desktop','chromium-mobile-small'].includes(test.info().project.name))await page.screenshot({path:test.info().outputPath('import-review-dark.png'),fullPage:true});
  const headerTheme=page.locator('.pp-profile > .global-theme-toggle');if(await headerTheme.isVisible())await headerTheme.click();else{await page.locator('.profile-menu-trigger').click();await page.locator('.profile-theme-row').getByRole('button',{name:'Switch to light theme'}).click();await page.locator('.profile-menu-trigger').click();}
  await expect(page.locator('html')).toHaveAttribute('data-theme','light');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
@@ -650,4 +659,28 @@ test('instructor navigation groups teaching tools and preserves the selected cou
  for(const name of ['MCQs & essays','Essay cases','Flashcards','Resources'])await expect(nav.getByRole('link',{name,exact:true})).toBeVisible();
  await expect(nav.getByRole('link',{name:'MCQs & essays',exact:true})).toHaveAttribute('aria-current','page');
  await page.keyboard.press('Escape');await expect(page.locator('#product-navigation .instructor-content-menu')).not.toHaveAttribute('open','');
+});
+
+
+test('approve and next advances only reviewed publishable questions and removal can be undone',async({page})=>{
+ const body=inspectionBody();body.candidates=[body.candidates[0],{...body.candidates[0],candidate_id:'candidate-second',question_number:2,question_text:'A second question to review.'}];
+ await openInspection(page,body);await page.getByRole('button',{name:'Approve & next',exact:true}).click();
+ await expect(page.locator('.question-import-candidate')).toContainText('Question 2');await expect(page.locator('.import-approved-count')).toContainText('1 / 2');
+ await page.locator('.question-import-remove-btn').click();await expect(page.locator('.import-undo')).toContainText('Question 2');
+ await page.getByRole('button',{name:'Undo removal'}).click();await expect(page.locator('.import-approved-count')).toContainText('1 / 2');
+});
+
+test('publication dialog traps focus, cancels with Escape, and restores the invoking action',async({page})=>{
+ await openInspection(page);await page.getByRole('button',{name:'Approve all ready',exact:true}).click();const trigger=page.getByRole('button',{name:/Publish approved/});await trigger.click();
+ const dialog=page.getByRole('dialog',{name:'Publication review'});await expect(dialog).toBeVisible();
+ for(let i=0;i<5;i++){await page.keyboard.press('Tab');expect(await dialog.evaluate(element=>element.contains(document.activeElement))).toBe(true);}
+ await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await expect(trigger).toBeFocused();await expect(page.getByLabel('Approve for publication')).toBeChecked();
+});
+
+
+test('editing generated source exposes the explanation recovery action before approval',async({page})=>{
+ await openInspection(page);await page.getByLabel('Question stem').fill('An updated question stem.');
+ await expect(page.getByLabel('Approve for publication')).toBeDisabled();await expect(page.getByRole('button',{name:'Approve & next',exact:true})).toBeDisabled();
+ await page.getByRole('button',{name:'Review explanations',exact:true}).click();await expect(page.getByRole('button',{name:'Explanations',exact:true})).toHaveAttribute('aria-pressed','true');
+ await expect(page.getByRole('button',{name:'Regenerate explanation',exact:true})).toBeVisible();
 });

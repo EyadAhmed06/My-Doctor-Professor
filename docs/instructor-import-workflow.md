@@ -1,37 +1,42 @@
-# Instructor question import and navigation
+# Instructor question import: review workbench
 
-The importer uses the existing MDP navy, teal and violet palette, with readable sans-serif type and three explicit stages.
+The importer uses MDP's existing theme colors, with a reading-first workspace instead of three large stage cards and a long form.
 
-- **Upload:** choose the course, exact destination topic and PDF/JSON/TXT source; confirm material permissions. Required fields use native validation. Inspection creates a draft only.
-- **Review:** a compact source summary replaces the large statistics cards. Search, section and status filters lead to a focused question editor. Desktop queue entries include question text and status. Mobile mounts one full editor, even for large batches. Empty option explanations are collapsed; existing explanations remain visible. Automation and selection tools are disclosed on demand.
-- **Publish:** show the actual destination, selected count and section breakdown before the final request. Failed publication preserves the draft for correction/retry. Single-question and lecture publication use the same confirmation stage and keep the remaining batch.
+## Work flow
 
-Changing source details does not discard review edits. Starting another import explicitly confirms discarding unpublished work. A successful new inspection resets old filters and focused selection.
+1. **Bring in the source.** On desktop the file area sits beside course/topic selection; the phone uses one column. PDF/JSON/TXT limits and material permission checks are retained. Inspection creates an unpublished draft.
+2. **Work through the queue.** Desktop has a searchable, section/status-filtered question queue beside one editor. Phone users can open **Find a question** while keeping the current editor in view. The filename and destination remain available; detailed extraction information is accessible through Source details. Incomplete extraction keeps its metrics and diagnostics visible.
+3. **Read, edit, approve.** The question and answer choices read as a document with inline editing. Metadata follows the answers. **Approve & next** approves only a publishable question and opens the next unapproved question, returning focus to the editor. Alt+Enter is available inside the editor; reduced-motion preferences are respected. Removal from the draft offers **Undo removal**, retaining the question's original position and edits.
+4. **Explain when needed.** **Question & answers** is the default view. **Explanations** reveals the per-option rationales and question takeaway. Editing generated source invalidates approval and exposes **Review explanations**, with generation still optional under the existing validation rules. Batch generation and approval stay visible; less common selection/manual-add actions share a secondary disclosure. Mobile uses shorter visual action labels with full accessible names.
+5. **Publish deliberately.** The existing publication request runs only after a compact native dialog displays the selected course/topic, section counts, scope and excluded count. The dialog traps keyboard focus, supports Escape/Back, restores focus on cancellation and shows failures inside the dialog. Escape cannot dismiss a request already publishing. Scoped publication retains unselected candidates; created/reused/skipped results remain truthful.
 
-The instructor header has five equally distributed primary destinations: Workspace, Curriculum, Teaching content, Assessments and Bundles. Teaching content groups MCQs & essays, Essay cases, Flashcards and Resources; links retain the current academic context. The menu supports outside-click and Escape dismissal and remains accessible through the mobile navigation. Settings remain in the profile menu.
+Moving between source details, editor views and publication preserves in-page edits. Starting a new import confirms discarding unpublished work. This revision does not introduce durable draft storage: refreshing or leaving the page can still lose the local draft.
 
 ## Preserved contracts
 
-No backend or extraction/enrichment algorithm changes. Source answer authority, 4–5 choices, exactly one correct answer, explicit four-choice confirmation, material permissions, duplicate handling, explanation limits and incomplete-extraction gates remain enforced. AI failure, billing exhaustion and deferred work remain reported as failures/deferred work. The final publication stage cannot submit a blocked selection.
+No backend extraction/enrichment/publication algorithms or workflow gates were relaxed. Source answer authority, 4–5 choices, exactly one correct answer, explicit four-choice confirmation, permissions, duplicate handling, explanation limits and incomplete-extraction gates remain enforced. AI failures, billing exhaustion and deferred work remain distinguished.
+
+The existing five-entry instructor navigation is retained: Workspace, Curriculum, Teaching content, Assessments and Bundles. Academic context, grouped content destinations, responsive access, outside-click/Escape dismissal and profile settings remain intact.
+
+## Shared CI repair
+
+Both PRs include the same small repair for the missing saved-Pearl dashboard feature: a compact, independently loaded latest-Pearl preview with notebook navigation and recovery after a fetch failure. The browser fixture now supplies the redesigned dashboard's bundles endpoint. The edit → PEARL type → saved content on the dashboard assertion remains; it is not skipped or weakened. PR #47 therefore does not depend on merging PR #46 to clear this regression.
+
+## Design rationale
+
+The changes apply visibility of status, recognizable controls, error prevention/recovery, user control and efficient repeated work from [Nielsen's usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/). These principles guide the design; automated checks do not substitute for instructor usability testing.
+
+## Previews
+
+Screenshots use mocked test content, not production data.
+
+- [Desktop question review · dark](previews/instructor-import/review-desktop-dark.png)
+- [Phone question review · dark](previews/instructor-import/review-mobile-dark.png)
+- [Desktop upload · light](previews/instructor-import/upload-desktop-light.png)
+- [Phone upload · light](previews/instructor-import/upload-mobile-light.png)
+- [Publication confirmation · dark](previews/instructor-import/publish-desktop-dark.png)
+- [Instructor navigation](previews/instructor-import/navigation-desktop.png)
 
 ## Validation
 
-Production build, TypeScript, changed-file ESLint and the browser security static audit. Browser coverage exercises import, scoped/bulk publication, negative validation, failed-publication retry, source draft retention, themes, control sizing, navigation and linked instructor workflows across the configured desktop, phone, tablet and WebKit projects. The accompanying screenshots use mocked test content, not production data.
-
-## Desktop navigation
-
-![Instructor navigation](previews/instructor-import/navigation-desktop.png)
-
-## Import previews
-
-### Upload · desktop · light
-
-![Upload](previews/instructor-import/upload-desktop-light.png)
-
-### Final publication check · desktop · dark
-
-![Publication](previews/instructor-import/publish-desktop-dark.png)
-
-Full review screenshots: [desktop dark](previews/instructor-import/review-desktop-dark.png) · [phone dark](previews/instructor-import/review-mobile-dark.png). [Phone upload in light mode](previews/instructor-import/upload-mobile-light.png).
-
-Final validation: **90/90 importer browser cases passed** across Chromium desktop, small phone, phone, tablet and WebKit iPhone. The wider related run passed **134 cases**, with one mobile-only contract skipped on desktop. All identified importer layout/test issues were corrected and its full 90-case suite rerun successfully. Production build, TypeScript and browser security static audit passed. Changed-file ESLint: zero errors; one pre-existing ProductShell image warning.
+Production build, TypeScript, changed-file ESLint and browser security static audit. Browser contracts cover source formats, focused/bulk publication, structural/choice/explanation limits, AI failure/deferred billing, modal focus/cancellation, publication retry, source draft retention, both themes, responsive navigation, approval/advance, undo and stale-explanation recovery. See the PR description for final passing counts.

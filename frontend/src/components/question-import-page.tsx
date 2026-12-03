@@ -373,6 +373,7 @@ type CandidateEditorProps = {
   onRemoveChoice: (candidateId: string, optionLabel: string) => void;
   onRemove: (candidateId: string) => void;
   onGenerate: (targets: Candidate[], force: boolean) => Promise<void>;
+  onApproveNext: (candidateId: string) => void;
 };
 
 const CandidateEditor = memo(function CandidateEditor({
@@ -386,12 +387,14 @@ const CandidateEditor = memo(function CandidateEditor({
   onRemoveChoice,
   onRemove,
   onGenerate,
+  onApproveNext,
 }: CandidateEditorProps) {
+  const [editorView,setEditorView]=useState<"question"|"explanations">("question");
   const currentAiStatus = aiStatus(candidate);
   const publishable = candidateIsPublishable(candidate);
 
   return (
-    <article className={`question-import-candidate ${candidate.approved ? "approved" : ""}`}>
+    <article tabIndex={-1} className={`question-import-candidate ${candidate.approved ? "approved" : ""}`} onKeyDown={event=>{if(event.altKey&&event.key==="Enter"&&publishable&&!structurallyBlocked&&!enriching){event.preventDefault();onApproveNext(candidate.candidate_id);}}}>
       <header>
         <div className="question-import-candidate-number">
           <span>{candidate.question_number ?? displayNumber}</span>
@@ -431,14 +434,14 @@ const CandidateEditor = memo(function CandidateEditor({
         </div>
       )}
 
+
+      {currentAiStatus==="STALE"&&editorView==="question"&&<div className="import-stale-action" role="status"><span>This question changed. Its explanations need another review.</span><button type="button" onClick={()=>setEditorView("explanations")}>Review explanations</button></div>}
+      <div className="import-editor-tabs" role="group" aria-label="Question editor view"><button type="button" aria-pressed={editorView==="question"} onClick={()=>setEditorView("question")}>Question & answers</button><button type="button" aria-pressed={editorView==="explanations"} onClick={()=>setEditorView("explanations")}>Explanations</button><span>{candidate.approved?"Approved for publication":"Unpublished draft"}</span></div>
       <label className="question-import-stem">
         <span>Question stem</span>
         <textarea value={candidate.question_text} onChange={(event) => onEditSource(candidate.candidate_id, (current) => ({ ...current, question_text: event.target.value, reuse_question_id: undefined }))} />
       </label>
-      <label className="question-import-section-field">
-        <span>Section / destination</span>
-        <input type="text" maxLength={150} value={candidate.source_section || ""} placeholder="Unassigned: selected topic" onChange={(event) => onUpdate(candidate.candidate_id, (current) => ({ ...current, source_section: event.target.value, approved: false }))} />
-      </label>
+
 
       <div className="question-import-options">
         <div className="question-import-options-header">
@@ -477,7 +480,7 @@ const CandidateEditor = memo(function CandidateEditor({
                 onClick={() => onRemoveChoice(candidate.candidate_id, option.label)}
               ><FiTrash2 /></button>
             </div>
-            <details className="import-option-rationale" open={Boolean(option.explanation)}><summary>Option {option.label} explanation {option.explanation ? "· available" : "· optional"}</summary><label className="question-import-option-explanation">
+            <details className="import-option-rationale" hidden={editorView!=="explanations"} open={editorView==="explanations"}><summary>Option {option.label} explanation {option.explanation ? "· available" : "· optional"}</summary><label className="question-import-option-explanation">
               <span style={{ fontSize: "0.82rem", opacity: 0.78 }}><strong>{option.label}) {option.is_correct ? "Correct:" : "Incorrect:"}</strong> clinically reasoned rationale · max {EXPLANATION_MAX_SENTENCES} sentences</span>
               <textarea rows={2} maxLength={EXPLANATION_MAX_LENGTH} value={option.explanation || ""} placeholder={option.is_correct ? "Connect the decisive stem clues to why this answer fits…" : "Explain the specific finding or distinction that makes this distractor not fit…"} onChange={(event) => onUpdate(candidate.candidate_id, (current) => ({ ...current, approved: false, options: current.options.map((value, index) => index === optionIndex ? { ...value, explanation: event.target.value } : value) }))} />
               <small style={{ justifySelf: "end" }}>{(option.explanation || "").length}/{EXPLANATION_MAX_LENGTH}</small>
@@ -486,7 +489,15 @@ const CandidateEditor = memo(function CandidateEditor({
         ))}
       </div>
 
-      <div style={{ display: "grid", gap: "0.75rem", padding: "0.9rem", border: "1px solid var(--border, #d9e0e8)", borderRadius: "12px" }}>
+      <footer>
+        <button type="button" className="pp-button import-approve-next" disabled={!publishable||structurallyBlocked||enriching} title="Approve this question and open the next unapproved question (Alt+Enter)" onClick={()=>onApproveNext(candidate.candidate_id)}><FiCheckCircle/>Approve & next</button>
+        <label className="question-import-approve">
+          <input type="checkbox" checked={Boolean(candidate.approved)} disabled={!publishable} onChange={(event) => onUpdate(candidate.candidate_id, (current) => ({ ...current, approved: event.target.checked }))} />
+          <span>{candidate.reuse_question_id ? "Approve reuse" : "Approve for publication"}</span>
+        </label>
+        {!publishable && !candidate.reuse_question_id && <span style={{ fontSize: "0.82rem", opacity: 0.76 }}>AI is not required for approval. If any explanation is present, complete the question explanation plus every supplied option explanation (or regenerate them) before approval.</span>}
+      </footer>
+      <div className="import-question-explanation" hidden={editorView!=="explanations"}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.75rem", flexWrap: "wrap" }}>
           <div>
             <strong>AI explanation</strong>
@@ -504,18 +515,16 @@ const CandidateEditor = memo(function CandidateEditor({
         </label>
       </div>
 
+      <label className="question-import-section-field">
+        <span>Section / destination</span>
+        <input type="text" maxLength={150} value={candidate.source_section || ""} placeholder="Unassigned: selected topic" onChange={(event) => onUpdate(candidate.candidate_id, (current) => ({ ...current, source_section: event.target.value, approved: false }))} />
+      </label>
       <div className="question-import-meta-controls">
         <label>Difficulty<select value={candidate.difficulty} onChange={(event) => onUpdate(candidate.candidate_id, (current) => ({ ...current, difficulty: event.target.value as Candidate["difficulty"] }))}><option value="EASY">Easy</option><option value="MEDIUM">Medium</option><option value="HARD">Hard</option></select></label>
         <label>Marks<input type="number" min="1" max="999" value={candidate.marks} onChange={(event) => onUpdate(candidate.candidate_id, (current) => ({ ...current, marks: Math.max(1, Math.round(Number(event.target.value) || 1)) }))} /></label>
       </div>
 
-      <footer>
-        <label className="question-import-approve">
-          <input type="checkbox" checked={Boolean(candidate.approved)} disabled={!publishable} onChange={(event) => onUpdate(candidate.candidate_id, (current) => ({ ...current, approved: event.target.checked }))} />
-          <span>{candidate.reuse_question_id ? "Approve reuse" : "Approve for publication"}</span>
-        </label>
-        {!publishable && !candidate.reuse_question_id && <span style={{ fontSize: "0.82rem", opacity: 0.76 }}>AI is not required for approval. If any explanation is present, complete the question explanation plus every supplied option explanation (or regenerate them) before approval.</span>}
-      </footer>
+
     </article>
   );
 });
@@ -535,9 +544,13 @@ export function QuestionImportPage() {
   const [publicationScope, setPublicationScope] = useState<string[] | null>(null);
   const [publicationResult, setPublicationResult] = useState<PublishResult | null>(null);
   const stageHeading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { if (stage !== 'upload') stageHeading.current?.focus(); }, [stage]);
+  const publicationDialog=useRef<HTMLDialogElement>(null);
+  const publicationTrigger=useRef<HTMLElement|null>(null);
+  useEffect(()=>{if(stage==="publish"){publicationDialog.current?.showModal();stageHeading.current?.focus();}else if(stage==="review"){if(publicationTrigger.current)publicationTrigger.current.focus();else stageHeading.current?.focus();}},[stage]);
+
   const [inspection, setInspection] = useState<Inspection | null>(null);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [removed,setRemoved]=useState<{candidate:Candidate;index:number}|null>(null);
   const [loading, setLoading] = useState(true);
   const [inspecting, setInspecting] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -621,6 +634,7 @@ export function QuestionImportPage() {
         throw new Error("The running backend uses an outdated MCQ Inspector contract. Update/restart the backend before using this importer.");
       }
       setInspection(result);
+      setRemoved(null);
       setCandidateSearch("");
       setSectionFilter("ALL");
       setStatusFilter("ALL");
@@ -709,8 +723,16 @@ export function QuestionImportPage() {
   }, [editSource]);
 
   const removeCandidate = useCallback((candidateId: string) => {
-    setCandidates((current) => current.filter((candidate) => candidate.candidate_id !== candidateId));
-  }, []);
+    const index=candidates.findIndex(candidate=>candidate.candidate_id===candidateId);
+    if(index<0)return;
+    setRemoved({candidate:candidates[index],index});
+    setCandidates(current=>current.filter(candidate=>candidate.candidate_id!==candidateId));
+  }, [candidates]);
+  function undoRemove(){
+    if(!removed)return;
+    setCandidates(current=>{if(current.some(candidate=>candidate.candidate_id===removed.candidate.candidate_id))return current;const next=[...current];next.splice(Math.min(removed.index,next.length),0,removed.candidate);return next;});
+    setRemoved(null);
+  }
 
   const mergeEnriched = useCallback((batch: Candidate[]) => {
     const byId = new Map(batch.map((candidate) => [candidate.candidate_id, candidate]));
@@ -994,6 +1016,7 @@ export function QuestionImportPage() {
         setMobileCandidateId(null);
       } else {
         setInspection(null);
+        setRemoved(null);
         setCandidates([]);
         setFile(null);
         setCopyrightConfirmed(false);
@@ -1117,16 +1140,35 @@ export function QuestionImportPage() {
     : candidates.filter(candidate => candidate.approved);
   const publicationBlocked = structurallyBlocked || publicationCandidates.some(candidate => !candidateIsPublishable(candidate));
   function reviewPublication(ids?: string[]) {
+    publicationTrigger.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
     setPublicationScope(ids || null);
     setError(null);
     setStage('publish');
   }
   function startNewImport() {
     if (candidates.length && !window.confirm('Start a new import? Your current unpublished edits and approvals will be cleared. Published questions are kept.')) return;
-    setInspection(null);setCandidates([]);setFile(null);setCopyrightConfirmed(false);
+    setInspection(null);setRemoved(null);setCandidates([]);setFile(null);setCopyrightConfirmed(false);
     setPublicationResult(null);setPublicationScope(null);setStage('upload');setError(null);
     setCandidateSearch('');setSectionFilter('ALL');setStatusFilter('ALL');
   }
+
+  function approveAndNext(candidateId:string){
+    const current=candidates.find(candidate=>candidate.candidate_id===candidateId);
+    if(!current||structurallyBlocked||!candidateIsPublishable(current)||enrichingIds.has(candidateId))return;
+    updateCandidate(candidateId,candidate=>({...candidate,approved:true}));
+    const position=visibleCandidates.findIndex(({candidate})=>candidate.candidate_id===candidateId);
+    const after=[...visibleCandidates.slice(position+1),...visibleCandidates.slice(0,position)];
+    const next=after.find(({candidate})=>!candidate.approved)?.candidate.candidate_id||candidateId;
+    setDesktopCandidateId(next);setMobileCandidateId(next);
+    requestAnimationFrame(()=>{const editor=document.querySelector<HTMLElement>(".question-import-candidate");editor?.focus({preventScroll:true});editor?.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});});
+  }
+  const queueTools=(<>                <div className="question-import-filterbar">
+                  <label className="question-import-search"><FiSearch /><input aria-label="Search inspected questions" type="search" value={candidateSearch} onChange={(event) => setCandidateSearch(event.target.value)} placeholder="Search question, option, explanation…" /></label>
+                  <label>Section <select aria-label="Filter section" value={sectionFilter} onChange={(event) => setSectionFilter(event.target.value)}><option value="ALL">All sections</option>{sectionTitles.map((title) => <option key={title} value={title}>{title}</option>)}</select></label>
+                  <div className="question-import-status-filters">{([ ["ALL", "All"], ["VALID", "Ready"], ["NEEDS_REVIEW", "Needs review"], ["INVALID", "Invalid"] ] as const).map(([value, label]) => <button type="button" key={value} className={statusFilter === value ? "active" : ""} aria-pressed={statusFilter===value} onClick={() => setStatusFilter(value)}>{label} <span>{statusCounts[value]}</span></button>)}</div>
+                </div>
+
+</>);
 
   if (authLoading || loading) {
     return <ProductShell><main className="pp-page"><PageSkeleton variant="workspace" label="Loading question importer" /></main></ProductShell>;
@@ -1137,15 +1179,15 @@ export function QuestionImportPage() {
 
   return (
     <ProductShell search="Search question imports">
-      <main className="pp-page question-import-page import-workflow-v2">
+      <main className={`pp-page question-import-page import-workflow-v2 import-workbench ${inspection?"has-inspection":""}`}>
         <header className="question-import-heading">
           <div>
             <Link href={user.role === "SYSTEM_ADMIN" ? "/admin/questions" : "/instructor/questions"} className="question-import-back">
               <FiArrowLeft /> Question bank
             </Link>
-            <span className="page-eyebrow">QUESTION BANK · IMPORT</span>
+            <span className="page-eyebrow">QUESTION BANK</span>
             <h1>Import questions</h1>
-            <p>Bring in your file, review the questions, then choose exactly what to publish.</p>
+            <p>{inspection?"Review the questions below. Your changes stay in this draft until you publish.":"Turn a question file into a reviewable question bank."}</p>
           </div>
           <div className="question-import-trust">
             <FiShield />
@@ -1154,10 +1196,9 @@ export function QuestionImportPage() {
         </header>
 
         {publicationResult && <section className="import-result" role="status"><FiCheckCircle/><div><h2>Question bank updated</h2><p>{publicationResult.created} created · {publicationResult.reused} reused · {publicationResult.skipped} skipped</p><Link href={user.role === 'SYSTEM_ADMIN' ? '/admin/questions' : '/instructor/questions'}>Open question bank →</Link></div></section>}
-        <nav className="import-steps" aria-label="Import steps">{(['upload','review','publish'] as const).map((item,index)=><button key={item} type="button" aria-current={stage===item?'step':undefined} disabled={inspecting||publishing||item!=='upload'&&!inspection||item==='publish'&&!approvedCount} onClick={()=>{if(item==='publish')reviewPublication();else setStage(item);}}><span>{index+1}</span><div><b>{item==='upload'?'Upload':item==='review'?'Review':'Publish'}</b><small>{item==='upload'?'File & destination':item==='review'?'Check & approve':'Confirm your selection'}</small></div></button>)}</nav>
-        {stage==='upload' && inspection && <section className="import-current-source"><h2>Current import</h2><p>{inspection.original_filename}</p><p>{candidates.length} questions · {inspection.topic.name}</p><div><button className="pp-button" onClick={()=>setStage('review')}>Return to review</button><button className="pp-button secondary" disabled={enrichingIds.size>0||publishing} onClick={startNewImport}>Start new import</button></div></section>}
+        {stage==='upload' && inspection && <section className="import-current-source"><h2>Current import</h2><p>{inspection.original_filename}</p><p>{candidates.length} questions · {inspection.topic.name}</p><p>Extraction {percent(inspection.extraction_confidence)} · {inspection.extraction_method.replaceAll("_"," ")}. {aiCounts.generated} explanations · {aiCounts.stale} stale · {aiCounts.failed} failed.</p><div><button className="pp-button" onClick={()=>setStage('review')}>Return to review</button><button className="pp-button secondary" disabled={enrichingIds.size>0||publishing} onClick={startNewImport}>Start new import</button></div></section>}
         {stage==='upload' && !inspection && <Panel className="question-import-upload-panel">
-          <header className="import-section-heading"><span className="import-step-number">1</span><div><h2>Choose a file and its destination</h2><p>Inspection creates a review draft. Nothing is published yet.</p></div></header>
+          <header className="import-section-heading"><div><h2>Choose a file and its destination</h2><p>PDF, JSON or TXT. Inspect first; publish only when you are ready.</p></div></header>
 
           <form onSubmit={inspect} className="question-import-upload-form" noValidate>
             <fieldset className="question-import-fields" disabled={inspecting}><legend className="sr-only">Import source</legend>
@@ -1179,11 +1220,12 @@ export function QuestionImportPage() {
           </form>
         </Panel>}
 
-        {error && <p className="form-error" role="alert">{error}</p>}
+        {removed&&inspection&&<div className="import-undo" role="status"><span>Question {removed.candidate.question_number||removed.index+1} removed from this draft.</span><button type="button" disabled={publishing} onClick={undoRemove}>Undo removal</button></div>}
+        {error && stage!=="publish" && <p className="form-error" role="alert">{error}</p>}
 
         {inspection && stage !== "upload" && (
           <>
-            <section className="question-import-summary import-source-strip" aria-label="Import summary">
+            <section className={`question-import-summary import-source-strip ${structurallyBlocked?"is-structurally-blocked":""}`} aria-label="Import summary">
               <div className="import-file-identity"><FiUploadCloud/><div><strong title={inspection.original_filename}>{inspection.original_filename}</strong><small>{course?.courseName} → {inspection.topic.name}</small></div><button type="button" onClick={()=>setStage('upload')}>Source details</button></div>
               <dl><div><dt>Extraction</dt><dd>{percent(inspection.extraction_confidence)} <small>{inspection.extraction_method.replaceAll('_',' ')}</small></dd></div><div><dt>Questions</dt><dd>{expectedQuestions == null ? candidates.length : `${candidates.length} / ${expectedQuestions}`}</dd></div><div><dt>Explanations</dt><dd>{aiCounts.generated} <small>{aiCounts.stale} stale · {aiCounts.failed} failed</small></dd></div></dl>
             </section>
@@ -1250,13 +1292,13 @@ export function QuestionImportPage() {
 
             </details>
 
-            {candidates.length > 0 && stage === "review" && (
+            {candidates.length > 0 && (
               <section className="question-import-review">
                 <div className="question-import-review-heading">
-                  <div><span className="page-eyebrow">STEP 2 · REVIEW</span><h2 ref={stageHeading} tabIndex={-1}>Review your questions</h2><p>Check the stem, answer key and destination. Approve only the questions you have reviewed. Explanations are optional.</p></div>
+                  <div><h2 ref={stage==="review"?stageHeading:undefined} tabIndex={-1}>Review your questions</h2><p>Check the stem, answer key and destination. Approve only the questions you have reviewed. Explanations are optional.</p></div>
                   <div className="question-import-bulk-actions import-review-actions">
                     <span className="import-approved-count"><strong>{approvedCount} / {candidates.length}</strong> approved</span>
-                    <details className="import-batch-tools"><summary>Automation tools</summary><div>                    {fourChoiceCount > 0 && (
+                    <div className="import-batch-tools" role="group" aria-label="Batch automation"><div>                    {fourChoiceCount > 0 && (
                       <button
                         type="button"
                         className="pp-button secondary"
@@ -1268,16 +1310,10 @@ export function QuestionImportPage() {
                           : `All 4-choice MCQs confirmed (${fourChoiceCount})`}
                       </button>
                     )}
-                    <button type="button" className="pp-button" disabled={enrichingIds.size > 0 || structurallyBlocked} onClick={() => void generateExplanations(candidates.filter((candidate) => !hasCompleteExplanations(candidate) || aiStatus(candidate) === "STALE"), false)}>{enrichingIds.size ? <><FiRefreshCw className="spin" /> Generating…</> : <><FiRefreshCw /> Generate missing explanations</>}</button>
-                    </div></details>
-                    <button type="button" className="pp-button secondary" disabled={structurallyBlocked} onClick={approveAllReady}><FiCheckCircle /> Approve all ready</button>
+                    <button type="button" className="pp-button" aria-label="Generate missing explanations" disabled={enrichingIds.size > 0 || structurallyBlocked} onClick={() => void generateExplanations(candidates.filter((candidate) => !hasCompleteExplanations(candidate) || aiStatus(candidate) === "STALE"), false)}>{enrichingIds.size ? <><FiRefreshCw className="spin" /> Generating…</> : <><FiRefreshCw /><span className="import-label-full">Generate missing explanations</span><span className="import-label-compact">Explain missing</span></>}</button>
+                    </div></div>
+                    <button type="button" className="pp-button secondary" disabled={structurallyBlocked} aria-label="Approve all ready" onClick={approveAllReady}><FiCheckCircle /><span className="import-label-full">Approve all ready</span><span className="import-label-compact">Approve ready</span></button>
                   </div>
-                </div>
-
-                <div className="question-import-filterbar">
-                  <label className="question-import-search"><FiSearch /><input aria-label="Search inspected questions" type="search" value={candidateSearch} onChange={(event) => setCandidateSearch(event.target.value)} placeholder="Search question, option, explanation…" /></label>
-                  <label>Section <select aria-label="Filter section" value={sectionFilter} onChange={(event) => setSectionFilter(event.target.value)}><option value="ALL">All sections</option>{sectionTitles.map((title) => <option key={title} value={title}>{title}</option>)}</select></label>
-                  <div className="question-import-status-filters">{([ ["ALL", "All"], ["VALID", "Ready"], ["NEEDS_REVIEW", "Needs review"], ["INVALID", "Invalid"] ] as const).map(([value, label]) => <button type="button" key={value} className={statusFilter === value ? "active" : ""} aria-pressed={statusFilter===value} onClick={() => setStatusFilter(value)}>{label} <span>{statusCounts[value]}</span></button>)}</div>
                 </div>
 
                 <details className="import-selection-tools"><summary>Actions for the filtered questions ({visibleCandidates.length})</summary>                <div className="question-import-bulk-actions" role="group" aria-label="Select inspected section or questions">
@@ -1290,11 +1326,12 @@ export function QuestionImportPage() {
                   return <button type="button" key={title} className={sectionFilter === title ? "active" : ""} onClick={() => setSectionFilter(sectionFilter === title ? "ALL" : title)}><strong>{title}</strong><span>{items.length} questions · {items.filter((candidate) => candidate.status !== "VALID").length} need review</span></button>;
                 })}</div>
 
-                </details>
                 <div className="question-import-add-question-bar"><button type="button" className="question-import-add-question-btn" onClick={addManualCandidate}><FiPlus /> Add MCQ manually</button></div>
+                </details>
+
 
                 {isMobileReview ? (
-                  <div className="question-import-mobile-review">
+                  <div className="question-import-mobile-review"><details className="import-mobile-queue"><summary>Find a question <span>{visibleCandidates.length} shown · search & filter</span></summary>{queueTools}
                     <div className="question-import-mobile-list" role="list" aria-label="Inspected questions">
                       {sectionGroups.flatMap(({ title, items }) => [<strong className="question-import-section-heading" key={`heading-${title}`}>{title} · {items.length}</strong>, ...items.map(({ candidate, index }) => {
                         const active = candidate.candidate_id === mobileCandidateId;
@@ -1318,6 +1355,7 @@ export function QuestionImportPage() {
                       })])}
                     </div>
 
+                    </details>
                     {mobileCandidate ? (
                       <>
                         <div className="question-import-mobile-nav" aria-label="Question navigation">
@@ -1345,7 +1383,7 @@ export function QuestionImportPage() {
                           onAddChoice={addChoice}
                           onRemoveChoice={removeChoice}
                           onRemove={removeCandidate}
-                          onGenerate={generateExplanations}
+                          onGenerate={generateExplanations} onApproveNext={approveAndNext}
                         />
                       </>
                     ) : (
@@ -1354,7 +1392,7 @@ export function QuestionImportPage() {
                   </div>
                 ) : (
                   <div className="question-import-focused-workspace">
-                    <nav className="question-import-focused-sidebar" aria-label="Question navigator">
+                    <nav className="question-import-focused-sidebar" aria-label="Question navigator">{queueTools}
                       <div className="question-import-focused-sidebar-title"><strong>Questions</strong><span>{visibleCandidates.length} shown</span></div>
                       {sectionGroups.map(({title,items})=><div className="question-import-focused-section" key={title}>
                         <strong>{title}</strong>
@@ -1373,7 +1411,7 @@ export function QuestionImportPage() {
                           </div>
                         </div>
                         <details className="question-import-focused-direct-actions"><summary>Publish a smaller set</summary><button type="button" className="pp-button" disabled={publishing || enrichingIds.size>0 || structurallyBlocked || !candidateIsPublishable(desktopSelected.candidate)} onClick={()=>reviewPublication([desktopSelected.candidate.candidate_id])}><FiCheck/>Publish this question only</button><button type="button" className="pp-button secondary" disabled={publishing || enrichingIds.size>0 || structurallyBlocked} onClick={()=>reviewPublication(candidates.filter((candidate)=>candidate.source_section===desktopSelected.candidate.source_section).map((candidate)=>candidate.candidate_id))}>Publish ready questions in this lecture only</button></details>
-                        <CandidateEditor key={desktopSelected.candidate.candidate_id} candidate={desktopSelected.candidate} displayNumber={desktopSelected.index+1} structurallyBlocked={structurallyBlocked} enriching={enrichingIds.has(desktopSelected.candidate.candidate_id)} onUpdate={updateCandidate} onEditSource={editSource} onAddChoice={addChoice} onRemoveChoice={removeChoice} onRemove={removeCandidate} onGenerate={generateExplanations}/>
+                        <CandidateEditor key={desktopSelected.candidate.candidate_id} candidate={desktopSelected.candidate} displayNumber={desktopSelected.index+1} structurallyBlocked={structurallyBlocked} enriching={enrichingIds.has(desktopSelected.candidate.candidate_id)} onUpdate={updateCandidate} onEditSource={editSource} onAddChoice={addChoice} onRemoveChoice={removeChoice} onRemove={removeCandidate} onGenerate={generateExplanations} onApproveNext={approveAndNext}/>
                       </>:<div className="question-import-empty-filter">No questions match the current filter.</div>}
                     </div>
                   </div>
@@ -1385,7 +1423,7 @@ export function QuestionImportPage() {
                 </div>
               </section>
             )}
-            {stage==='publish' && <section className="import-publication" aria-label="Publication review"><span className="page-eyebrow">STEP 3 · PUBLISH</span><h2 ref={stageHeading} tabIndex={-1}>Check before publishing</h2><p>You are about to publish {publicationCandidates.length} question{publicationCandidates.length===1?'':'s'} to your question bank.</p><dl><div><dt>Course</dt><dd>{course?.courseName}</dd></div><div><dt>Destination topic</dt><dd>{inspection.topic.name}</dd></div><div><dt>Selection</dt><dd>{publicationScope ? 'Selected question or section' : 'Approved questions only'}</dd></div></dl><ul className="import-publication-sections">{[...new Set(publicationCandidates.map(candidate=>candidate.source_section || 'Selected topic'))].map(section=><li key={section}><span>{section}</span><b>{publicationCandidates.filter(candidate=>(candidate.source_section || 'Selected topic')===section).length}</b></li>)}</ul><p>{candidates.length-publicationCandidates.length} questions stay outside this publication. Your reviewed edits are kept until publication succeeds.</p>{publicationBlocked && <p className="form-error" role="alert">This selection contains blocked questions or an incomplete extraction. Return to review and resolve them before publishing.</p>}<div className="import-final-actions"><button type="button" className="pp-button secondary" disabled={publishing} onClick={()=>setStage('review')}>Back to review</button><button type="button" className="pp-button" disabled={publishing || enrichingIds.size>0 || publicationBlocked || !publicationCandidates.length} onClick={()=>void publishApproved(publicationScope || undefined)}>{publishing?'Publishing…':`Confirm publication (${publicationCandidates.length})`}</button></div></section>}
+            {stage==='publish' && <dialog ref={publicationDialog} className="import-publication" aria-label="Publication review" onKeyDown={event=>{if(event.key!=="Tab")return;const controls=Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex="0"]')).filter(element=>element.getClientRects().length);const first=controls[0],last=controls[controls.length-1];if(event.shiftKey&&(document.activeElement===first||document.activeElement===stageHeading.current)){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}}} aria-busy={publishing} onCancel={event=>{if(publishing)event.preventDefault();else setStage("review");}}>{error&&<p className="form-error" role="alert">{error}</p>}<span className="page-eyebrow">FINAL CHECK</span><h2 ref={stageHeading} tabIndex={-1}>Check before publishing</h2><p>You are about to publish {publicationCandidates.length} question{publicationCandidates.length===1?'':'s'} to your question bank.</p><dl><div><dt>Course</dt><dd>{course?.courseName}</dd></div><div><dt>Destination topic</dt><dd>{inspection.topic.name}</dd></div><div><dt>Selection</dt><dd>{publicationScope ? 'Selected question or section' : 'Approved questions only'}</dd></div></dl><ul className="import-publication-sections">{[...new Set(publicationCandidates.map(candidate=>candidate.source_section || 'Selected topic'))].map(section=><li key={section}><span>{section}</span><b>{publicationCandidates.filter(candidate=>(candidate.source_section || 'Selected topic')===section).length}</b></li>)}</ul><p>{candidates.length-publicationCandidates.length} questions stay outside this publication. Your reviewed edits are kept until publication succeeds.</p>{publicationBlocked && <p className="form-error" role="alert">This selection contains blocked questions or an incomplete extraction. Return to review and resolve them before publishing.</p>}<div className="import-final-actions"><button type="button" className="pp-button secondary" disabled={publishing} onClick={()=>setStage('review')}>Back to review</button><button type="button" className="pp-button" disabled={publishing || enrichingIds.size>0 || publicationBlocked || !publicationCandidates.length} onClick={()=>void publishApproved(publicationScope || undefined)}>{publishing?'Publishing…':`Confirm publication (${publicationCandidates.length})`}</button></div></dialog>}
           </>
         )}
       </main>

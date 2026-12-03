@@ -1,5 +1,6 @@
 "use client";
 import Link from 'next/link';
+import {DashboardPearlPreview} from './dashboard-pearl-preview';
 import {useCallback,useEffect,useState} from 'react';
 import {FiArrowRight,FiBookOpen,FiCalendar,FiCheckSquare,FiLayers,FiStar} from 'react-icons/fi';
 import {useAuth} from './auth-provider';
@@ -38,6 +39,7 @@ export function ConnectedDashboardPage(){
     </section>
    </div>
    <section className="student-start-points" aria-label={translate('Study tools')}>{[{href:'/assessments',Icon:FiCheckSquare,title:'Build a practice session',detail:'Pick the lectures or topics you want to work on.'},{href:'/studio',Icon:FiStar,title:'Revisit saved questions',detail:'Return to questions you flagged or found difficult.'},{href:'/flashcards',Icon:FiLayers,title:'Review your flashcards',detail:'Work through your own review queue.'}].map(({href,Icon,title,detail})=><Link href={href} key={href}><Icon/><div><h3>{translate(title)}</h3><p>{translate(detail)}</p></div><FiArrowRight/></Link>)}</section>
+   <DashboardPearlPreview/>
    <section className="student-learning-library" aria-label={translate('My Learning')}><header><div><span className="student-kicker">{translate('YOUR LIBRARY')}</span><h2>{translate('My Learning')}</h2></div><Link href="/bundles">{translate('View all')}<FiArrowRight/></Link></header>
     {bundles.length?<div className="student-learning-grid">{bundles.slice(0,6).map(bundle=><Link className="student-learning-tile" href={bundleHref(bundle)} key={bundle.id}><TeachingIdentity name={bundle.title}/><small>{translate('Semester')} {bundle.semesterNumber||bundle.semester_number||'—'}{bundle.accessible===false?` · ${translate('Access required')}`:bundle.read_only?` · ${translate('Read-only')}`:''}</small><h3>{bundle.title}</h3><span>{translate('Open learning')}<FiArrowRight/></span></Link>)}</div>:<p className="student-empty-state">{translate('Your bundles will appear here when you join or receive access to them.')} <Link href="/bundles">{translate('Explore bundles')}</Link></p>}
    </section>

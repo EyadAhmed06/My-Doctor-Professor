@@ -225,3 +225,13 @@ html[data-theme] body .product-app.student-workspace-v2 #workspace-main {padding
 @media(max-width:760px){html[data-theme] body .product-app.student-workspace-v2 #workspace-main {padding-bottom:calc(80px + env(safe-area-inset-bottom))!important;}}
 /* Keep the keyboard skip link hidden even when legacy motion rules reset transforms. */
 .student-workspace-v2>.pp-skip-to-content:not(:focus-visible){clip-path:inset(50%)!important;width:1px!important;height:1px!important;overflow:hidden!important;padding:0!important;}
+
+/* Saved learning notes stay reachable without restoring progress widgets. */
+.student-workspace-v2 .student-pearl-preview{margin-block:24px;padding:24px;border:1px solid var(--p-line);border-radius:12px;background:var(--p-panel);}
+.student-workspace-v2 .student-pearl-preview header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.student-workspace-v2 .student-pearl-preview header h2{margin:0;font:600 20px/1.4 Arial,sans-serif;}
+.student-workspace-v2 .student-pearl-preview header>a{margin-inline-start:auto;}
+.student-workspace-v2 .student-pearl-preview a{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--p-teal);}
+.student-workspace-v2 .student-pearl-preview h3{font-size:17px;}
+.student-workspace-v2 .student-pearl-preview p{font-size:16px;overflow-wrap:anywhere;white-space:pre-wrap;}
+.student-workspace-v2 .student-pearl-preview button{min-height:44px;background:none;border:0;color:var(--p-teal);cursor:pointer;}
