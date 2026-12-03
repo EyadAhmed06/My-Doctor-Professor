@@ -2,8 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { FiAlertTriangle, FiAward, FiCheck, FiInfo, FiX } from "react-icons/fi";
-import { useAuth } from "./auth-provider";
+import { FiAlertTriangle, FiCheck, FiInfo, FiX } from "react-icons/fi";
 
 export type ToastTone = "success" | "error" | "warning" | "info";
 export type ToastInput = {
@@ -43,21 +42,6 @@ type UxContextValue = {
 const UxContext = createContext<UxContextValue | null>(null);
 const REQUEST_START = "mdp:request-start";
 const REQUEST_END = "mdp:request-end";
-const ACHIEVEMENT_KEY_PREFIX = "mdp_unlocked_achievements_v2";
-
-function readAchievements(storageKey: string): UnlockedAchievement[] {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(storageKey) || "[]") as unknown;
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((item): item is UnlockedAchievement => {
-      if (!item || typeof item !== "object") return false;
-      const candidate = item as Partial<UnlockedAchievement>;
-      return typeof candidate.id === "string" && typeof candidate.title === "string" && typeof candidate.description === "string" && typeof candidate.unlockedAt === "string";
-    });
-  } catch {
-    return [];
-  }
-}
 
 function confirmationCopy(label: string) {
   const normalized = label.toLowerCase();
@@ -80,18 +64,13 @@ function confirmationCopy(label: string) {
 
 export function UxProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { user } = useAuth();
-  const achievementStorageKey = `${ACHIEVEMENT_KEY_PREFIX}:${user?.id || "anonymous"}`;
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [requestCount, setRequestCount] = useState(0);
   const [routeBusy, setRouteBusy] = useState(false);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
-  const [activeAchievement, setActiveAchievement] = useState<UnlockedAchievement | null>(null);
-  const [achievements, setAchievements] = useState<UnlockedAchievement[]>([]);
+  const achievements = useMemo<UnlockedAchievement[]>(() => [], []);
   const timers = useRef(new Map<string, number>());
-  const achievementTimer = useRef<number | null>(null);
   const confirmationRef = useRef<Confirmation | null>(null);
-  const unlockedIds = useRef(new Set<string>());
   const approvedDangerClick = useRef(false);
   const offlineToast = useRef<string | null>(null);
   const confirmationButton = useRef<HTMLButtonElement>(null);
@@ -136,39 +115,9 @@ export function UxProvider({ children }: { children: React.ReactNode }) {
     setConfirmation(next);
   }), []);
 
-  const celebrate = useCallback((input: AchievementInput) => {
-    if (!user || user.role === "STUDENT") return false;
-    const stored = readAchievements(achievementStorageKey);
-    if (unlockedIds.current.has(input.id) || stored.some(item => item.id === input.id)) {
-      unlockedIds.current.add(input.id);
-      return false;
-    }
-    unlockedIds.current.add(input.id);
-    const unlocked: UnlockedAchievement = { ...input, unlockedAt: new Date().toISOString() };
-    setAchievements(current => {
-      const existing = current.length ? current : stored;
-      const next = [unlocked, ...existing.filter(item => item.id !== unlocked.id)].slice(0, 100);
-      localStorage.setItem(achievementStorageKey, JSON.stringify(next));
-      return next;
-    });
-    setActiveAchievement(unlocked);
-    if (achievementTimer.current) window.clearTimeout(achievementTimer.current);
-    achievementTimer.current = window.setTimeout(() => setActiveAchievement(null), 5200);
-    notify({
-      title: input.title,
-      description: input.points ? `${input.description} +${input.points} XP` : input.description,
-      tone: "success",
-      duration: 4500,
-    });
-    return true;
-  }, [achievementStorageKey, notify, user]);
+  // Retain the event API for existing callers; retired gamification never records or displays rewards.
+  const celebrate = useCallback<(input: AchievementInput) => boolean>(() => false, []);
 
-  useEffect(() => {
-    const stored = user && user.role !== "STUDENT" ? readAchievements(achievementStorageKey) : [];
-    setAchievements(stored);
-    setActiveAchievement(null);
-    unlockedIds.current = new Set(stored.map(item => item.id));
-  }, [achievementStorageKey, user]);
 
   useEffect(() => {
     const start = () => setRequestCount(count => count + 1);
@@ -256,14 +205,6 @@ export function UxProvider({ children }: { children: React.ReactNode }) {
     };
   }, [dismiss, notify]);
 
-  useEffect(() => {
-    const receiveAchievement = (event: Event) => {
-      const detail = (event as CustomEvent<AchievementInput>).detail;
-      if (detail?.id && detail.title && detail.description) celebrate(detail);
-    };
-    window.addEventListener("mdp:achievement", receiveAchievement);
-    return () => window.removeEventListener("mdp:achievement", receiveAchievement);
-  }, [celebrate]);
 
   useEffect(() => {
     if (!confirmation) return;
@@ -285,7 +226,6 @@ export function UxProvider({ children }: { children: React.ReactNode }) {
     return () => {
       for (const timer of activeTimers.values()) window.clearTimeout(timer);
       activeTimers.clear();
-      if (achievementTimer.current) window.clearTimeout(achievementTimer.current);
       confirmationRef.current?.resolve(false);
     };
   }, []);
@@ -318,15 +258,7 @@ export function UxProvider({ children }: { children: React.ReactNode }) {
         </footer>
       </section>
     </div>}
-    {activeAchievement && <section className="phase5-achievement" role="status" aria-live="polite">
-      <div className="phase5-achievement-rays" aria-hidden="true" />
-      <button type="button" aria-label="Dismiss achievement" onClick={() => setActiveAchievement(null)}><FiX /></button>
-      <span><FiAward /></span>
-      <small>ACHIEVEMENT UNLOCKED</small>
-      <h2>{activeAchievement.title}</h2>
-      <p>{activeAchievement.description}</p>
-      {activeAchievement.points && <b>+{activeAchievement.points} XP</b>}
-    </section>}
+
   </UxContext.Provider>;
 }
 

@@ -98,8 +98,9 @@ function statusBadgeClass(status: StudentEnrollment["access_status"]): string {
   }
 }
 
-export function BundleManagementPanel({ bundleId, onChanged, onDeleted }: {
+export function BundleManagementPanel({ bundleId, onChanged, onDeleted, initialSection = "overview" }: {
   bundleId: string;
+  initialSection?: string;
   onChanged?: () => void | Promise<void>;
   onDeleted?: () => void | Promise<void>;
 }) {
@@ -117,10 +118,33 @@ export function BundleManagementPanel({ bundleId, onChanged, onDeleted }: {
   const [studentId, setStudentId] = useState("");
   const [grantExpiry, setGrantExpiry] = useState("");
 
+  const [section, setSection] = useState(initialSection);
+  const [courseSearch, setCourseSearch] = useState("");
+  const [courseFilter, setCourseFilter] = useState("included");
+  const [coursePage, setCoursePage] = useState(1);
+  const [expandedCourse, setExpandedCourse] = useState("");
+  const [testSearch, setTestSearch] = useState("");
+  const [testFilter, setTestFilter] = useState("included");
+  const [testPage, setTestPage] = useState(1);
+  const [studentSearch, setStudentSearch] = useState("");
+  const [studentPage, setStudentPage] = useState(1);
+  const sections = ["overview", "curriculum", "assessments", "students", "settings"];
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("bundle_view");
+    if (requested && ["overview", "curriculum", "assessments", "students", "settings"].includes(requested)) setSection(requested);
+  }, [bundleId]);
+  function chooseSection(next: string) {
+    setSection(next);
+    const url = new URL(window.location.href);
+    url.searchParams.set("bundle_view", next);
+    window.history.replaceState(window.history.state, "", url);
+  }
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const result = await request<Management>(`/bundles/${bundleId}/management`);
+      if (!result.bundle || !Array.isArray(result.courses) || !Array.isArray(result.tests) || !result.instructors) throw new Error("Bundle setup data is incomplete. Refresh and try again.");
       setData(result);
       setIsFree(result.bundle.isFree);
       setPrice(result.bundle.priceAmount || "");
@@ -218,6 +242,16 @@ export function BundleManagementPanel({ bundleId, onChanged, onDeleted }: {
     });
   }, [enrollments]);
 
+  const matchingCourses = (data?.courses || []).filter(course => (courseFilter === "all" || course.linked === (courseFilter === "included")) && `${course.courseName} ${course.courseCode}`.toLowerCase().includes(courseSearch.toLowerCase()));
+  const matchingTests = (data?.tests || []).filter(test => (testFilter === "all" || test.linked === (testFilter === "included")) && test.title.toLowerCase().includes(testSearch.toLowerCase()));
+  const matchingStudents = sortedEnrollments.filter(item => `${item.student?.fullName || ""} ${item.student?.email || ""} ${item.student?.forensicCode || ""}`.toLowerCase().includes(studentSearch.toLowerCase()));
+  const safeCoursePage = Math.min(coursePage, Math.max(1, Math.ceil(matchingCourses.length / 12)));
+  const safeTestPage = Math.min(testPage, Math.max(1, Math.ceil(matchingTests.length / 12)));
+  const safeStudentPage = Math.min(studentPage, Math.max(1, Math.ceil(matchingStudents.length / 15)));
+  function pagination(page: number, count: number, size: number, change: (value: number) => void) {
+    return <div className="staff-results-bar"><span>{count} results · Page {page} of {Math.max(1, Math.ceil(count / size))}</span><button type="button" disabled={page <= 1} onClick={() => change(page - 1)}>Previous</button><button type="button" disabled={page * size >= count} onClick={() => change(page + 1)}>Next</button></div>;
+  }
+
   if (loading) {
     return <Panel title="Bundle setup"><PageSkeleton variant="cards" label="Loading bundle setup" /></Panel>;
   }
@@ -225,19 +259,26 @@ export function BundleManagementPanel({ bundleId, onChanged, onDeleted }: {
     return <Panel title="Bundle setup"><EmptyState title="Setup unavailable" description="Refresh and try again." /></Panel>;
   }
 
-  return <section className="bundle-management-stack">
+  return <section className="bundle-management-stack staff-bundle-workspace">
+    <nav className="staff-section-nav" aria-label="Bundle sections">{sections.map(key => <button type="button" key={key} aria-pressed={section === key} onClick={() => chooseSection(key)}>{key[0].toUpperCase() + key.slice(1)}</button>)}</nav>
+    <section hidden={section !== "overview"} aria-label="Bundle overview"><div className="staff-bundle-summary"><div><small>CONTENT</small><strong>{data.courses.filter(course => course.linked).length}</strong><span>included courses</span></div><div><small>PRACTICE</small><strong>{data.tests.filter(test => test.linked).length}</strong><span>linked assessments</span></div><div><small>ACCESS</small><strong>{sortedEnrollments.length}</strong><span>enrolled students</span></div><div><small>STATUS</small><strong>{data.bundle.status === "PUBLISHED" ? "Published" : "Draft"}</strong><span>{data.bundle.isFree ? "Free access" : `${data.bundle.priceAmount || "0"} ${data.bundle.priceCurrency || "EGP"}`}</span></div></div>
+    <Panel title="In this bundle"><div className="staff-bundle-outline">{data.courses.filter(course => course.linked).slice(0, 4).map(course => <a key={course.id} href={`/instructor/courses?teaching_context=1&bundle_id=${encodeURIComponent(bundleId)}&course_id=${encodeURIComponent(course.id)}`} aria-label={`${course.courseName} · Open curriculum`}><b>{course.courseName}</b><small>{course.weeks.filter(week => week.linked).length} linked weeks · Open curriculum →</small></a>)}</div><button type="button" className="pp-button secondary" onClick={() => chooseSection("curriculum")}>Manage curriculum</button><button type="button" className="pp-button secondary" onClick={() => chooseSection("students")}>Manage student access</button></Panel></section>
+    <div hidden={section !== "settings"}>
     <div className="bundle-setup-toolbar"><h2>Compose this bundle</h2><ContentRecordActions kind="bundle" name={data.bundle.title} nameField="title" description={data.bundle.description || null} endpoint={`/bundles/${bundleId}`} afterChange={async () => { await load(); await onChanged?.(); }}  /></div>
 
 
 
+    </div><div hidden={section !== "curriculum"}>
     <Panel
       title="Curriculum composition"
       action={<button className="bundle-inline-action" type="button" onClick={() => void load()}>
         <FiRefreshCw /> Refresh
       </button>}
     >
+      <div className="staff-list-filters"><label>Find course<input value={courseSearch} onChange={event => { setCourseSearch(event.target.value); setCoursePage(1); }} placeholder="Course name or code" /></label><label>Show<select value={courseFilter} onChange={event => { setCourseFilter(event.target.value); setCoursePage(1); }}><option value="included">Included courses</option><option value="available">Available courses</option><option value="all">All courses</option></select></label></div>
+      {pagination(safeCoursePage, matchingCourses.length, 12, setCoursePage)}
       <div className="bundle-course-composer">
-        {data.courses.length ? data.courses.map((course) => {
+        {matchingCourses.length ? matchingCourses.slice((safeCoursePage - 1) * 12, safeCoursePage * 12).map((course) => {
           const courseSem = course.semesterNumber ?? course.semester_number ?? course.semester?.semesterNumber;
           return (
             <article className={`bundle-manage-course ${course.linked ? "linked" : ""}`} key={course.id}>
@@ -265,6 +306,8 @@ export function BundleManagementPanel({ bundleId, onChanged, onDeleted }: {
                   {course.linked ? <><FiTrash2 /> Remove</> : <><FiPlus /> Add</>}
                 </button>
               </header>
+              {course.linked && <div className="staff-course-controls"><a className="pp-button secondary" href={`/instructor/courses?teaching_context=1&bundle_id=${encodeURIComponent(bundleId)}&course_id=${encodeURIComponent(course.id)}`}>Open curriculum</a><button type="button" className="pp-button secondary" aria-expanded={expandedCourse === course.id} onClick={() => setExpandedCourse(expandedCourse === course.id ? "" : course.id)}>Weeks &amp; plan</button></div>}
+              <div hidden={expandedCourse !== course.id}>
               {course.linked && <form className="bundle-planned-weeks-form" key={`${course.id}-${course.plannedWeekCount ?? "auto"}`} onSubmit={(event) => {
                 event.preventDefault();
                 const value = new FormData(event.currentTarget).get("planned_week_count");
@@ -297,13 +340,14 @@ export function BundleManagementPanel({ bundleId, onChanged, onDeleted }: {
                   </button>,
                 )}
               </div>}
+              </div>
             </article>
           );
-        }) : <EmptyState title="No courses available" description="No active courses are assigned to you." />}
+        }) : <EmptyState title="No matching courses" description="Change the search or show available courses to add content." />}
       </div>
     </Panel>
 
-    <Panel
+    </div><div hidden={section !== "settings"}><Panel
       title={data.bundle.semesterNumber || data.bundle.semester_number ? `Bundle access (Semester ${data.bundle.semesterNumber ?? data.bundle.semester_number})` : "Bundle access"}
       className="bundle-management-policy"
     >
@@ -364,9 +408,12 @@ export function BundleManagementPanel({ bundleId, onChanged, onDeleted }: {
       </p>
     </Panel>
 
-    <Panel title="Past assessments">
+    </div><div hidden={section !== "assessments"}><Panel title="Past assessments">
+      <div className="staff-list-filters"><label>Find assessment<input value={testSearch} onChange={event => { setTestSearch(event.target.value); setTestPage(1); }} /></label><label>Show<select value={testFilter} onChange={event => { setTestFilter(event.target.value); setTestPage(1); }}><option value="included">Linked assessments</option><option value="available">Available assessments</option><option value="all">All assessments</option></select></label></div>
+      {pagination(safeTestPage, matchingTests.length, 12, setTestPage)}
+      {!matchingTests.length && <p>No matching assessments. Show available assessments to add one.</p>}
       <div className="bundle-manage-list">
-        {data.tests.map((test) =>
+        {matchingTests.slice((safeTestPage - 1) * 12, safeTestPage * 12).map((test) =>
           <article key={test.id}>
             <span><FiBookOpen /> <b>{test.title}</b> <small>{test.testType}</small></span>
             <button
@@ -389,7 +436,7 @@ export function BundleManagementPanel({ bundleId, onChanged, onDeleted }: {
       </div>
     </Panel>
 
-    <Panel title="Teaching team">
+    </div><div hidden={section !== "settings"}><Panel title="Teaching team">
       <div className="bundle-manage-list">
         {data.instructors.assigned.map((person) =>
           <article key={person.id}>
@@ -435,13 +482,15 @@ export function BundleManagementPanel({ bundleId, onChanged, onDeleted }: {
       </form>}
     </Panel>
 
-    <Panel
+    </div><div hidden={section !== "students"}><Panel
       title="Students"
       action={<button className="bundle-inline-action" type="button" onClick={() => void load()}>
         <FiRefreshCw /> {translate("Refresh")}
       </button>}
     >
-      {sortedEnrollments.length > 0 ? (
+      <label className="staff-student-search">Find student<input value={studentSearch} onChange={event => { setStudentSearch(event.target.value); setStudentPage(1); }} placeholder="Name, email or forensic code" /></label>
+      {pagination(safeStudentPage, matchingStudents.length, 15, setStudentPage)}
+      {matchingStudents.length > 0 ? (
         <div className="role-table-scroll">
           <table className="role-table">
             <thead>
@@ -456,7 +505,7 @@ export function BundleManagementPanel({ bundleId, onChanged, onDeleted }: {
               </tr>
             </thead>
             <tbody>
-              {sortedEnrollments.map((row) => {
+              {matchingStudents.slice((safeStudentPage - 1) * 15, safeStudentPage * 15).map((row) => {
                 const isPending = row.access_status === "PENDING_PAYMENT";
                 const isActive = row.access_status === "ACTIVE";
                 return (
@@ -568,8 +617,8 @@ export function BundleManagementPanel({ bundleId, onChanged, onDeleted }: {
         </div>
       ) : (
         <EmptyState
-          title="No students enrolled yet"
-          description="Grant access to students below or wait for students to enroll."
+          title={sortedEnrollments.length ? "No matching students" : "No students enrolled yet"}
+          description={sortedEnrollments.length ? "Change the name, email or forensic code search." : "Grant access to students below or wait for students to enroll."}
         />
       )}
 
@@ -620,7 +669,7 @@ export function BundleManagementPanel({ bundleId, onChanged, onDeleted }: {
       )}
     </Panel>
 
-    <Panel title="Publishing">
+    </div><div hidden={section !== "settings"}><Panel title="Publishing">
       <div className="bundle-publication-row">
         <span>
           <b>{data.bundle.status === "PUBLISHED" ? "Published" : "Draft"}</b>
@@ -643,9 +692,10 @@ export function BundleManagementPanel({ bundleId, onChanged, onDeleted }: {
         </button>
       </div>
     </Panel>
-    <Panel title="Delete bundle">
+    <details className="staff-danger-zone"><summary>Danger zone</summary><Panel title="Delete bundle">
       <p>Delete this bundle and its membership links. Original courses, weeks, questions and tests are preserved. Enrolments, their payment details and access grants are also permanently deleted.</p>
       <button type="button" className="pp-button secondary" disabled={busy} onClick={() => void deleteBundle()}><FiTrash2 /> Delete bundle permanently</button>
     </Panel>
+    </details></div>
   </section>;
 }

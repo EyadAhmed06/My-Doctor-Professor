@@ -10,7 +10,6 @@ import "./instructor-refinement.css";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  FiAward,
   FiBookOpen, FiLayers, FiCheckSquare, FiStar, FiClipboard, FiEdit3, FiFileText, FiCalendar,
   FiGrid,
   FiUsers,
@@ -20,7 +19,6 @@ import {
   FiBell,
   FiCheck,
   FiChevronDown,
-  FiHelpCircle,
   FiLogOut,
   FiMenu,
   FiSearch,
@@ -35,11 +33,8 @@ const CommandPalette = dynamic(() => import("./command-palette").then(module => 
 import { PageSkeleton } from "./async-state";
 import { useLocale } from "./locale-provider";
 import {
-  AchievementDrawer,
   MobileRoleDock,
-  PhaseFiveMilestones,
   WorkspaceBreadcrumbs,
-  WorkspaceHelpDrawer,
 } from "./phase-five-ux";
 
 import { useUx } from "./ux-provider";
@@ -47,6 +42,7 @@ import { useWorkspaceContinuity } from "./workspace-continuity";
 import "./content-protection.css";
 import "./admin-workspace-redesign.css";
 import "./student-experience.css";
+import "./staff-workspace.css";
 
 type NavItem = { label: string; href: string; Icon?: IconType };
 type NotificationPreview = {
@@ -109,23 +105,17 @@ function workspaceLabel(path: string, items: NavItem[]) {
   return "Workspace";
 }
 
-function isEditableTarget(target: EventTarget | null) {
-  return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement || (target instanceof HTMLElement && target.isContentEditable);
-}
-
 export function ProductShell({ children, search = "Search cases, topics, or concepts" }: { children: React.ReactNode; search?: string }) {
   const path = usePathname();
   const { scope: teachingScope } = useTeachingScope();
   const router = useRouter();
   const { translate, locale } = useLocale();
-  const { startNavigation, notify, confirm, achievements } = useUx();
+  const { startNavigation, notify, confirm } = useUx();
   const { user, loading, logout, request } = useAuth();
   const [open, setOpen] = useState(false);
   const [adminCollapsed, setAdminCollapsed] = useState(false);
   useEffect(() => { try { setAdminCollapsed(localStorage.getItem("mdp:admin-sidebar-collapsed") === "true"); } catch {} }, []);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(false);
-  const [achievementsOpen, setAchievementsOpen] = useState(false);
 
   const [profileOpen, setProfileOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -198,13 +188,7 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
     const shortcut = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); setPaletteOpen(value => !value); return; }
       if (event.key === "Escape" && practiceRef.current) practiceRef.current.open = false;
-      if (event.key !== "?" || event.metaKey || event.ctrlKey || event.altKey || isEditableTarget(event.target)) return;
-      event.preventDefault();
-      setHelpOpen(value => !value);
-      setAchievementsOpen(false);
 
-      setProfileOpen(false);
-      setNotificationsOpen(false);
     };
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
@@ -342,7 +326,7 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
 
   const teaching = user.role === "INSTRUCTOR" && (path.startsWith("/instructor") || path === "/bundles" || path === "/resources/upload");
   const admin = user.role === "SYSTEM_ADMIN";
-  return <div className={admin ? `product-app admin-workspace-shell ${adminCollapsed ? "admin-sidebar-collapsed" : ""}` : teaching ? "product-app instructor-teaching-shell" : user.role === "STUDENT" ? "product-app student-workspace-shell student-workspace-v2" : "product-app"}>
+  return <div className={admin ? `product-app admin-workspace-shell ${adminCollapsed ? "admin-sidebar-collapsed" : ""}` : user.role === "INSTRUCTOR" ? "product-app instructor-teaching-shell" : user.role === "STUDENT" ? "product-app student-workspace-shell student-workspace-v2" : "product-app"}>
     <a className="pp-skip-to-content" href="#workspace-main">{translate("Skip to main content")}</a>
     <header className="pp-topbar">
       <BrandLockup className="pp-brand" href={homeFor(user.role)} />
@@ -356,22 +340,18 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
           {nav.filter(item=>!["/dashboard","/bundles"].includes(item.href)&&!practicePaths.has(item.href)).map(item=><Link key={item.href} prefetch={false} href={item.href} aria-current={isNavActive(path,item.href)?"page":undefined} onClick={()=>setOpen(false)}>{translate(item.label)}</Link>)}
         </> : nav.map(item => <Link key={item.href} prefetch={true} aria-current={isNavActive(path, item.href) ? "page" : undefined} className={isNavActive(path, item.href) ? "active" : ""} href={user.role === "INSTRUCTOR" ? scopedTeachingHref(item.href, teachingScope) : item.href} onClick={() => { if (path !== item.href) startNavigation(); if (open) setOpen(false); }}>{item.Icon && <item.Icon aria-hidden="true" />}<span>{translate(item.label)}</span></Link>)}
         {user.role !== "STUDENT" && !nav.some(item => item.href === "/settings") && <Link href="/settings" onClick={()=>setOpen(false)}>{translate("Settings")}</Link>}
-        <div className="pp-mobile-tools" aria-label={translate("Workspace tools")}>
-          <button type="button" onClick={() => { setOpen(false); setHelpOpen(true); setAchievementsOpen(false);  }}>{translate("Help")}</button>
-        </div>
+
       </nav>
       <button className="pp-search-command" type="button" onClick={openPalette} aria-label={`${translate("Open command palette")}. ${translate(search)}`}><FiSearch /><span>{translate(search)}</span><kbd>⌘ K</kbd></button>
       <div className="pp-profile">
         <ThemeToggle compact iconOnly />
-        {user.role !== "STUDENT" && <button className="phase5-header-action" type="button" aria-label={translate("Open contextual help")} aria-expanded={helpOpen} onClick={() => { setHelpOpen(true); setAchievementsOpen(false);  setProfileOpen(false); setNotificationsOpen(false); }}><FiHelpCircle /></button>}
-        {user.role !== "STUDENT" && <button className="phase5-header-action" type="button" aria-label={locale === "ar" ? `${achievements.length} إنجازات مفتوحة` : `${achievements.length} unlocked achievements`} aria-expanded={achievementsOpen} onClick={() => { setAchievementsOpen(true); setHelpOpen(false);  setProfileOpen(false); setNotificationsOpen(false); }}><FiAward />{achievements.length > 0 && <i>{achievements.length > 99 ? "99+" : achievements.length}</i>}</button>}
         <div className="header-popover-anchor" ref={notificationsRef}>
-        <button className="phase5-header-action mobile-header-notifications" ref={notificationsButtonRef} aria-label={locale === "ar" ? `${unread} إشعارات غير مقروءة` : `${unread} unread notifications`} aria-expanded={notificationsOpen} aria-haspopup="dialog" onClick={() => { const next = !notificationsOpen; setNotificationsOpen(next); setProfileOpen(false); setHelpOpen(false); setAchievementsOpen(false);  if (next) void loadPreview(); }}><FiBell />{unread > 0 && <i>{unread > 99 ? "99+" : unread}</i>}</button>
+        <button className="phase5-header-action mobile-header-notifications" ref={notificationsButtonRef} aria-label={locale === "ar" ? `${unread} إشعارات غير مقروءة` : `${unread} unread notifications`} aria-expanded={notificationsOpen} aria-haspopup="dialog" onClick={() => { const next = !notificationsOpen; setNotificationsOpen(next); setProfileOpen(false);  if (next) void loadPreview(); }}><FiBell />{unread > 0 && <i>{unread > 99 ? "99+" : unread}</i>}</button>
           {notificationsOpen && <section className="header-popover notification-preview" role="dialog" aria-label={translate("Notifications")}><header><div><b>{translate("Notifications")}</b><small>{locale === "ar" ? `${unreadPreview} غير مقروء` : `${unreadPreview} unread`}</small></div><button type="button" disabled={!unread} onClick={()=>void markAllPreviewRead()}><FiCheck/>{translate("Mark all read")}</button><button type="button" aria-label={translate("Close notifications")} onClick={()=>{setNotificationsOpen(false);notificationsButtonRef.current?.focus();}}><FiX/></button></header>{previewLoading&&!preview.length?<PageSkeleton variant="list" label={translate("Loading notifications")}/>:preview.length?<div className="notification-preview-list">{preview.map(item=><article key={item.id} className={item.status==="UNREAD"?"unread":""}><button type="button" onClick={()=>void openNotification(item)}><b>{item.title}</b><p>{item.message}</p><small>{new Date(item.created_at).toLocaleString(locale==="ar"?"ar-EG":undefined)}</small></button><button type="button" data-phase5-confirmed="true" aria-label={`${translate("Delete notification")} ${item.title}`} onClick={()=>void deletePreview(item)}><FiX/></button></article>)}</div>:<p className="header-popover-empty">{translate("No notifications yet.")}</p>}{previewHasMore&&<footer><button type="button" disabled={previewLoading} onClick={()=>void loadPreview(previewPage+1)}>{translate(previewLoading?"Loading…":"Load more")}</button></footer>}</section>}
 
         </div>
         <div className="header-popover-anchor profile-menu-anchor" ref={profileRef}>
-          <button ref={profileButtonRef} className="profile-menu-trigger" type="button" aria-expanded={profileOpen} aria-haspopup="menu" onClick={() => { setProfileOpen(value => !value); setNotificationsOpen(false); setHelpOpen(false); setAchievementsOpen(false);  }}>{avatar}<span><b>{displayName}</b><small>{roleLabel}</small></span><FiChevronDown /></button>
+          <button ref={profileButtonRef} className="profile-menu-trigger" type="button" aria-expanded={profileOpen} aria-haspopup="menu" onClick={() => { setProfileOpen(value => !value); setNotificationsOpen(false);  }}>{avatar}<span><b>{displayName}</b><small>{roleLabel}</small></span><FiChevronDown /></button>
           {profileOpen && <div className="header-popover profile-menu" role="menu"><div className="profile-menu-summary">{avatar}<div><b>{displayName}</b><small>{user.email}</small></div></div><button type="button" role="menuitem" onClick={() => navigate("/settings")}><FiSettings /> {translate("Settings")}</button><div className="profile-theme-row"><span>{translate("Theme")}</span><ThemeToggle compact /></div><button className="danger" data-phase5-confirmed="true" type="button" role="menuitem" onClick={() => void confirmLogout()}><FiLogOut /> {translate("Log out")}</button></div>}
         </div>
       </div>
@@ -380,10 +360,7 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
     {teaching ? <TeachingContextBar /> : user.role !== "STUDENT" ? <WorkspaceBreadcrumbs path={path} role={user.role} /> : null}
 
     <div id="workspace-main" className="phase5-workspace-main" tabIndex={-1}>{children}</div>
-    <PhaseFiveMilestones path={path} role={user.role} />
     <MobileRoleDock path={path} role={user.role} />
-    <WorkspaceHelpDrawer path={path} role={user.role} open={helpOpen} onClose={() => setHelpOpen(false)} />
-    {user.role !== "STUDENT" && <AchievementDrawer open={achievementsOpen} onClose={() => setAchievementsOpen(false)} />}
     {paletteOpen && <CommandPalette open={paletteOpen} onOpen={openPalette} onClose={closePalette} role={user.role} />}
   </div>;
 }

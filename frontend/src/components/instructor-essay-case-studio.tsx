@@ -70,6 +70,7 @@ export function InstructorEssayCaseStudio() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [courseId, setCourseId] = useState("");
   useEffect(() => { if (ready && scope.course_id) setCourseId(scope.course_id); }, [ready, scope.course_id]);
+  const [activeWeekId, setActiveWeekId] = useState("");
   const [curriculum, setCurriculum] = useState<Curriculum | null>(null);
   const [form, setForm] = useState(empty);
   const [editing, setEditing] = useState(false);
@@ -229,14 +230,14 @@ export function InstructorEssayCaseStudio() {
 
   return (
     <ProductShell search="Search essay cases">
-      <main className="pp-page role-workspace">
+      <main className="pp-page role-workspace staff-essay-workspace">
         <div className="pp-title hero role-heading">
           <div>
             <small className="page-eyebrow">INSTRUCTOR · ESSAY CASE STUDIO</small>
             <h1>Essay cases</h1>
             <p>
-              Create, edit and reorder the case-based curriculum. Drag cases within or between
-              weeks, or use the movement buttons.
+              Create, edit and reorder cases one week at a time. Drag a case onto a week
+              or use its movement buttons.
             </p>
           </div>
           <div className="role-heading-actions">
@@ -260,12 +261,14 @@ export function InstructorEssayCaseStudio() {
           </select>
         </label>
 
+        <div className="staff-essay-layout"><nav className="staff-week-list" aria-label="Essay case weeks">{curriculum?.weeks.filter(week => !scope.week_id || week.id === scope.week_id).map(week => <button type="button" key={week.id} data-drop-target={Boolean(draggingId)} onDragOver={event => { if (draggingId && !moving) event.preventDefault(); }} onDrop={event => drop(event, week.id, week.cases.length)} aria-pressed={week.id === (curriculum.weeks.find(item => item.id === activeWeekId && (!scope.week_id || item.id === scope.week_id))?.id || curriculum.weeks.find(item => !scope.week_id || item.id === scope.week_id)?.id)} onClick={() => setActiveWeekId(week.id)}><b>Week {week.weekNumber}</b><span>{week.title}</span><small>{week.cases.length} cases</small></button>)}</nav>
         <div className={`instructor-case-weeks ${moving ? "is-moving" : ""}`}>
-          {curriculum?.weeks.map((week, weekIndex) => (!scope.week_id || week.id === scope.week_id) && (
+          {curriculum?.weeks.map((week, weekIndex) => week.id === (curriculum.weeks.find(item => item.id === activeWeekId && (!scope.week_id || item.id === scope.week_id))?.id || curriculum.weeks.find(item => !scope.week_id || item.id === scope.week_id)?.id) && (
             <Panel
               key={week.id}
               title={`Week ${week.weekNumber}${week.title ? ` · ${week.title}` : ""}`}
             >
+              {!week.cases.length && <p className="staff-empty-copy">No cases in this week. Add a case below or move one here using its movement controls.</p>}
               <div className="instructor-case-list">
                 {week.cases.map((item, itemIndex) => (
                   <div className="case-position" key={item.id}>
@@ -367,6 +370,7 @@ export function InstructorEssayCaseStudio() {
           ))}
         </div>
 
+        </div>
         {editing && (
           <div className="role-modal-backdrop">
             <section className="role-modal wide">
