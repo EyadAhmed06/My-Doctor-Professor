@@ -142,13 +142,20 @@ export function InstructorTeachingProvider({ children }: { children: React.React
     setDirectoryLoading(true);
     async function load() {
       try {
-        const first = await request<{ data: TeachingCourse[]; total_pages?: number }>("/academic/courses?limit=100");
+        const [courseResult, semesterResult] = await Promise.allSettled([
+          request<{ data: TeachingCourse[]; total_pages?: number }>("/academic/courses?limit=100"),
+          request<TeachingSemester[]>("/academic/semesters"),
+        ]);
+        if (courseResult.status === "rejected") throw courseResult.reason;
+        const first = courseResult.value;
+        if (!Array.isArray(first.data)) throw new Error("Unable to read the teaching directory. Please retry.");
+        // Course retrieval remains usable if the independent semester directory is unavailable.
+        const terms = semesterResult.status === "fulfilled" && Array.isArray(semesterResult.value) ? semesterResult.value : [];
         const rows = [...first.data];
         for (let page = 2; page <= (first.total_pages || 1); page++) {
           const next = await request<{ data: TeachingCourse[] }>(`/academic/courses?limit=100&page=${page}`);
           rows.push(...next.data);
         }
-        const terms = await request<TeachingSemester[]>("/academic/semesters");
         if (active) setDirectory({ owner, courses: rows, semesters: terms });
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : "Unable to load teaching context.");

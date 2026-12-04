@@ -7,6 +7,7 @@ import { scopedTeachingHref, teachingDestinations, useTeachingScope } from "./te
 import { TeachingContextBar } from "./teaching-context-bar";
 import "./instructor-workspace.css";
 import "./instructor-refinement.css";
+import "./connected-teaching.css";
 import "./instructor-navigation.css";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -345,7 +346,7 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
           {nav.filter(item=>!["/dashboard","/bundles"].includes(item.href)&&!practicePaths.has(item.href)).map(item=><Link key={item.href} prefetch={false} href={item.href} aria-current={isNavActive(path,item.href)?"page":undefined} onClick={()=>setOpen(false)}>{translate(item.label)}</Link>)}
         </> : user.role === "INSTRUCTOR" ? <>
           {nav.filter(item=>item.href==='/instructor'||item.href==='/instructor/courses').map(item=><Link key={item.href} prefetch={false} href={scopedTeachingHref(item.href,teachingScope)} aria-current={isNavActive(path,item.href)?'page':undefined} onClick={()=>{setOpen(false);if(path!==item.href)startNavigation();}}><span>{translate(item.label)}</span></Link>)}
-          <details className="instructor-content-menu" ref={contentRef}><summary className={[...instructorContentPaths].some(href=>isNavActive(path,href))?'active':''}><span>{translate('Teaching content')}</span><FiChevronDown/></summary><div>{nav.filter(item=>instructorContentPaths.has(item.href)).map(item=><Link key={item.href} prefetch={false} aria-current={isNavActive(path,item.href)?'page':undefined} href={scopedTeachingHref(item.href,teachingScope)} onClick={()=>{setOpen(false);if(contentRef.current)contentRef.current.open=false;startNavigation();}}>{item.Icon&&<item.Icon/>}<span>{translate(item.label)}</span></Link>)}</div></details>
+          <Link prefetch={false} href={scopedTeachingHref("/instructor/questions",teachingScope)} aria-current={[...instructorContentPaths].some(href=>isNavActive(path,href))?"page":undefined} onClick={()=>{setOpen(false);startNavigation();}}>{translate("Teaching content")}</Link>
           {nav.filter(item=>item.href==='/instructor/assessments'||item.href==='/bundles').map(item=><Link key={item.href} prefetch={false} href={scopedTeachingHref(item.href,teachingScope)} aria-current={isNavActive(path,item.href)?'page':undefined} onClick={()=>{setOpen(false);startNavigation();}}><span>{translate(item.label)}</span></Link>)}
         </> : nav.map(item => <Link key={item.href} prefetch={true} aria-current={isNavActive(path, item.href) ? "page" : undefined} className={isNavActive(path, item.href) ? "active" : ""} href={user.role === "INSTRUCTOR" ? scopedTeachingHref(item.href, teachingScope) : item.href} onClick={() => { if (path !== item.href) startNavigation(); if (open) setOpen(false); }}>{item.Icon && <item.Icon aria-hidden="true" />}<span>{translate(item.label)}</span></Link>)}
       </nav>

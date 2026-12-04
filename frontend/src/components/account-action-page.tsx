@@ -15,11 +15,13 @@ import {
 import { FiArrowLeft, FiCheck, FiClock, FiMail, FiRefreshCw, FiShield } from "react-icons/fi";
 import { Brand, Field, icons } from "./ui";
 import { AuthMotion, type AuthMotionVariant } from "./auth-motion";
+import { useAuthLink } from "./use-auth-link";
 import styles from "./account-action-page.module.css";
 
 type LayoutProps = { eyebrow:string; title:string; description:string; variant:AuthMotionVariant; children:ReactNode };
 
 function ActionLayout({eyebrow,title,description,variant,children}:LayoutProps){
+  const loginHref=useAuthLink("/login");
   return <main className={`${styles.page} auth-motion-page`} data-auth-motion-root>
     <AuthMotion variant={variant}/>
     <section className={`${styles.story} auth-motion-story`}>
@@ -38,7 +40,7 @@ function ActionLayout({eyebrow,title,description,variant,children}:LayoutProps){
     </section>
     <section className={`${styles.formSide} auth-motion-form`}>
       <div className={styles.card}>
-        <Link className={styles.back} href="/login"><FiArrowLeft/> Back to login</Link>
+        <Link className={styles.back} href={loginHref}><FiArrowLeft/> Back to login</Link>
         {children}
         <div className={styles.security}><FiShield/> Your account information is encrypted and protected.</div>
       </div>
@@ -59,7 +61,8 @@ export function ForgotPasswordPage(){
   const [email,setEmail]=useState(""); const [message,setMessage]=useState<string|null>(null);
   const [error,setError]=useState<string|null>(null); const [loading,setLoading]=useState(false);
   async function submit(event:FormEvent){event.preventDefault();setLoading(true);setError(null);setMessage(null);try{const result=await apiRequest<{message:string}>("/auth/password/otp/request",{method:"POST",body:{email:email.trim()}});setMessage(result.message);}catch(cause){setError(cause instanceof ApiError?cause.message:"Unable to send the reset code. Check your connection and try again.");}finally{setLoading(false);}}
-  const resetHref=`/reset-password?email=${encodeURIComponent(email.trim())}`;
+  const recovery=useAuthLink("/reset-password");
+  const resetHref=`${recovery}${recovery.includes("?")?"&":"?"}email=${encodeURIComponent(email.trim())}`;
   return <ActionLayout variant="forgot" eyebrow="ACCOUNT RECOVERY" title="Forgot your password?" description="We will verify your inbox with a one-time code, then help you create a new password.">
     <div className={styles.heading}><span className={styles.step}>1</span><div><h2>Recover your account</h2><p>Enter the email associated with your account. We will send you a secure 6-digit reset code.</p></div></div>
     {message?<div className={styles.complete}><span><FiMail/></span><h2>Check your inbox</h2><p>We sent a 6-digit recovery code to <b>{email}</b>. It expires in 10 minutes.</p><Notice message={message} error={null}/><Link className={`primary-button ${styles.submit}`} href={resetHref}>Enter recovery code <icons.Arrow/></Link><button className={styles.secondaryButton} onClick={()=>setMessage(null)}>Use another email</button></div>:
@@ -68,6 +71,7 @@ export function ForgotPasswordPage(){
 }
 
 export function VerifyEmailPage(){
+  const loginHref=useAuthLink("/login");
   const search=useSearchParams();
   const email=(search.get("email")||"").trim();
   const [digits,setDigits]=useState<string[]>(()=>Array(6).fill(""));
@@ -137,7 +141,7 @@ export function VerifyEmailPage(){
 
   return <ActionLayout variant="verify" eyebrow="EMAIL VERIFICATION" title={verified?"You are verified.":"One final step."} description={verified?"Your account is active and ready for your learning journey.":"Enter the one-time code we sent to your inbox to activate your account."}>
     <div className={styles.heading}><span className={styles.step}>{verified?<FiCheck/>:"2"}</span><div><h2>{verified?"Email verified":"Enter your verification code"}</h2><p>{email?<>We sent a 6-digit code to <b>{email}</b>.</>:<>Return to registration so we know which account to verify.</>}</p></div></div>
-    {verified?<div className={styles.complete}><span><FiCheck/></span><h2>All set</h2><p>Your email is confirmed and your account is now active.</p><Notice message={message} error={null}/><Link className={`primary-button ${styles.submit}`} href="/login">Continue to login <icons.Arrow/></Link></div>:
+    {verified?<div className={styles.complete}><span><FiCheck/></span><h2>All set</h2><p>Your email is confirmed and your account is now active.</p><Notice message={message} error={null}/><Link className={`primary-button ${styles.submit}`} href={loginHref}>Continue to login <icons.Arrow/></Link></div>:
     email?<form className={styles.otpForm} onSubmit={submit} noValidate>
       <div className={styles.otpPanel}>
         <span className={styles.otpLabel}>6-DIGIT CODE</span>
@@ -171,6 +175,7 @@ export function VerifyEmailPage(){
 }
 
 export function ResetPasswordPage(){
+  const loginHref=useAuthLink("/login");
   const search=useSearchParams();
   const email=(search.get("email")||"").trim();
   const legacyToken=search.get("token")||"";
@@ -260,7 +265,7 @@ export function ResetPasswordPage(){
 
   return <ActionLayout variant="reset" eyebrow="ACCOUNT RECOVERY" title={title} description={description}>
     <div className={styles.heading}><span className={styles.step}>{message?<FiCheck/>:resetToken?"3":"2"}</span><div><h2>{message?"Password updated":resetToken?"Choose a new password":"Enter your recovery code"}</h2><p>{message?"Your other sessions were signed out to protect your account.":resetToken?"Your email is verified for this recovery session. Complete every requirement below.":email?<>We sent a 6-digit reset code to <b>{email}</b>.</>:"Request a new reset code so we know which account to recover."}</p></div></div>
-    {message?<div className={styles.complete}><span><FiCheck/></span><Notice message={message} error={null}/><Link className={`primary-button ${styles.submit}`} href="/login">Log in with new password <icons.Arrow/></Link></div>:
+    {message?<div className={styles.complete}><span><FiCheck/></span><Notice message={message} error={null}/><Link className={`primary-button ${styles.submit}`} href={loginHref}>Log in with new password <icons.Arrow/></Link></div>:
     resetToken?<form className={styles.form} onSubmit={submitPassword}><Notice message={notice} error={null}/><Field label="New password" icon={icons.Lock} placeholder="Create a secure password" type="password" value={password} onChange={e=>setPassword(e.target.value)} required minLength={8} autoComplete="new-password"/><Field label="Confirm password" icon={icons.Lock} placeholder="Repeat your password" type="password" value={confirm} onChange={e=>setConfirm(e.target.value)} required minLength={8} autoComplete="new-password"/><div className={styles.requirements}><Check ok={checks.length}>At least 8 characters</Check><Check ok={checks.upper&&checks.lower}>Uppercase and lowercase letters</Check><Check ok={checks.number}>At least one number</Check><Check ok={checks.match}>Passwords match</Check></div><SubmitButton loading={loading} label="Reset password"/><Notice message={null} error={error}/></form>:
     email?<form className={styles.otpForm} onSubmit={verifyCode} noValidate>
       <div className={styles.otpPanel}>

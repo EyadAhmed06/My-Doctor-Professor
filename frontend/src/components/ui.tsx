@@ -38,9 +38,9 @@ export function Field({label,icon:Icon,placeholder,type="text",select=false,name
   </label>;
 }
 
-export function SubmitForm({children,className="",buttonText,afterSubmit,onSubmit,loading=false,error}:{
+export function SubmitForm({children,className="",buttonText,afterSubmit,onSubmit,loading=false,error,pendingText="Please wait…"}:{
   children:ReactNode; className?:string; buttonText:string; afterSubmit?:string;
-  onSubmit?:(event:FormEvent<HTMLFormElement>)=>void|Promise<void>; loading?:boolean; error?:string|null;
+  onSubmit?:(event:FormEvent<HTMLFormElement>)=>void|Promise<void>; loading?:boolean; error?:string|null; pendingText?:string;
 }) {
   const [done,setDone]=useState(false);
   async function submit(e:FormEvent<HTMLFormElement>){
@@ -50,7 +50,7 @@ export function SubmitForm({children,className="",buttonText,afterSubmit,onSubmi
     else setDone(true);
   }
   return <form className={className} onSubmit={submit}>{children}
-    <button className="primary-button" type="submit" disabled={loading}><span>{loading?"Please wait…":done?"Ready to continue":buttonText}</span><FiArrowRight/></button>
+    <button className="primary-button" type="submit" disabled={loading} aria-busy={loading}><span>{loading?pendingText:done?"Ready to continue":buttonText}</span><FiArrowRight/></button>
     {error && <p className="form-error" role="alert">{error}</p>}
     {done && afterSubmit && <p className="form-success">{afterSubmit}</p>}
   </form>;

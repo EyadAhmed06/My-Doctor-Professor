@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { TeachingIdentity } from "./teaching-identity";
 import { ResourceUploadPage } from "./resource-upload-page";
 import "./instructor-refinement.css";
+import "./connected-teaching.css";
 import { useCallback, useEffect, useState } from "react";
 import {
   FiArrowLeft, FiArrowRight, FiBox, FiCalendar, FiCheckSquare,
@@ -201,7 +202,7 @@ export function InstructorTeachingWorkspace({ bundlesMode = false }: { bundlesMo
         {visibleCourses.map(item => <button className="teaching-course-object" key={item.id} onClick={() => chooseCourse(item)}><TeachingIdentity name={item.courseName} /><strong>{item.courseName}</strong><small>{item.courseCode}<span className="teaching-card-semester">Semester {item.semester?.semesterNumber ?? semesters.find(value => value.id === item.semesterId)?.semesterNumber ?? "—"}</span></small><span>Explore curriculum <FiArrowRight /></span></button>)}
         {!visibleCourses.length && !loading && <EmptyState title={needle ? "No courses match" : "No courses in this scope"} description="Choose another semester, clear the search, or create a course." />}
       </section>
-      <nav className="teaching-content-identities teaching-global-library" aria-label="Teaching library">{teachingDestinations.filter(item => !["workspace", "curriculum"].includes(item.key)).map(({ key, label, href, Icon }) => <Link className="teaching-identity" key={key} href={scopeHref(href)}><Icon /><strong>{label}</strong></Link>)}</nav>
+      <nav className="teaching-content-identities teaching-global-library" aria-label="Teaching library">{teachingDestinations.filter(item => !["workspace", "curriculum"].includes(item.key)).map(({ key, label, href, Icon }) => <Link className="teaching-identity" key={key} href={scopeHref(href)}><Icon /><strong>{key === "questions" ? "Question bank" : label}</strong></Link>)}</nav>
     </> : loading && !course ? <PageSkeleton variant="workspace" label="Loading course relationships" /> : course ? <>
       <div className="teaching-course-context"><button className="teaching-quiet-button" onClick={() => updateScope({ course_id: "" })}><FiArrowLeft /> Courses</button><span>{course.courseCode}</span>
         <details className="teaching-object-menu"><summary><FiMoreHorizontal /><span>Course actions</span></summary><div><ContentRecordActions kind="course" name={course.courseName} nameField="course_name" description={course.description || null} endpoint={`/academic/courses/${course.id}`} afterChange={removed => { if (removed) updateScope({ course_id: "" }); refresh(); return Promise.resolve(); }} removable /></div></details>

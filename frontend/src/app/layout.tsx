@@ -9,7 +9,6 @@ import { AuthProvider } from "@/components/auth-provider";
 import { BundleQuizAvailabilityGuard } from "@/components/bundle-quiz-availability-guard";
 import { GlobalKeyboardShortcuts } from "@/components/global-keyboard-shortcuts";
 import { LocaleProvider } from "@/components/locale-provider";
-import { PublicThemeAccess } from "@/components/public-theme-access";
 import { InstructorTeachingProvider } from "@/components/teaching-scope";
 import { UxProvider } from "@/components/ux-provider";
 import "@/components/interaction-foundations.css";
@@ -69,6 +68,6 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="en" suppressHydrationWarning>
     <head><Script src="/preference-bootstrap.js" strategy="beforeInteractive" /></head>
-    <body><LocaleProvider><AppThemeProvider><PublicThemeAccess /><AuthProvider><UxProvider><GlobalKeyboardShortcuts /><BundleQuizAvailabilityGuard /><InstructorTeachingProvider>{children}</InstructorTeachingProvider></UxProvider></AuthProvider></AppThemeProvider></LocaleProvider></body>
+    <body><LocaleProvider><AppThemeProvider><AuthProvider><UxProvider><GlobalKeyboardShortcuts /><BundleQuizAvailabilityGuard /><InstructorTeachingProvider>{children}</InstructorTeachingProvider></UxProvider></AuthProvider></AppThemeProvider></LocaleProvider></body>
   </html>;
 }

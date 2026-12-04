@@ -169,11 +169,12 @@ const initialQuestionForm = {
 };
 
 export function QuestionBankPage({ admin = false }: { admin?: boolean }) {
-  const { scope: teachingScope, ready: teachingReady, updateScope } = useTeachingScope();
+  const { scope: teachingScope, ready: teachingReady, courses: teachingCourses, updateScope } = useTeachingScope();
   const { user, request } = useAuth();
   const { notify } = useUx();
   const [questions, setQuestions] = useState<Question[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
+  useEffect(() => { if (!admin) setCourses(teachingCourses.map(({ id, courseCode, courseName }) => ({ id, courseCode, courseName }))); }, [admin, teachingCourses]);
   const [courseDetail, setCourseDetail] = useState<Course | null>(null);
   const [search, setSearch] = useState("");
   const [difficulty, setDifficulty] = useState("");
@@ -457,26 +458,27 @@ export function QuestionBankPage({ admin = false }: { admin?: boolean }) {
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState(initialQuestionForm);
   const load = useCallback(async () => {
-    if (!user || user.role === "STUDENT") return;
+    if (!user || user.role === "STUDENT" || (!admin && !teachingReady)) return;
     setLoading(true);
+    setError(null);
     const version = ++loadVersion.current;
     const query = questionQuery(page);
     try {
       const [questionData, courseData] = await Promise.all([
         request<PageResponse<Question>>(`/questions?${query}`),
-        request<PageResponse<Course>>("/academic/courses?limit=100"),
+        admin ? request<PageResponse<Course>>("/academic/courses?limit=100") : Promise.resolve(null),
       ]);
       if (version !== loadVersion.current) return;
       setQuestions(questionData.data);
       setTotal(questionData.total || questionData.data.length);
       if (page > Math.max(1, questionData.total_pages || 1)) setPage(Math.max(1, questionData.total_pages || 1));
-      setCourses(courseData.data);
+      if (courseData) setCourses(courseData.data);
     } catch (cause) {
       if (version === loadVersion.current) setError(cause instanceof Error ? cause.message : "Unable to load question bank.");
     } finally {
       if (version === loadVersion.current) setLoading(false);
     }
-  }, [page, questionQuery, request, user]);
+  }, [page, questionQuery, request, user, admin, teachingReady]);
 
   useEffect(() => { const timer = window.setTimeout(() => void load(), 180); return () => window.clearTimeout(timer); }, [load]);
 

@@ -120,6 +120,7 @@ async function openInspection(page: Page, inspection = inspectionBody(), upload:
     if (path === '/auth/me') return { body: user };
     if (path === '/notifications/unread/count') return { body: { count: 0 } };
     if (path === '/notifications') return { body: { data: [] } };
+    if (path === '/academic/semesters') return { body: [] };
     if (path === '/academic/courses') return { body: { data: [{ id: course.id, courseCode: course.courseCode, courseName: course.courseName }] } };
     if (path === `/academic/courses/${course.id}`) return { body: course };
     if (path === '/questions/imports/inspect' && method === 'POST') return { body: inspection };
@@ -655,10 +656,14 @@ test('workbench shows the editor without a wizard, keeps explanations optional, 
 test('instructor navigation groups teaching tools and preserves the selected course',async({page})=>{
  await openInspection(page);const nav=page.getByRole('navigation',{name:'Primary navigation'});const menu=page.getByRole('button',{name:'Open menu',exact:true});if(await menu.isVisible())await menu.click();
  if(!await menu.isVisible()){const boxes=await nav.locator(':scope > a, :scope > details').evaluateAll(items=>items.map(item=>{const r=item.getBoundingClientRect();return {x:r.x,right:r.right,width:r.width};}));expect(boxes).toHaveLength(5);for(let i=1;i<boxes.length;i++)expect(boxes[i].x).toBeGreaterThanOrEqual(boxes[i-1].right-1);}
- const summary=nav.locator('.instructor-content-menu > summary');await summary.click();
- for(const name of ['MCQs & essays','Essay cases','Flashcards','Resources'])await expect(nav.getByRole('link',{name,exact:true})).toBeVisible();
- await expect(nav.getByRole('link',{name:'MCQs & essays',exact:true})).toHaveAttribute('aria-current','page');
- await page.keyboard.press('Escape');await expect(page.locator('#product-navigation .instructor-content-menu')).not.toHaveAttribute('open','');
+ await expect(nav.getByRole('link',{name:'Teaching content',exact:true})).toHaveAttribute('aria-current','page');
+ const closeMenu=page.getByRole('button',{name:'Close menu',exact:true});if(await closeMenu.isVisible())await closeMenu.click();
+ const types=page.getByRole('navigation',{name:'Teaching content types'});
+ for(const name of ['Question bank','Essay cases','Flashcards','Resources'])await expect(types.getByRole('link',{name,exact:true})).toBeVisible();
+ await expect(types.getByRole('link',{name:'Question bank',exact:true})).toHaveAttribute('aria-current','page');
+ await page.locator('.journey-context-switcher > summary').click();
+ await expect(page.getByRole('combobox',{name:'Week scope',exact:true})).toBeVisible();
+ await page.keyboard.press('Escape');await expect(page.locator('.journey-context-switcher')).not.toHaveAttribute('open','');
 });
 
 

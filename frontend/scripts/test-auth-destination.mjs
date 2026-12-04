@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import ts from 'typescript';
+const {outputText}=ts.transpileModule(readFileSync('src/lib/auth-destination.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.ES2022,target:ts.ScriptTarget.ES2022}});
+const {safeAuthDestination,authDestination,authLink}=await import('data:text/javascript;base64,'+Buffer.from(outputText).toString('base64'));
+for(const value of [null,undefined,'','https://evil.example','//evil.example','/\\evil.example','javascript:alert(1)','/login','/register?next=/dashboard','/verify-email','/forgot-password','/reset-password','/\n/evil.example'])assert.equal(safeAuthDestination(value),null,String(value));
+for(const value of ['/dashboard','/bundles?stage=2&semester=3','/instructor/questions?course_id=course-1#editor'])assert.equal(safeAuthDestination(value),value);
+assert.equal(authDestination('INSTRUCTOR'),'/instructor');assert.equal(authDestination('SYSTEM_ADMIN'),'/admin');assert.equal(authDestination('STUDENT'),'/dashboard');
+globalThis.window={location:{search:'?next=%2Fbundles%3Fsemester%3D3&semester=3'}};
+assert.equal(authDestination('STUDENT'),'/bundles?semester=3');
+assert.equal(authLink('/register'),'/register?next=%2Fbundles%3Fsemester%3D3&semester=3');
+window.location.search='?next=%2Fbundles%3Fsemester%3D6';assert.equal(authLink('/register'),'/register?next=%2Fbundles%3Fsemester%3D6&semester=6');
+window.location.search='?next=https%3A%2F%2Fevil.example&semester=99';assert.equal(authLink('/login'),'/login');assert.equal(authDestination('INSTRUCTOR'),'/instructor');
+console.log('Auth continuity: local return paths, external redirect rejection, role fallback and semester handoff passed.');
