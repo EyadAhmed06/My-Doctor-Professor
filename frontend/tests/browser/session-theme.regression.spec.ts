@@ -56,7 +56,7 @@ test('returning authenticated user sees continue actions on Home without logging
 
   await page.goto('/');
   await expect(page.getByRole('link', { name: /Continue learning/i })).toBeVisible();
-  await expect.poll(() => page.getByRole('link', { name: /Open dashboard/i }).count()).toBeGreaterThan(0);
+  await expect.poll(() => page.getByRole('link', { name: /Open workspace/i }).count()).toBeGreaterThan(0);
   await expect.poll(() => page.getByText(/Signed in as Eyad/i).count()).toBeGreaterThan(0);
   await expect(page.getByRole('link', { name: /^Log in$/i })).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => localStorage.getItem('mdp_access_token'))).toBeNull();
@@ -103,4 +103,97 @@ test('returning browser restores access through refresh endpoint without a JS re
   await expect.poll(() => page.evaluate(() => localStorage.getItem('mdp_access_token'))).toBeNull();
   await expect.poll(() => page.evaluate(() => localStorage.getItem('mdp_refresh_token'))).toBeNull();
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('mdp_refresh_token'))).toBeNull();
+});
+async function signedOutJourney(page: import('@playwright/test').Page) {
+  await page.addInitScript(()=>{if(!localStorage.getItem('mdp-theme'))localStorage.setItem('mdp-theme','dark');});
+  await page.route('**/api/v1/**', async route => {
+    const path=endpointOf(route.request().url());
+    const headers={...corsHeaders,'access-control-allow-origin':new URL(page.url()==='about:blank'?'http://127.0.0.1:3001':page.url()).origin};
+    if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+    if(path==='/auth/google/config')return route.fulfill({status:200,headers,json:{enabled:false,client_id:null}});
+    return route.fulfill({status:401,headers,json:{message:'Signed out'}});
+  });
+}
+
+test('semester discovery carries a selected destination into account creation',async({page})=>{
+  await signedOutJourney(page);await page.goto('/');
+  await page.getByRole('button',{name:'Year 3',exact:true}).click();
+  await page.getByRole('button',{name:'Semester 6',exact:true}).click();
+  const create=page.getByRole('link',{name:'Create account',exact:true});
+  const href=await create.getAttribute('href');const params=new URL(href!,'http://127.0.0.1:3001').searchParams;
+  expect(params.get('semester')).toBe('6');expect(params.get('next')).toBe('/bundles?stage=3&semester=6');
+  await page.screenshot({path:test.info().outputPath('journey-home.png'),fullPage:true});
+  await create.click();await expect(page.getByRole('heading',{name:'Build your study space'})).toBeVisible();
+  await expect(page.locator('.journey-profile-preview')).toContainText('Semester 6');
+  await expect(page.locator('.auth-first-load,.home-first-load')).toHaveCount(0);
+  await expect(page.getByLabel('Full name')).toBeEditable();
+});
+
+test('signup preserves credentials, phone and semester when navigating between steps',async({page})=>{
+  await signedOutJourney(page);await page.goto('/register?semester=3&next=%2Fbundles%3Fsemester%3D3');
+  await page.getByLabel('Full name',{exact:true}).fill('Test Learner');
+  await page.getByLabel('Email address',{exact:true}).fill('learner@example.test');
+  await page.getByLabel('Password',{exact:true}).fill('StudyPass123');
+  await page.getByLabel('Confirm password',{exact:true}).fill('StudyPass123');
+  await page.getByRole('button',{name:'Continue',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Make it yours, Test.'})).toBeFocused();
+  await page.getByRole('textbox',{name:'Local phone number'}).fill('01012345678');
+  await page.getByRole('radio',{name:'Semester 4',exact:true}).check();
+  await page.getByRole('button',{name:'Back',exact:true}).click();
+  await expect(page.getByLabel('Password',{exact:true})).toHaveValue('StudyPass123');
+  await page.getByRole('button',{name:'Continue',exact:true}).click();
+  await expect(page.getByRole('textbox',{name:'Local phone number'})).toHaveValue('01012345678');
+  await expect(page.getByRole('radio',{name:'Semester 4',exact:true})).toBeChecked();
+  await expect(page.getByRole('textbox',{name:'Local phone number'})).toHaveAttribute('required','');
+  await page.screenshot({path:test.info().outputPath('journey-register-profile.png'),fullPage:true});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
+
+test('Google onboarding still requires phone and semester without another password step',async({page})=>{
+  await signedOutJourney(page);
+  await page.addInitScript(()=>sessionStorage.setItem('mdp_google_onboarding',JSON.stringify({requires_onboarding:true,onboarding_token:'local-test-onboarding',profile:{full_name:'Google Learner',email:'google@example.test',picture:null}})));
+  await page.goto('/register?provider=google&semester=5');
+  await expect(page.getByRole('heading',{name:'Make it yours, Google.'})).toBeVisible();
+  await expect(page.getByRole('textbox',{name:'Local phone number'})).toHaveAttribute('required','');
+  await expect(page.getByRole('radio',{name:'Semester 5',exact:true})).toBeChecked();
+  await expect(page.getByLabel('Password',{exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Create account',exact:true})).toBeVisible();
+});
+
+
+test('login is immediately usable and preserves input after a rejected sign-in',async({page})=>{
+  await signedOutJourney(page);await page.goto('/login?next=%2Fbundles%3Fsemester%3D3&semester=3');
+  await page.getByLabel('Email address',{exact:true}).fill('learner@example.test');
+  await page.getByLabel('Password',{exact:true}).fill('TestPassword123');
+  await page.getByRole('button',{name:'Show password',exact:true}).click();
+  await expect(page.getByLabel('Password',{exact:true})).toHaveAttribute('type','text');
+  await page.getByRole('button',{name:'Hide password',exact:true}).click();
+  await page.getByRole('button',{name:'Log in',exact:true}).click();
+  await expect(page.locator('.journey-form .form-error')).toContainText('Signed out');
+  await expect(page.getByLabel('Email address',{exact:true})).toHaveValue('learner@example.test');
+  await expect(page.getByLabel('Password',{exact:true})).toHaveValue('TestPassword123');
+  await expect(page.getByRole('link',{name:'Create an account',exact:true})).toHaveAttribute('href','/register?next=%2Fbundles%3Fsemester%3D3&semester=3');
+  await page.screenshot({path:test.info().outputPath('journey-login-error.png'),fullPage:true});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
+
+test('public auth supports light theme and reduced motion without console exceptions',async({page})=>{
+  const exceptions:string[]=[];const consoleErrors:string[]=[];
+  page.on('pageerror',error=>exceptions.push(error.message));
+  page.on('console',message=>{if(message.type()==='error')consoleErrors.push(message.text());});
+  await signedOutJourney(page);await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/login');await expect(page.getByLabel('Email address',{exact:true})).toBeEditable();
+  await expect(page.locator('.auth-first-load')).toHaveCount(0);
+  await expect(page.locator('.journey-login-form')).toHaveCSS('animation-name','none');
+  await page.screenshot({path:test.info().outputPath('journey-login.png'),fullPage:true});
+  await page.goto('/forgot-password?next=%2Fbundles%3Fsemester%3D3');
+  await expect(page.getByRole('heading',{name:'Recover your account'})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Back to login'})).toHaveAttribute('href','/login?next=%2Fbundles%3Fsemester%3D3&semester=3');
+  await page.screenshot({path:test.info().outputPath('journey-recovery.png'),fullPage:true});
+  await page.evaluate(()=>localStorage.setItem('mdp-theme','light'));await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await page.screenshot({path:test.info().outputPath('journey-recovery-light.png'),fullPage:true});
+  await test.info().attach('browser-console-review',{body:JSON.stringify({exceptions,consoleErrors},null,2),contentType:'application/json'});
+  expect(exceptions).toEqual([]);
 });

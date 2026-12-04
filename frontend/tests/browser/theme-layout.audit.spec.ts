@@ -271,25 +271,27 @@ test('assessment question cards keep their number, copy, and controls separated 
 test('instructor identities open a lecture and preserve context across content tools', async ({ page }) => {
   await installApi(page, 'INSTRUCTOR', 'dark');
   await page.goto('/instructor/courses');
+  await expect(page.getByRole('navigation',{name:'Teaching library'})).toBeVisible();
+  const clearance=await page.locator('.teaching-global-library').evaluate(element=>{
+    const workspace=element.closest('main')!;const links=element.querySelectorAll('a');
+    return workspace.getBoundingClientRect().bottom-links[links.length-1].getBoundingClientRect().bottom;
+  });
+  expect(clearance).toBeGreaterThanOrEqual(23);
+  await page.screenshot({path:test.info().outputPath('instructor-directory.png'),fullPage:true});
   await page.getByRole('button', { name: /Cardiovascular Medicine.*Explore curriculum/ }).click();
   await page.getByRole('button', { name: /Week 1.*Cardiac foundations/ }).click();
   await page.getByRole('button', { name: 'Cardiac cycle Published', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Lecture workspace' })).toBeVisible();
-  if ((page.viewportSize()?.width || 0) >= 1181) {
-    const primary = page.getByRole('navigation', { name: 'Primary navigation' });
-    await primary.locator('.instructor-content-menu > summary').click();
-    for (const name of ['MCQs & essays', 'Essay cases', 'Flashcards', 'Resources']) {
-      const link = primary.getByRole('link', { name, exact: true });
-      await expect(link).toBeVisible();
-      expect(new URL(await link.getAttribute('href') || '', 'http://127.0.0.1:3001').searchParams.get('course_id')).toBe('course-1');
-    }
-    await page.keyboard.press('Escape');
-    await expect(primary.locator('.instructor-content-menu')).not.toHaveAttribute('open', '');
+  const types=page.getByRole('navigation',{name:'Teaching content types'});
+  for(const name of ['Question bank','Essay cases','Flashcards','Resources']){
+    const link=types.getByRole('link',{name,exact:true});await expect(link).toBeVisible();
+    expect(new URL(await link.getAttribute('href')||'', 'http://127.0.0.1:3001').searchParams.get('course_id')).toBe('course-1');
   }
   await expectNoHorizontalOverflow(page);
   if (test.info().project.name === 'chromium-desktop') await page.screenshot({ path: test.info().outputPath('instructor-connected-desktop.png'), fullPage: true });
   await page.getByRole('navigation', { name: 'Related teaching content' }).getByRole('link', { name: /MCQs & essays/ }).click();
   await expect(page.getByRole('heading', { name: 'Question bank', exact: true })).toBeVisible();
+  await page.screenshot({path:test.info().outputPath('instructor-content.png'),fullPage:true});
   await expect(page.getByRole('combobox', { name: 'Course', exact: true }).first()).toHaveValue('course-1');
   await expect(page.getByRole('combobox', { name: 'Lecture', exact: true }).first()).toHaveValue('lecture-1');
   await page.locator('.teaching-context-bar .teaching-return').click();
@@ -492,7 +494,7 @@ test('academic creation dialog traps keyboard focus and restores its trigger', a
   await expect(trigger).toBeFocused();
 });
 
-test('instructor directory ends at its library and uses compact student-style navigation', async ({ page }) => {
+test('instructor directory keeps bottom clearance and compact student-style navigation', async ({ page }) => {
   await installApi(page, 'INSTRUCTOR', 'dark');
   await page.route('**/academic/courses?*', route => route.fulfill({ json: { data: Array.from({ length: 12 }, (_, i) => ({ ...course, id: `course-${i + 1}`, courseName: `${['Cardiovascular Medicine', 'Anatomy', 'Neurology', 'Histology'][i % 4]} ${i + 1}` })), total: 12 } }));
   await page.goto('/instructor/courses');
@@ -501,7 +503,8 @@ test('instructor directory ends at its library and uses compact student-style na
   await expect(library.getByRole('link')).toHaveCount(6);
   await library.scrollIntoViewIfNeeded();
   const bottomGap = await library.evaluate(node => document.documentElement.scrollHeight - (node.getBoundingClientRect().bottom + scrollY));
-  expect(bottomGap).toBeLessThanOrEqual(2);
+  expect(bottomGap).toBeGreaterThanOrEqual(23);
+  expect(bottomGap).toBeLessThanOrEqual(40);
   await expectNoHorizontalOverflow(page);
   if ((page.viewportSize()?.width || 0) <= 760) {
     await expect(page.locator('.pp-topbar')).toHaveCSS('height', '70px');
@@ -523,6 +526,13 @@ test('instructor directory ends at its library and uses compact student-style na
 test('lecture resources open in place and keep the selected teaching destination', async ({ page }) => {
   await installApi(page, 'INSTRUCTOR', 'dark');
   await page.goto('/instructor/courses');
+  await expect(page.getByRole('navigation',{name:'Teaching library'})).toBeVisible();
+  const clearance=await page.locator('.teaching-global-library').evaluate(element=>{
+    const workspace=element.closest('main')!;const links=element.querySelectorAll('a');
+    return workspace.getBoundingClientRect().bottom-links[links.length-1].getBoundingClientRect().bottom;
+  });
+  expect(clearance).toBeGreaterThanOrEqual(23);
+  await page.screenshot({path:test.info().outputPath('instructor-directory.png'),fullPage:true});
   await page.getByRole('button', { name: /Cardiovascular Medicine.*Explore curriculum/ }).click();
   await page.getByRole('button', { name: /Week 1.*Cardiac foundations/ }).click();
   await page.getByRole('button', { name: 'Cardiac cycle Published', exact: true }).click();
