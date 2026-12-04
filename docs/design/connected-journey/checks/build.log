@@ -1,0 +1,77 @@
+▲ Next.js 16.4.3 (webpack)
+✓ Running next.config.ts took 105ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 6.3s
+  Running TypeScript ...
+  Finished TypeScript in 3.6s ...
+  Collecting page data using 8 workers ...
+  Generating static pages using 8 workers (0/64) ...
+  Generating static pages using 8 workers (16/64) 
+  Generating static pages using 8 workers (32/64) 
+  Generating static pages using 8 workers (48/64) 
+✓ Generating static pages using 8 workers (64/64) in 795ms
+  Finalizing page optimization ...
+  Collecting build traces ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /admin
+├ ○ /admin/academics
+├ ○ /admin/assessments
+├ ○ /admin/audit
+├ ○ /admin/flashcards
+├ ○ /admin/questions
+├ ○ /admin/questions/import
+├ ○ /admin/questions/import-essay
+├ ○ /admin/users
+├ ○ /analytics
+├ ○ /anatomy
+├ ƒ /anatomy/[region]
+├ ○ /assessments
+├ ○ /bundles
+├ ○ /dashboard
+├ ○ /essay-practice
+├ ○ /essay-practice/session
+├ ○ /flashcards
+├ ○ /forgot-password
+├ ƒ /guidelines
+├ ○ /instructor
+├ ○ /instructor/assessments
+├ ○ /instructor/courses
+├ ○ /instructor/essay-cases
+├ ○ /instructor/flashcards
+├ ○ /instructor/questions
+├ ○ /instructor/questions/import
+├ ○ /instructor/questions/import-essay
+├ ○ /instructor/quizzes
+├ ƒ /learn
+├ ○ /licenses
+├ ○ /login
+├ ƒ /mock-exam/session
+├ ○ /notebook
+├ ○ /notebook/new
+├ ○ /notebook/pearl
+├ ○ /notifications
+├ ○ /past-exams
+├ ○ /privacy
+├ ○ /register
+├ ○ /reset-password
+├ ○ /resources/upload
+├ ○ /rounds
+├ ○ /rounds/case-14-02/reasoning
+├ ○ /settings
+├ ○ /shortcuts
+├ ○ /studio
+├ ○ /study-plan
+├ ○ /study-plan/calendar
+├ ○ /study-plan/settings
+├ ○ /subscription
+├ ○ /terms
+└ ○ /verify-email
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
