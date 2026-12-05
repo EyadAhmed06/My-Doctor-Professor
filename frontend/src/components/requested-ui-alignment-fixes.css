@@ -59,7 +59,7 @@ html.dark .reference-register .registration-story .brand-words strong {
   border-radius: 999px !important;
   background: #3b82f6 !important;
   color: #fff !important;
-  font: 800 9px/17px Arial, sans-serif !important;
+  font: 800 14px/17px Arial, sans-serif !important;
   text-align: center !important;
   box-shadow: 0 0 0 2px var(--p-bg) !important;
 }
@@ -99,7 +99,7 @@ html.dark .reference-register .registration-story .brand-words strong {
     padding-inline: clamp(7px, 0.75vw, 14px) !important;
     display: inline-flex !important;
     align-items: center !important;
-    font-size: 12px !important;
+    font-size: 14px !important;
     font-weight: 700 !important;
     white-space: nowrap !important;
   }

@@ -16,9 +16,9 @@ html,body{max-width:100%;overflow-x:hidden}
   html[dir="rtl"] .pp-topbar>nav.open{transform:translateX(0)}
   .pp-topbar>nav a{min-height:46px;padding:0 14px;border:0;border-radius:10px;font-size:14px;flex:none}
   .pp-topbar>nav .pp-mobile-nav-link{display:flex;align-items:center;gap:10px}
-  .pp-mobile-nav-link>span{margin-inline-start:auto;min-width:24px;padding:3px 6px;border-radius:999px;background:var(--p-teal);color:#fff;text-align:center;font-size:11px}
+  .pp-mobile-nav-link>span{margin-inline-start:auto;min-width:24px;padding:3px 6px;border-radius:999px;background:var(--p-teal);color:#fff;text-align:center;font-size:14px}
   .pp-mobile-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px;padding-top:14px;border-top:1px solid var(--p-line)}
-  .pp-mobile-tools button{min-width:0;min-height:44px;height:44px;padding:8px 10px;border:1px solid var(--p-line);border-radius:10px;background:var(--p-panel2);color:var(--p-text);font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1;box-sizing:border-box;transition:background .15s ease,border-color .15s ease,color .15s ease}
+  .pp-mobile-tools button{min-width:0;min-height:44px;height:44px;padding:8px 10px;border:1px solid var(--p-line);border-radius:10px;background:var(--p-panel2);color:var(--p-text);font-size:14px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1;box-sizing:border-box;transition:background .15s ease,border-color .15s ease,color .15s ease}
   .pp-mobile-tools button:hover{background:color-mix(in srgb,var(--p-teal) 12%,var(--p-panel2));border-color:var(--p-teal);color:var(--p-teal)}
   .pp-mobile-tools button:nth-child(3):last-child{grid-column:1/-1}
   .pp-topbar>nav a.active{border:0}
@@ -125,7 +125,7 @@ html,body{max-width:100%;overflow-x:hidden}
   .advanced-study-plan-page .session-controls>button,.advanced-study-plan-page .session-controls>label{min-height:44px!important;height:auto!important}
   .advanced-study-plan-page .session-controls input,.advanced-study-plan-page .session-controls select{min-height:38px!important;font-size:16px!important}
   .advanced-study-plan-page .session-main b{font-size:14px!important}
-  .advanced-study-plan-page .session-main small,.advanced-study-plan-page .session-rationale summary,.advanced-study-plan-page .session-rationale p{font-size:12px!important}
+  .advanced-study-plan-page .session-main small,.advanced-study-plan-page .session-rationale summary,.advanced-study-plan-page .session-rationale p{font-size:14px!important}
   .plan-target-form input,.plan-target-form select{min-height:44px;font-size:16px}
 
   .resource-upload-layout{display:block!important}
@@ -175,14 +175,14 @@ html,body{max-width:100%;overflow-x:hidden}
   .pp-brand>span{width:34px;height:34px}
   .pp-menu{width:38px;height:38px}
   .pp-search-command{max-width:none;min-width:44px;flex:1}
-  .pp-search-command span{font-size:12px}
+  .pp-search-command span{font-size:14px}
   .product-app .pp-profile .phase5-header-action:not(.mobile-header-notifications){display:none!important}
   .product-app .pp-profile>.global-theme-toggle,.product-app .student-progress-anchor{display:none!important}
   .profile-menu-trigger>svg{display:none}
   .avatar-fallback{width:34px!important;height:34px!important}
   .pp-page{padding:12px 10px 82px}
   .pp-title h1,.role-heading h1,.guide-hero h1{font-size:clamp(24px,8vw,32px)!important;line-height:1.08}
-  .pp-title p,.role-heading p{font-size:13px}
+  .pp-title p,.role-heading p{font-size:14px}
   .pp-panel,.dash-card{border-radius:12px!important;padding:12px!important}
 
   .momentum-card .metrics{grid-template-columns:1fr!important}
@@ -241,8 +241,8 @@ html,body{max-width:100%;overflow-x:hidden}
   .role-heading-actions,.editor-actions,.case-actions,.admin-import-workspace>footer,.role-form footer{display:grid!important;grid-template-columns:1fr!important;width:100%}
   .role-heading-actions .pp-button,.editor-actions .pp-button,.case-actions button,.admin-import-workspace>footer button,.role-form footer button{width:100%;justify-content:center}
   .role-row-actions button,.role-icon-button,.instructor-case-list article button{min-width:44px!important;min-height:44px!important}
-  .role-workspace small,.advanced-admin-users small,.advanced-admin-audit small,.instructor-flashcards small{font-size:12px;line-height:1.4}
-  .role-status{font-size:11px!important}
+  .role-workspace small,.advanced-admin-users small,.advanced-admin-audit small,.instructor-flashcards small{font-size:14px;line-height:1.4}
+  .role-status{font-size:14px!important}
   .role-table{min-width:760px}
   .admin-import-drop{padding:16px 12px}
   .admin-pagination{grid-template-columns:1fr!important}

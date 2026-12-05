@@ -13,6 +13,8 @@ import {
   FiPlayCircle,
   FiRefreshCw,
 } from "react-icons/fi";
+import { PracticeNameField } from "./practice-name-field";
+import { TeachingIdentity } from "./teaching-identity";
 import { useAuth } from "./auth-provider";
 import { Panel, ProductShell, Progress } from "./product-shell";
 import "./product-pages.css";
@@ -64,6 +66,7 @@ export function ConnectedRoundsPage() {
   const [courseId, setCourseId] = useState("");
   const [activeLecture, setActiveLecture] = useState<Lecture | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [practiceName, setPracticeName] = useState("");
   const [mode, setMode] = useState<PracticeMode>("TUTOR");
   const [openWeeks, setOpenWeeks] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -184,8 +187,9 @@ export function ConnectedRoundsPage() {
         method: "POST",
         body: {
           bundle_id: bundleId,
+          title: (practiceName.trim() || `${selectedLectures.length === 1 ? selectedLectures[0].lecture.title : course?.courseName || "My practice"} · ${mode === "TUTOR" ? "Tutor" : "Timed"} practice`).slice(0, 160),
           lecture_ids: selectedLectures.map(({ lecture }) => lecture.id),
-          topic_ids: selectedIds.filter((id) => selectedLectures.some(({ lecture }) => (lecture.topics || []).some((topic) => topic.id === id))),
+          topic_ids: selectedIds.filter(id => selectedLectures.some(({lecture}) => (lecture.topics || []).some(topic => topic.id === id))).length ? selectedIds.filter(id => selectedLectures.some(({lecture}) => (lecture.topics || []).some(topic => topic.id === id))) : undefined,
           question_count: questionCount,
           test_mode: mode,
           duration_minutes: mode === "TIMED" ? Math.ceil(questionCount * 1.5) : undefined,
@@ -204,6 +208,7 @@ export function ConnectedRoundsPage() {
         <header className="rounds-reference-header">
           <div>
             <span className="page-eyebrow">CURRICULUM QUIZ BUILDER</span>
+            {course && <TeachingIdentity name={course.courseName} compact/>}
             <h1>{course?.courseName || "Lecture Questions"}</h1>
             <p>Select individual topics or whole lectures. Practice uses only your selected topics, up to 200 MCQs, in Tutor or Timed mode.</p>
           </div>
@@ -228,10 +233,10 @@ export function ConnectedRoundsPage() {
                 return (
                   <section key={week.id}>
                     <div className="practice-week-heading">
-                      <button className="rounds-week-button" type="button" onClick={() => toggleWeek(week.id)}>
+                      <button className="rounds-week-button" type="button" aria-expanded={isOpen} onClick={() => toggleWeek(week.id)}>
                         <span><b>Week {week.weekNumber}</b><small>{week.title || "Untitled week"} · {weekMcqs} eligible MCQs</small></span><FiChevronDown className={isOpen ? "open" : ""} />
                       </button>
-                      <button className={`practice-week-select ${allSelected ? "active" : ""}`} type="button" onClick={() => toggleWholeWeek(week)}>{allSelected ? <FiCheck /> : "+"}</button>
+                      <button className={`practice-week-select ${allSelected ? "active" : ""}`} type="button" aria-label={`${allSelected ? "Deselect" : "Select"} Week ${week.weekNumber}`} aria-pressed={allSelected} disabled={!weekSelectionIds.length} onClick={() => toggleWholeWeek(week)}>{allSelected ? <FiCheck /> : "+"}</button>
                     </div>
                     {isOpen && (
                       <div className="rounds-lecture-list">
@@ -271,7 +276,7 @@ export function ConnectedRoundsPage() {
                       <h3>{ready ? `Start a ${questionCount}-MCQ ${mode === "TIMED" ? "Timed" : "Tutor"} quiz` : "Select a lecture with eligible MCQs"}</h3>
                       <p>{ready ? "Questions are sampled from exactly the topics you selected and answers are saved to the backend." : "Select additional topics or ask the instructor to publish more active question-bank MCQs. The app will not silently duplicate questions."}</p>
                     </div>
-                    <div className="practice-launch-controls"><label>Mode<select aria-label="Quiz mode" value={mode} disabled={starting} onChange={(event) => setMode(event.target.value as PracticeMode)}><option value="TUTOR">Tutor · explanation after each answer</option><option value="TIMED">Timed · {Math.ceil(questionCount * 1.5)} minutes</option></select></label><button className="pp-button" type="button" disabled={!ready || starting} onClick={() => void startPractice()}><FiPlayCircle />{starting ? "Building quiz…" : `Start ${questionCount} questions`}<FiArrowRight /></button></div>
+                    <div className="practice-launch-controls"><PracticeNameField value={practiceName} onChange={setPracticeName} suggestion={`${selectedLectures.length === 1 ? selectedLectures[0].lecture.title : course.courseName} · ${mode === "TUTOR" ? "Tutor" : "Timed"} practice`}/><label>Mode<select aria-label="Quiz mode" value={mode} disabled={starting} onChange={(event) => setMode(event.target.value as PracticeMode)}><option value="TUTOR">Tutor · explanation after each answer</option><option value="TIMED">Timed · {Math.ceil(questionCount * 1.5)} minutes</option></select></label><button className="pp-button" type="button" disabled={!ready || starting} onClick={() => void startPractice()}><FiPlayCircle />{starting ? "Building quiz…" : `Start ${questionCount} questions`}<FiArrowRight /></button></div>
                   </div>
                   <div className="rounds-secondary-actions"><Link className="pp-button secondary" href={`/flashcards?bundle=${bundleId}${activeLecture ? `&lecture=${activeLecture.id}` : ""}`}>Review flashcards</Link><Link className="pp-button secondary" href={`/past-exams?bundle=${bundleId}`}>End-of-round & Exams</Link></div>
                 </>
@@ -282,7 +287,7 @@ export function ConnectedRoundsPage() {
               <Panel title="Selection"><div className="rounds-coverage-number">{selectedIds.length}<small> topics</small></div><Progress value={ready ? 100 : 0} />
                 <dl><div><dt>Quiz MCQs</dt><dd>{questionCount}</dd></div><div><dt>Eligible MCQ pool</dt><dd>{selectedQuestionPool}</dd></div><div><dt>Course eligible MCQs</dt><dd>{totals.mcqs}</dd></div></dl>
               </Panel>
-              <Panel title={currentBundle?.read_only ? "Read-only access" : "Quiz rule"}><p>{currentBundle?.read_only ? "You may review existing content, but cannot start a new attempt from this bundle." : "Practice uses the eligible questions in your selection, up to 200. Tutor is untimed; Timed allows one minute per question."}</p></Panel>
+              <Panel title={currentBundle?.read_only ? "Read-only access" : "Quiz rule"}><p>{currentBundle?.read_only ? "You may review existing content, but cannot start a new attempt from this bundle." : "Practice uses the eligible questions in your selection, up to 200. Tutor is untimed; Timed allows 90 seconds per question."}</p></Panel>
               <button className="rounds-refresh" type="button" onClick={() => setRefreshKey((value) => value + 1)}><FiRefreshCw /> Refresh content</button>
             </aside>
           </div>}

@@ -142,6 +142,7 @@ test('question-bank lecture entry remains available for a small eligible MCQ poo
   await mockBundle(page, 1);
   await page.goto('/bundles?bundle=clinical-foundations&tab=questions');
   await expect(page.getByRole('heading', { name: 'Bundle Question Bank' })).toBeVisible();
+  await page.locator('.practice-bank-links > summary').click();
   await expect(page.locator(`a[href*="lecture=${lectureId}"]`)).toBeVisible();
 });
 
@@ -149,6 +150,7 @@ test('Questions uses the same bundle access as the bundle Question Bank', async 
   await mockBundle(page, 3, true);
   await page.goto('/bundles?bundle=clinical-foundations&tab=questions');
   await expect(page.getByRole('heading', { name: 'Bundle Question Bank' })).toBeVisible();
+  await page.locator('.practice-bank-links > summary').click();
   await expect(page.locator(`a[href*="lecture=${lectureId}"]`)).toBeVisible();
   await expect(page.locator(`a[href*="lecture=${lockedLectureId}"]`)).toHaveCount(0);
 

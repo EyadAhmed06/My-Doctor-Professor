@@ -19,7 +19,6 @@ import {
   FiChevronsLeft,
   FiChevronsRight,
   FiBell,
-  FiCheck,
   FiChevronDown,
   FiLogOut,
   FiMenu,
@@ -46,6 +45,7 @@ import "./admin-workspace-redesign.css";
 import "./student-experience.css";
 import "./staff-workspace.css";
 import "./mobile-workspace-refinement.css";
+import { NotificationInbox } from "./notification-inbox";
 
 type NavItem = { label: string; href: string; Icon?: IconType };
 type NotificationPreview = {
@@ -298,8 +298,8 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
 
   async function openNotification(item: NotificationPreview) {
     void markPreviewRead(item);
-    setNotificationsOpen(false);
-    if (item.target_url) {
+    if (item.target_url?.startsWith("/") && !item.target_url.startsWith("//")) {
+      setNotificationsOpen(false);
       startNavigation();
       router.push(item.target_url);
     }
@@ -329,7 +329,6 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
   const roleLabel = translate(user.role === "SYSTEM_ADMIN" ? "System Administrator" : user.role === "INSTRUCTOR" ? "Instructor" : "Medical Student");
   const initials = displayName.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join("").toUpperCase();
   const profileImage = apiAssetUrl(user.profilePictureUrl);
-  const unreadPreview = preview.filter(item => item.status === "UNREAD").length;
 
   function navigate(href: string) {
     setProfileOpen(false);
@@ -368,7 +367,7 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
         <ThemeToggle compact iconOnly />
         <div className="header-popover-anchor" ref={notificationsRef}>
         <button className="phase5-header-action mobile-header-notifications" ref={notificationsButtonRef} aria-label={locale === "ar" ? `${unread} إشعارات غير مقروءة` : `${unread} unread notifications`} aria-expanded={notificationsOpen} aria-haspopup="dialog" onClick={() => { const next = !notificationsOpen; setNotificationsOpen(next); setProfileOpen(false);  if (next) void loadPreview(); }}><FiBell />{unread > 0 && <i>{unread > 99 ? "99+" : unread}</i>}</button>
-          {notificationsOpen && <section className="header-popover notification-preview" role="dialog" aria-label={translate("Notifications")}><header><div><b>{translate("Notifications")}</b><small>{locale === "ar" ? `${unreadPreview} غير مقروء` : `${unreadPreview} unread`}</small></div><button type="button" disabled={!unread} onClick={()=>void markAllPreviewRead()}><FiCheck/>{translate("Mark all read")}</button><button type="button" aria-label={translate("Close notifications")} onClick={()=>{setNotificationsOpen(false);notificationsButtonRef.current?.focus();}}><FiX/></button></header>{previewLoading&&!preview.length?<PageSkeleton variant="list" label={translate("Loading notifications")}/>:preview.length?<div className="notification-preview-list">{preview.map(item=><article key={item.id} className={item.status==="UNREAD"?"unread":""}><button type="button" onClick={()=>void openNotification(item)}><b>{item.title}</b><p>{item.message}</p><small>{new Date(item.created_at).toLocaleString(locale==="ar"?"ar-EG":undefined)}</small></button><button type="button" data-phase5-confirmed="true" aria-label={`${translate("Delete notification")} ${item.title}`} onClick={()=>void deletePreview(item)}><FiX/></button></article>)}</div>:<p className="header-popover-empty">{translate("No notifications yet.")}</p>}{previewHasMore&&<footer><button type="button" disabled={previewLoading} onClick={()=>void loadPreview(previewPage+1)}>{translate(previewLoading?"Loading…":"Load more")}</button></footer>}</section>}
+          {notificationsOpen && <NotificationInbox items={preview} unread={unread} locale={locale} loading={previewLoading} hasMore={previewHasMore} onLoadMore={() => void loadPreview(previewPage + 1)} onMarkAll={() => void markAllPreviewRead()} onClose={() => { setNotificationsOpen(false); notificationsButtonRef.current?.focus(); }} onDelete={items => { for (const item of items) void deletePreview(item); }} onOpen={items => { for (const item of items.slice(1)) void markPreviewRead(item); void openNotification(items[0]); }}/>}
 
         </div>
         <div className="header-popover-anchor profile-menu-anchor" ref={profileRef}>

@@ -13,7 +13,6 @@ import {
   FiCheckCircle,
   FiChevronDown,
   FiClock,
-  FiFileText,
   FiLayers,
   FiLock,
   FiMessageCircle,
@@ -33,6 +32,7 @@ import { useUx } from "./ux-provider";
 import "./product-pages.css";
 import "./bundle-management.css";
 import "./student-bundles.css";
+import { PracticeNameField } from "./practice-name-field";
 import { TeachingIdentity } from "./teaching-identity";
 import "./student-experience.css";
 
@@ -100,7 +100,7 @@ type Course = {
   weeks: Week[];
   locked_weeks?: Array<{ week_number: number }>;
 };
-type Exam = { id: string; title: string; durationMinutes: number | null };
+type Exam = { id: string; title: string; durationMinutes: number | null; testType?: string; description?: string | null; createdAt?: string };
 type Content = {
   bundle: Bundle;
   courses: Course[];
@@ -526,9 +526,11 @@ function StudentExamCollection({ content, ar, onViewAll }: {
     {!onViewAll && exams.length > 0 && <label className="exam-search"><FiSearch aria-hidden="true" /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={ar ? "بحث في الامتحانات" : "Search exams"} placeholder={ar ? "ابحث باسم الامتحان" : "Search by exam title"} /></label>}
     <div className="exam-tiles">
       {visible.map((exam) => <Link className="exam-tile" key={exam.id} href={`/past-exams?bundle=${encodeURIComponent(content.bundle.id)}&test=${encodeURIComponent(exam.id)}`}>
-        {!onViewAll && <PiClipboardTextLight className="study-symbol" aria-hidden="true" />}
+        {!onViewAll && (exam.testType === "CUSTOM" ? exam.durationMinutes ? <FiClock className="study-symbol" aria-hidden="true"/> : <FiBookOpen className="study-symbol" aria-hidden="true"/> : <PiClipboardTextLight className="study-symbol" aria-hidden="true" />)}
+        <span className="session-type-label">{exam.testType === "CUSTOM" ? (ar ? "تدريب شخصي" : "Personal practice") : (ar ? "امتحان المقرر" : "Instructor exam")}</span>
         <strong>{exam.title}</strong>
-        <small><FiClock aria-hidden="true" />{exam.durationMinutes ? `${exam.durationMinutes} ${ar ? "دقيقة" : "min"}` : (ar ? "بدون مؤقت" : "Untimed")}</small>
+        <small><FiClock aria-hidden="true" />{exam.durationMinutes ? `${exam.testType === "CUSTOM" ? "Timed · " : ""}${exam.durationMinutes} ${ar ? "دقيقة" : "min"}` : (ar ? "بدون مؤقت" : "Tutor · untimed")}</small>
+        {exam.createdAt && <time dateTime={exam.createdAt}>{new Date(exam.createdAt).toLocaleDateString(ar ? "ar-EG" : "en-GB", { day: "numeric", month: "short", year: "numeric" })}</time>}
         {onViewAll && <span className="exam-open">{ar ? "فتح الامتحان" : "Open exam"} <FiArrowRight className="bundle-direction" aria-hidden="true" /></span>}
       </Link>)}
     </div>
@@ -556,14 +558,20 @@ function BundleQuestionBank({ content, courses }: { content: Content; courses: C
     setQuestionTarget("practice");
   }, [content.bundle.id]);
 
-  const selectedLectures = content.courses.flatMap((course) => course.weeks.flatMap((week) => week.lectures)).filter((lecture) => lecture.topics?.some((topic) => selectedIds.includes(topic.id)));
-  const selectedCourseCount = content.courses.filter((course) => course.weeks.some((week) => week.lectures.some((lecture) => selectedLectures.includes(lecture)))).length;
-  const pool = selectedLectures.flatMap((lecture) => lecture.topics || []).filter((topic) => selectedIds.includes(topic.id)).reduce((sum, topic) => sum + Number(topic.mcq_count || 0), 0);
+  const [practiceName, setPracticeName] = useState("");
+  const [topicQuery, setTopicQuery] = useState("");
+  const eligibleTopics = (lecture: Lecture) => (lecture.topics || []).filter(topic => !topic.isLocked && topic.mcq_count > 0);
+  const selectionIds = (lecture: Lecture) => lecture.isLocked ? [] : eligibleTopics(lecture).length ? eligibleTopics(lecture).map(topic => topic.id) : lecture.mcq_count > 0 && !(lecture.topics || []).length ? [lecture.id] : [];
+  const selectedLectures = content.courses.flatMap(course => course.weeks.filter(week => !week.isLocked).flatMap(week => week.lectures)).filter(lecture => selectionIds(lecture).some(id => selectedIds.includes(id)));
+  const coursePool = (course: Course) => course.weeks.filter(week => !week.isLocked).flatMap(week => week.lectures).filter(lecture => !lecture.isLocked).reduce((sum, lecture) => sum + (selectedIds.includes(lecture.id) ? Number(lecture.mcq_count || 0) : eligibleTopics(lecture).filter(topic => selectedIds.includes(topic.id)).reduce((count, topic) => count + Number(topic.mcq_count || 0), 0)), 0);
+  const selectedCourses = content.courses.filter(course => coursePool(course) > 0);
+  const pool = content.courses.reduce((sum, course) => sum + coursePool(course), 0);
   const required = questionTarget === "final" ? 200 : Math.min(pool, 200);
-  const ready = selectedIds.length > 0 && required > 0 && pool >= required && (questionTarget !== "final" || selectedCourseCount === 5) && !content.bundle.read_only;
+  const ready = required > 0 && pool >= required && (questionTarget !== "final" || selectedCourses.length === 5 && selectedCourses.every(course => coursePool(course) >= 40)) && !content.bundle.read_only;
+  const suggestedName = `${selectedLectures.length === 1 ? selectedLectures[0].title : selectedCourses.map(course => course.courseName).join(" + ") || "My practice"} · ${questionTarget === "final" ? "Final" : "Practice"}`;
 
   function toggleLecture(course: Course, lecture: Lecture) {
-    const ids = (lecture.topics || []).filter((topic) => topic.mcq_count > 0).map((topic) => topic.id);
+    const ids = selectionIds(lecture);
     if (questionTarget === "practice" && selectedCourseId && selectedCourseId !== course.id) {
       setSelectedCourseId(course.id);
       setSelectedIds(ids);
@@ -584,7 +592,7 @@ function BundleQuestionBank({ content, courses }: { content: Content; courses: C
   }
 
   function toggleWeek(course: Course, week: Week) {
-    const eligible = week.lectures.flatMap((lecture) => lecture.topics || []).filter((topic) => topic.mcq_count > 0).map((topic) => topic.id);
+    const eligible = week.isLocked ? [] : week.lectures.flatMap(selectionIds);
     if (questionTarget === "practice" && selectedCourseId && selectedCourseId !== course.id) {
       setSelectedCourseId(course.id);
       setSelectedIds(eligible);
@@ -605,7 +613,8 @@ function BundleQuestionBank({ content, courses }: { content: Content; courses: C
         body: {
           bundle_id: content.bundle.id,
           lecture_ids: selectedLectures.map((lecture) => lecture.id),
-          topic_ids: selectedIds,
+          topic_ids: selectedIds.filter(id => selectedLectures.some(lecture => (lecture.topics || []).some(topic => topic.id === id))).length ? selectedIds.filter(id => selectedLectures.some(lecture => (lecture.topics || []).some(topic => topic.id === id))) : undefined,
+          title: (practiceName.trim() || suggestedName).slice(0, 160),
           question_count: required,
           test_mode: mode,
           ...(mode === "TIMED" ? { duration_minutes: Math.ceil(required * 1.5) } : {}),
@@ -633,51 +642,37 @@ function BundleQuestionBank({ content, courses }: { content: Content; courses: C
   if (!courses.length) return <EmptyState title="No curriculum available" description="This bundle has no accessible courses or lectures." />;
 
   return <section className="bundle-question-builder">
-    <Panel title={questionTarget === "final" ? "Build a 200-MCQ final" : `Build a ${required}-MCQ practice quiz`}>
-      <div className="question-count-selector" role="group" aria-label="Exam question count">
-        <button type="button" className={questionTarget === "practice" ? "active" : ""} onClick={() => { setQuestionTarget("practice"); setSelectedCourseId(""); setSelectedIds([]); }}>Practice · available MCQs</button>
-        <button type="button" className={questionTarget === "final" ? "active" : ""} onClick={() => { setQuestionTarget("final"); setSelectedCourseId(""); setSelectedIds([]); }}>200-MCQ final</button>
-        <small>{questionTarget === "final" ? "Full exam · 300 minutes in Timed mode" : "Practice · 90 seconds per question in Timed mode"}</small>
+    <Panel title={questionTarget === "final" ? "Build a final exam" : "Create your MCQ practice"}>
+      <div className="question-count-selector" role="group" aria-label="Practice type">
+        <button type="button" aria-pressed={questionTarget === "practice"} className={questionTarget === "practice" ? "active" : ""} onClick={() => { setQuestionTarget("practice"); setSelectedCourseId(""); setSelectedIds([]); }}>Focused practice <small>Choose from one course</small></button>
+        <button type="button" aria-pressed={questionTarget === "final"} className={questionTarget === "final" ? "active" : ""} onClick={() => { setQuestionTarget("final"); setSelectedCourseId(""); setSelectedIds([]); }}>Semester final <small>40 questions × 5 courses</small></button>
       </div>
-      <div className="question-builder-intro">
-        <div><FiFileText /><span><b>Select topics or whole lectures</b><small>Practice includes eligible MCQs only from your selected topics, up to 200.</small></span></div>
-        <strong className={ready ? "ready" : ""}>{pool} / {required} eligible MCQs</strong>
-      </div>
-      <div className="question-bank-lecture-links" aria-label="Question bank lectures">{courses.flatMap((course) => course.weeks.flatMap((week) => week.lectures.filter((lecture) => !week.isLocked && !lecture.isLocked && Number(lecture.mcq_count ?? lecture.question_count ?? 0) > 0).map((lecture) => <Link key={lecture.id} href={`/learn?course=${encodeURIComponent(course.id)}&lecture=${encodeURIComponent(lecture.id)}`}>{lecture.title} · Question bank{" "}</Link>)))}</div>
+      <div className="practice-builder-steps"><b>1 · Choose your content</b><span>2 · Name your practice</span><span>3 · Start in Tutor or Timed</span></div>
+      <label className="practice-content-search"><FiSearch aria-hidden="true"/><span className="sr-only">Find a week, lecture or topic</span><input placeholder="Find a week, lecture or topic" value={topicQuery} onChange={event => setTopicQuery(event.target.value)} /></label>
       <div className="question-curriculum">
-        {courses.map((course) => {
-          const courseSelected = questionTarget === "final"
-            ? course.weeks.some((week) => week.lectures.some((lecture) => selectedLectures.includes(lecture)))
-            : selectedCourseId === course.id;
-          return <section className={`question-course ${courseSelected ? "selected" : ""}`} key={course.id}>
-            {course.weeks.map((week) => {
-              const eligible = week.lectures.filter((lecture) => Number(lecture.mcq_count || 0) > 0);
-              const eligibleTopics = eligible.flatMap((lecture) => lecture.topics || []).filter((topic) => topic.mcq_count > 0);
-              const allSelected = eligibleTopics.length > 0 && courseSelected && eligibleTopics.every((topic) => selectedIds.includes(topic.id));
-              return <fieldset key={week.id}>
-                <legend>
-                  <label>
-                    <input type="checkbox" checked={allSelected} disabled={week.isLocked || !eligible.length} onChange={() => toggleWeek(course, week)} />
-                    <span><b>Week {week.weekNumber}: {week.title || "Untitled week"}</b><small>{week.isLocked ? "🔒 Locked" : `${eligible.reduce((sum, lecture) => sum + Number(lecture.mcq_count || 0), 0)} eligible MCQs`}</small></span>
-                  </label>
-                </legend>
-                <div>
-                  {week.lectures.map((lecture) => {
-                    const count = Number(lecture.mcq_count || 0);
-                    const topics = (lecture.topics || []).filter((topic) => topic.mcq_count > 0);
-                    const checked = topics.length > 0 && courseSelected && topics.every((topic) => selectedIds.includes(topic.id));
-                    return <div className="question-lecture-topics" key={lecture.id}><label className={checked ? "checked" : ""}>
-                      <input type="checkbox" checked={checked} disabled={week.isLocked || lecture.isLocked || count <= 0} onChange={() => toggleLecture(course, lecture)} />
-                      <FiBookOpen />
-                      <span><b>{lecture.lectureNumber}. {lecture.title}</b><small>{lecture.isLocked ? "🔒 Locked" : count > 0 ? `${count} eligible MCQs` : "No published question-bank MCQs"}</small></span>
-                    </label><div className="question-topic-options">{(lecture.topics || []).map((topic) => <label key={topic.id} className={selectedIds.includes(topic.id) ? "checked" : ""}><input type="checkbox" checked={courseSelected && selectedIds.includes(topic.id)} disabled={week.isLocked || lecture.isLocked || topic.isLocked || topic.mcq_count <= 0} onChange={() => toggleTopic(course, topic.id)} /><span><b>{topic.topicName}</b><small>{week.isLocked || lecture.isLocked || topic.isLocked ? "🔒 Locked" : `${topic.mcq_count} eligible MCQs`}</small></span></label>)}</div></div>;
-                  })}
-                </div>
-              </fieldset>;
-            })}
-          </section>;
-        })}
+        {courses.map(course => <section className="question-course" key={course.id}>
+          <header className="practice-course-heading"><TeachingIdentity name={course.courseName} compact/><h3>{course.courseName}</h3></header>
+          {course.weeks.filter(week => !topicQuery || `${week.title} Week ${week.weekNumber} ${week.lectures.map(lecture => `${lecture.title} ${(lecture.topics || []).map(topic => topic.topicName).join(" ")}`).join(" ")}`.toLowerCase().includes(topicQuery.toLowerCase())).map(week => {
+            const ids = week.isLocked ? [] : week.lectures.flatMap(selectionIds);
+            const selectedCount = ids.filter(id => selectedIds.includes(id)).length;
+            const count = week.isLocked ? 0 : week.lectures.filter(lecture => !lecture.isLocked).reduce((sum, lecture) => sum + Number(lecture.mcq_count || 0), 0);
+            return <details className="practice-week-card" key={week.id} open={topicQuery ? true : undefined}>
+              <summary><span className="practice-week-number">{week.weekNumber}</span><span><b>{week.title || `Week ${week.weekNumber}`}</b><small>Week {week.weekNumber} · {week.isLocked ? "Locked" : `${count} MCQs · ${week.lectures.length} lectures`}</small></span>{selectedCount > 0 && <em>{selectedCount} selected</em>}<FiChevronDown/></summary>
+              <div className="practice-week-content"><label className="practice-select-week"><input type="checkbox" checked={ids.length > 0 && selectedCount === ids.length} disabled={!ids.length} onChange={() => toggleWeek(course, week)}/>Select available questions in Week {week.weekNumber}</label>
+                {week.lectures.map(lecture => {
+                  const lectureIds = selectionIds(lecture);
+                  const checked = lectureIds.length > 0 && lectureIds.every(id => selectedIds.includes(id));
+                  return <div className="question-lecture-topics" key={lecture.id}><label className={checked ? "checked" : ""}><input type="checkbox" checked={checked} disabled={week.isLocked || !lectureIds.length} onChange={() => toggleLecture(course, lecture)}/><FiBookOpen/><span><b>{lecture.title}</b><small>{lecture.isLocked ? "Locked" : `${lecture.mcq_count || 0} MCQs`}</small></span></label>
+                    <details className="practice-topic-disclosure"><summary>Choose individual topics</summary><div className="question-topic-options">{(lecture.topics || []).map(topic => <label key={topic.id}><input type="checkbox" checked={selectedIds.includes(topic.id)} disabled={week.isLocked || lecture.isLocked || topic.isLocked || topic.mcq_count <= 0} onChange={() => toggleTopic(course, topic.id)}/><span><b>{topic.topicName}</b><small>{topic.isLocked ? "Locked" : topic.mcq_count > 0 ? `${topic.mcq_count} MCQs` : "No questions yet"}</small></span></label>)}</div></details>
+                  </div>;
+                })}
+              </div>
+            </details>;
+          })}
+        </section>)}
       </div>
+      <details className="practice-bank-links" open={undefined}><summary>Browse lecture question banks</summary><div className="question-bank-lecture-links" aria-label="Question bank lectures">{courses.flatMap(course => course.weeks.filter(week => !week.isLocked).flatMap(week => week.lectures.filter(lecture => !lecture.isLocked && Number(lecture.mcq_count ?? lecture.question_count ?? 0) > 0).map(lecture => <Link key={lecture.id} href={`/learn?course=${encodeURIComponent(course.id)}&lecture=${encodeURIComponent(lecture.id)}`}>{lecture.title}<FiArrowRight/></Link>)))}</div></details>
+      <PracticeNameField value={practiceName} onChange={setPracticeName} suggestion={suggestedName}/>
       <div className={`question-quiz-launch ${ready ? "ready" : ""}`}>
         <div>
           <b>{ready ? `Your ${required}-question ${questionTarget === "final" ? "final" : "practice quiz"} is ready` : questionTarget === "final" ? `Select topics containing ${Math.max(0, required - pool)} more MCQs across five courses` : "Select a topic with eligible MCQs"}</b>
@@ -685,7 +680,7 @@ function BundleQuestionBank({ content, courses }: { content: Content; courses: C
         </div>
         <span>
           <button className="pp-button secondary" type="button" disabled={!ready || Boolean(startingMode)} onClick={() => void start("TUTOR")}><FiPlayCircle />{startingMode === "TUTOR" ? "Building…" : "Start Tutor"}</button>
-          <button className="pp-button" type="button" disabled={!ready || Boolean(startingMode)} onClick={() => void start("TIMED")}><FiClock />{startingMode === "TIMED" ? "Building…" : `Start Timed · ${Math.ceil(required * 1.5)} min`}</button>
+          <button className="pp-button" type="button" disabled={!ready || Boolean(startingMode)} onClick={() => void start("TIMED")}><FiClock />{startingMode === "TIMED" ? "Building…" : required ? `Start Timed · ${Math.ceil(required * 1.5)} min` : "Start Timed"}</button>
         </span>
       </div>
     </Panel>

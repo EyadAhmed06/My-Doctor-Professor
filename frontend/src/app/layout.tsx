@@ -54,6 +54,8 @@ import "@/components/requested-product-polish.css";
 import "@/components/authenticated-mobile-rendering-fix.css";
 import "@/components/assessment-authoring-mobile-fix.css";
 
+import "@/components/readable-ui.css";
+
 export const metadata: Metadata = {
   title: BRAND_NAME,
   description: BRAND_TAGLINE,

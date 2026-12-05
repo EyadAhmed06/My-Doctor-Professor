@@ -84,7 +84,7 @@
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .notification-preview {
@@ -140,8 +140,8 @@
 .notification-preview-list > button > div { min-width: 0; display: grid; gap: 4px; }
 .notification-preview-list b,
 .notification-preview-list p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.notification-preview-list p { margin: 0; color: var(--muted); font-size: 12px; }
-.notification-preview-list small { color: var(--muted); font-size: 10px; }
+.notification-preview-list p { margin: 0; color: var(--muted); font-size: 14px; }
+.notification-preview-list small { color: var(--muted); font-size: 14px; }
 .notification-preview > footer { min-height: 48px; border-top: 1px solid var(--line); display: grid; place-items: center; }
 .header-popover-empty { color: var(--muted); text-align: center; padding: 34px 18px; }
 
@@ -152,7 +152,7 @@
   gap: 8px;
   margin: -4px 0 16px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
 }
 .workspace-breadcrumb a,
 .workspace-breadcrumb button {
@@ -182,7 +182,7 @@
   background: rgba(255,255,255,.06);
   display: grid;
   place-items: center;
-  font-size: 10px;
+  font-size: 14px;
 }
 .bundle-row[href],
 .bundle-course details div > a {

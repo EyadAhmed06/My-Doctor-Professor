@@ -88,7 +88,7 @@ html.dark .public-home .public-hero .hero-duo-dark {
     box-shadow: 0 8px 24px rgba(0, 0, 0, .12);
     white-space: nowrap;
     overflow: visible;
-    font-size: 12px;
+    font-size: 14px;
     line-height: 1;
   }
 
@@ -135,7 +135,7 @@ html.dark .public-home .public-hero .hero-duo-dark {
   }
 
   .public-home .public-nav .brand-words strong {
-    font-size: 12px;
+    font-size: 14px;
   }
 
   .public-home .public-menu {
@@ -156,7 +156,7 @@ html.dark .public-home .public-hero .hero-duo-dark {
     min-width: 62px;
     min-height: 38px;
     padding-inline: 10px;
-    font-size: 11px;
+    font-size: 14px;
   }
 }
 

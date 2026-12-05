@@ -1,4 +1,4 @@
-.essay-course-select{display:grid;gap:6px;max-width:420px;margin:0 0 22px;font-weight:800;font-size:.82rem}
+.essay-course-select{display:grid;gap:6px;max-width:420px;margin:0 0 22px;font-weight:800;font-size:.875rem}
 .essay-course-select select{border:1px solid var(--line);border-radius:12px;padding:11px 13px;background:var(--surface);color:inherit}
 .instructor-case-weeks{display:grid;gap:16px}
 .instructor-case-weeks.is-moving{pointer-events:none;opacity:.72}
@@ -18,12 +18,12 @@
 .instructor-case-list article button:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 11%,transparent)}
 .instructor-case-list article button:disabled{opacity:.28;cursor:not-allowed}
 .instructor-case-list article button.danger{color:#c64d55}
-.case-drop-zone{display:block;width:100%;height:10px;padding:0;border:0;border-radius:999px;background:transparent;color:var(--text-muted);font-size:.72rem;transition:height .14s ease,background .14s ease}
+.case-drop-zone{display:block;width:100%;height:10px;padding:0;border:0;border-radius:999px;background:transparent;color:var(--text-muted);font-size:.875rem;transition:height .14s ease,background .14s ease}
 .case-drop-zone:hover,.case-drop-zone:focus-visible{height:22px;background:color-mix(in srgb,var(--accent) 28%,transparent);outline:2px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:-2px}
 .case-drop-zone.end{min-height:12px;height:auto}
 .case-drop-zone.end:not(:empty){min-height:34px;margin-top:6px;border:1px dashed var(--accent)}
 .case-question-editor{display:grid;gap:14px;margin-top:18px}
-.case-question-editor label{display:grid;gap:7px;font-size:.82rem;font-weight:800}
+.case-question-editor label{display:grid;gap:7px;font-size:.875rem;font-weight:800}
 .case-question-editor textarea{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--surface-soft);color:inherit;resize:vertical}
 .case-publish{display:flex!important;align-items:center;gap:9px!important}
 .case-publish input{width:auto!important}

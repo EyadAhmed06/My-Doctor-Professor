@@ -24,8 +24,8 @@
 .admin-workspace-shell .advanced-admin-users .role-person > span {flex-shrink:0}
 .admin-workspace-shell .admin-person-button {padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:700;text-align:start;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .admin-workspace-shell .admin-audit-table {width:100%;border-collapse:collapse;min-width:680px}
-.admin-workspace-shell .admin-audit-table th,.admin-workspace-shell .admin-audit-table td {padding:12px;text-align:start;border-bottom:1px solid var(--p-line);vertical-align:top;font-size:13px}
-.admin-workspace-shell .admin-audit-table th {background:var(--p-panel2);color:var(--p-muted);font-size:11px}
+.admin-workspace-shell .admin-audit-table th,.admin-workspace-shell .admin-audit-table td {padding:12px;text-align:start;border-bottom:1px solid var(--p-line);vertical-align:top;font-size:14px}
+.admin-workspace-shell .admin-audit-table th {background:var(--p-panel2);color:var(--p-muted);font-size:14px}
 .admin-workspace-shell .admin-audit-table td small {display:block;color:var(--p-muted);margin-top:4px;overflow-wrap:anywhere}
 .admin-workspace-shell .admin-audit-table td:nth-child(2){width:40%;overflow-wrap:anywhere}
 .admin-workspace-shell .admin-audit-table .pp-button {white-space:nowrap}

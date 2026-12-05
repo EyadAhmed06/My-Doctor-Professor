@@ -4,7 +4,7 @@
 .teaching-workspace h1{font-size:clamp(28px,3.2vw,44px);font-weight:650;line-height:1.2;letter-spacing:-.025em;margin:8px 0 0;font-family:inherit;overflow-wrap:anywhere}
 .teaching-workspace h2{font-family:inherit;font-size:25px;line-height:1.3;margin:8px 0;font-weight:600}
 .teaching-workspace h3{font-family:inherit;font-size:20px;display:flex;align-items:center;gap:10px}
-.teaching-eyebrow{color:var(--teaching-accent);font-size:12px;font-weight:700;letter-spacing:.14em;margin:0}
+.teaching-eyebrow{color:var(--teaching-accent);font-size:14px;font-weight:700;letter-spacing:.14em;margin:0}
 .teaching-workspace-heading,.teaching-section-heading,.teaching-focus>header{display:flex;justify-content:space-between;align-items:center;gap:24px}
 .teaching-actions{display:flex;align-items:center;gap:12px;flex-shrink:0}
 .teaching-quiet-button,.teaching-view-toggle button,.teaching-semester-strip button,.teaching-object-menu summary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 14px;border:1px solid var(--teaching-line);border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer;text-decoration:none}
@@ -30,13 +30,13 @@
 .teaching-course-index .teaching-course-object>svg{width:32px;height:32px;margin:0}
 .teaching-course-index .teaching-course-object>span{margin:0;padding:0}
 .teaching-course-context,.teaching-bundle-toolbar,.teaching-week-relations{display:flex;align-items:center;gap:20px;margin:20px 0 28px}
-.teaching-course-context>span{font-size:13px;letter-spacing:.06em;opacity:.7}
+.teaching-course-context>span{font-size:14px;letter-spacing:.06em;opacity:.7}
 .teaching-course-context>.teaching-object-menu{margin-left:auto}
 .teaching-week-spine{display:flex;gap:0;overflow-x:auto;padding:8px 4px 24px;margin:0 0 24px;border-bottom:1px solid var(--teaching-line)}
 .teaching-week-spine button{position:relative;display:grid;grid-template-columns:30px minmax(160px,1fr);gap:8px 12px;min-width:220px;max-width:300px;border:0;background:none;color:inherit;text-align:left;padding:20px;font:inherit;cursor:pointer;border-top:2px solid var(--teaching-line)}
 .teaching-week-spine button>svg{grid-row:span 3;width:24px;height:24px;color:var(--teaching-accent)}
 .teaching-week-spine button>span{font-size:15px;line-height:1.5}
-.teaching-week-spine button small{display:flex;align-items:center;gap:6px;font-size:13px;opacity:.7}
+.teaching-week-spine button small{display:flex;align-items:center;gap:6px;font-size:14px;opacity:.7}
 .teaching-week-spine [aria-current=step]{border-color:var(--teaching-accent);background:color-mix(in srgb,var(--teaching-accent) 7%,transparent)}
 .teaching-week-relations{flex-wrap:wrap;font-size:15px}
 .teaching-week-relations a{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--teaching-accent);text-decoration:none}
@@ -44,7 +44,7 @@
 .teaching-lecture-object{display:flex;flex-direction:column;align-items:center;gap:12px;padding:24px 16px;background:transparent;color:inherit;border:1px solid transparent;border-radius:12px;cursor:pointer;font:inherit;text-align:center;transition:background .18s ease}
 .teaching-lecture-object>svg{width:52px;height:52px;stroke-width:1.3;color:var(--teaching-accent)}
 .teaching-lecture-object strong{font-size:17px;line-height:1.5;font-weight:550}
-.teaching-lecture-object small{font-size:13px;opacity:.7}
+.teaching-lecture-object small{font-size:14px;opacity:.7}
 .teaching-lecture-object:hover,.teaching-lecture-object.selected{background:color-mix(in srgb,var(--teaching-accent) 8%,transparent)}
 .teaching-lecture-object.selected{border-color:var(--teaching-accent)}
 .teaching-focus{border-top:1px solid var(--teaching-line);padding-top:32px;animation:teaching-enter .2s ease}
@@ -53,7 +53,7 @@
 .teaching-identity{display:flex;flex-direction:column;align-items:center;gap:12px;min-height:120px;padding:16px 8px;color:inherit;background:none;border:0;text-decoration:none;font:inherit;cursor:pointer;text-align:center;border-radius:8px;transition:background .18s ease}
 .teaching-identity>svg{width:36px;height:36px;color:var(--teaching-accent);stroke-width:1.4}
 .teaching-identity strong{font-size:16px;font-weight:550}
-.teaching-identity small{font-size:13px;opacity:.7}
+.teaching-identity small{font-size:14px;opacity:.7}
 .teaching-identity:hover{background:color-mix(in srgb,var(--teaching-accent) 8%,transparent)}
 .teaching-topic-row{display:flex;align-items:center;gap:16px;padding:20px 0;border-bottom:1px solid var(--teaching-line);min-width:0}
 .teaching-topic-row>svg{color:var(--teaching-accent);flex:none;width:24px;height:24px}
@@ -71,11 +71,11 @@
 .teaching-matrix{border-collapse:collapse;width:100%;min-width:780px;text-align:left}
 .teaching-matrix caption{text-align:left;font-size:20px;padding:16px 0 24px}
 .teaching-matrix :is(th,td){border-bottom:1px solid var(--teaching-line);padding:18px 14px;font-size:15px}
-.teaching-matrix thead th{font-size:13px;opacity:.75;font-weight:550}
+.teaching-matrix thead th{font-size:14px;opacity:.75;font-weight:550}
 .teaching-matrix th svg{vertical-align:middle;margin-right:8px}
 .teaching-matrix :is(a,button){display:inline-flex;align-items:center;gap:10px;min-height:44px;background:none;border:0;color:inherit;text-decoration:none;font:inherit;cursor:pointer}
 .teaching-matrix td a{color:var(--teaching-accent)}
-.teaching-matrix small{display:block;font-weight:400;opacity:.65;font-size:13px;margin-top:6px}
+.teaching-matrix small{display:block;font-weight:400;opacity:.65;font-size:14px;margin-top:6px}
 .teaching-matrix-week th{background:color-mix(in srgb,var(--teaching-accent) 6%,transparent);font-weight:500}
 .teaching-matrix-week th>span{color:var(--teaching-accent);margin-right:14px}
 .teaching-matrix-week small{display:inline;margin-left:16px}
@@ -99,12 +99,12 @@
 @media(prefers-reduced-motion:reduce){.teaching-workspace *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
 html[data-theme=light] .instructor-teaching-shell{--teaching-accent:#087b79}
-.instructor-teaching-shell .pp-topbar nav a{gap:7px;font-size:13px}.instructor-teaching-shell .pp-topbar nav a svg{width:18px;height:18px;flex:none}
+.instructor-teaching-shell .pp-topbar nav a{gap:7px;font-size:14px}.instructor-teaching-shell .pp-topbar nav a svg{width:18px;height:18px;flex:none}
 
 /* Keep the selected lecture's working surface within reach on a desktop. */
 .instructor-teaching-shell .pp-topbar{gap:18px}
 .instructor-teaching-shell .pp-topbar #product-navigation{gap:4px}
-.instructor-teaching-shell .pp-topbar #product-navigation>a{padding:0 7px;gap:7px;font-size:12px;white-space:nowrap}
+.instructor-teaching-shell .pp-topbar #product-navigation>a{padding:0 7px;gap:7px;font-size:14px;white-space:nowrap}
 .instructor-teaching-shell .pp-topbar #product-navigation>a svg{width:16px;height:16px}
 .teaching-workspace.is-focused{padding-top:28px!important}
 .is-focused .teaching-workspace-toolbar{margin:20px 0}
@@ -125,7 +125,7 @@ html[data-theme=light] .instructor-teaching-shell{--teaching-accent:#087b79}
 
 .instructor-teaching-shell>.pp-skip-to-content:not(:focus-visible){clip-path:inset(50%)!important;width:1px!important;height:1px!important;overflow:hidden!important;padding:0!important}
 @media(min-width:1181px){
- .product-app.instructor-teaching-shell .pp-topbar>nav#product-navigation>a{flex:0 0 auto!important;flex-direction:column;min-width:70px!important;width:auto;height:100%!important;padding:10px 8px!important;font-size:12px!important;gap:6px!important}
+ .product-app.instructor-teaching-shell .pp-topbar>nav#product-navigation>a{flex:0 0 auto!important;flex-direction:column;min-width:70px!important;width:auto;height:100%!important;padding:10px 8px!important;font-size:14px!important;gap:6px!important}
  .product-app.instructor-teaching-shell .pp-topbar>nav#product-navigation>a[href="/settings"],.product-app.instructor-teaching-shell .pp-topbar>nav#product-navigation>.pp-mobile-nav-link{display:none!important}
  .product-app.instructor-teaching-shell .pp-topbar>nav#product-navigation{justify-content:flex-start!important;gap:3px!important}
 }

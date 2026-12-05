@@ -10,7 +10,7 @@ import { UserRole } from '../users/entities/user.entity';
 import { QuestionFlagType } from '../../common/entities/question-flag.entity';
 import { AssessmentAttemptService } from './assessment-attempt.service';
 import { AssessmentAuthoringService } from './assessment-authoring.service';
-import { AddTestQuestionDto, CreateTestDto, GeneratePracticeTestDto, GradeEssayDto, PracticeCatalogQueryDto, QuestionNoteDto, ReorderTestQuestionsDto, SaveAnswerDto, StartTestAttemptDto, TestQueryDto, UpdateTestDto } from './dtos/tests.dto';
+import { AddTestQuestionDto, CreateTestDto, GeneratePracticeTestDto, RenamePracticeDto, GradeEssayDto, PracticeCatalogQueryDto, QuestionNoteDto, ReorderTestQuestionsDto, SaveAnswerDto, StartTestAttemptDto, TestQueryDto, UpdateTestDto } from './dtos/tests.dto';
 import { McqPracticeService } from './mcq-practice.service';
 import { TestsService } from './tests.service';
 
@@ -39,6 +39,8 @@ export class TestsController {
  @RateLimit({ key: 'practice-generate', maximum: 30, windowSeconds: 3600 })
  @Post('practice/generate') @Roles(UserRole.STUDENT)
  generatePractice(@Body() dto:GeneratePracticeTestDto,@CurrentUser() actor:AuthenticatedUser,@Headers('idempotency-key') idempotencyKey?:string){return this.mcqPractice.generate(dto,actor,idempotencyKey);}
+ @Put('practice/:testId/name') @Roles(UserRole.STUDENT)
+ renamePractice(@Param('testId',uuid) id:string,@Body() dto:RenamePracticeDto,@CurrentUser() actor:AuthenticatedUser){return this.mcqPractice.rename(id,dto.title,actor);}
  @Get(':testId')
  getOne(@Param('testId',uuid) id:string,@CurrentUser() actor:AuthenticatedUser){return this.tests.getOne(id,actor);}
  @Put(':testId') @Roles(UserRole.INSTRUCTOR,UserRole.SYSTEM_ADMIN)

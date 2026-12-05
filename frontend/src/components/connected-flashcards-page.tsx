@@ -15,6 +15,7 @@ import {
   FiShuffle,
   FiWifiOff,
 } from "react-icons/fi";
+import { TeachingIdentity } from "./teaching-identity";
 import { useAuth } from "./auth-provider";
 import { PageSkeleton } from "./async-state";
 import { useLocale } from "./locale-provider";
@@ -542,7 +543,7 @@ export function ConnectedFlashcardsPage() {
         </header>
         <div className="flashcard-queue-grid">
           {courses.map((course) => <button className="flashcard-queue-card" type="button" onClick={() => selectCourse(course.id)} key={course.id}>
-            <span className="flashcard-queue-icon"><FiBookOpen /></span>
+            <TeachingIdentity name={course.courseName}/>
             <small data-academic-content>{course.courseCode}</small>
             <h3 data-academic-content>{course.courseName}</h3>
             <p>{locale === "ar" ? `${course.deckCount} مجموعات · ${course.cardCount} بطاقات` : `${course.deckCount} decks · ${course.cardCount} cards`}</p>

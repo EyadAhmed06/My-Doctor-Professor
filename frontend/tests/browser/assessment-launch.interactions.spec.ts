@@ -88,6 +88,7 @@ test(`lecture quiz builder launches the selected lecture's 25 MCQs in ${practice
 
   await page.goto(`/rounds?bundle=${bundleId}&course=${courseId}`);
   await expect(page.getByRole('heading', { name: 'Internal Medicine' })).toBeVisible();
+  await page.getByRole('textbox', { name: /Practice name/ }).fill('Cardiology revision');
   const launch = page.getByRole('button', { name: /Start 25 questions/i });
   await expect(launch).toBeEnabled();
   await page.getByLabel('Quiz mode').selectOption(practiceMode);
@@ -96,6 +97,7 @@ test(`lecture quiz builder launches the selected lecture's 25 MCQs in ${practice
 
   await expect.poll(() => generatedBody).not.toBeNull();
   expect(generatedBody).toMatchObject({
+    title: 'Cardiology revision',
     bundle_id: bundleId,
     lecture_ids: [lecture1],
     question_count: 25,

@@ -16,7 +16,7 @@
 }
 
 .achievement-milestones-card > header span {
-  font-size: .78rem;
+  font-size: .875rem;
   font-weight: 700;
   opacity: .72;
 }
@@ -94,7 +94,7 @@
 
 .achievement-latest small {
   margin-bottom: 2px;
-  font-size: .68rem;
+  font-size: .875rem;
   font-weight: 800;
   letter-spacing: .08em;
   opacity: .65;
@@ -133,7 +133,7 @@
 
 .achievement-next-list article span,
 .achievement-next-list article small {
-  font-size: .72rem;
+  font-size: .875rem;
   opacity: .68;
 }
 

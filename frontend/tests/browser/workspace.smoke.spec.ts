@@ -167,6 +167,13 @@ for (const pathname of ['/', '/login', '/register']) {
   test(`public page ${pathname} renders without horizontal overflow`, async ({ page }) => {
     const pageErrors: string[] = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
+    // Public pages are signed out. Model that response instead of relying on an
+    // absent local API (WebKit reports its CORS failure as an uncaught page error).
+    await page.route('**/api/v1/auth/refresh', route => route.fulfill({
+      status: route.request().method() === 'OPTIONS' ? 204 : 401,
+      headers: { 'access-control-allow-origin': frontendOrigin, 'access-control-allow-credentials': 'true', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'access-control-allow-headers': 'authorization,content-type' },
+      contentType: 'application/json', body: route.request().method() === 'OPTIONS' ? undefined : JSON.stringify({ message: 'Not signed in' }),
+    }));
     await page.goto(pathname);
     await expect(page.locator('body')).toBeVisible();
     await expectNoHorizontalOverflow(page);
