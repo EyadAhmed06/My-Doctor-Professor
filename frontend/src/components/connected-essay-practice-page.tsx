@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FiBookOpen, FiCheck, FiChevronDown, FiEdit3, FiPlayCircle } from "react-icons/fi";
+import { TeachingIdentity } from "./teaching-identity";
 import { useAuth } from "./auth-provider";
 import { Panel, ProductShell, Progress } from "./product-shell";
 import "./essay-practice.css";
@@ -90,7 +91,7 @@ export function ConnectedEssayPracticePage() {
 
   return <ProductShell search="Search essay lectures">
     <main className="pp-page essay-practice-page">
-      <header className="essay-practice-heading"><div><span className="page-eyebrow">CASE-BASED ESSAY PRACTICE</span><h1>{course?.courseName || "Essay Questions"}</h1><p>Select one or more lectures. Each practice quiz contains exactly 10 essay questions sampled only from those lectures.</p></div>
+      <header className="essay-practice-heading"><div><span className="page-eyebrow">CASE-BASED ESSAY PRACTICE</span>{course && <TeachingIdentity name={course.courseName} compact/>}<h1>{course?.courseName || "Essay Questions"}</h1><p>Select one or more lectures. Each practice quiz contains exactly 10 essay questions sampled only from those lectures.</p></div>
         <div className="essay-practice-selectors"><label>Bundle<select value={bundleId} onChange={(e) => setBundleId(e.target.value)}>{bundles.map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}</select></label><label>Course<select value={courseId} onChange={(e) => setCourseId(e.target.value)}>{courses.map((c) => <option key={c.id} value={c.id}>{c.courseCode} · {c.courseName}</option>)}</select></label></div></header>
       {error && <p className="form-error" role="alert">{error}</p>}
       {loading ? <Panel><p>Loading essay question pool…</p></Panel> : !course ? <Panel title="No course available"><p>This bundle has no visible course.</p></Panel> :

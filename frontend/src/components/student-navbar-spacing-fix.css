@@ -43,7 +43,7 @@
     padding-inline: 6px !important;
     text-align: center !important;
     white-space: nowrap !important;
-    font-size: clamp(10px, .66vw, 12px) !important;
+    font-size: clamp(14px, .66vw, 14px) !important;
   }
 
   .product-app .pp-topbar > nav > .pp-mobile-nav-link > span {
@@ -55,7 +55,7 @@
     padding-inline: 4px !important;
     background: var(--p-teal) !important;
     color: #fff !important;
-    font: 800 8px/1 Arial, sans-serif !important;
+    font: 800 14px/1 Arial, sans-serif !important;
   }
 
   .product-app .pp-search-command {

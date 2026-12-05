@@ -15,7 +15,7 @@ html[data-theme] body .dashboard-embedded .dash-card h2 {
 
 html[data-theme] body .dashboard-embedded .card-subtitle {
   margin: -5px 18px 8px !important;
-  font-size: 11px !important;
+  font-size: 14px !important;
 }
 
 html[data-theme] body .dashboard-embedded .welcome h1 {
@@ -29,7 +29,7 @@ html[data-theme] body .dashboard-embedded .welcome > div > p:not(.eyebrow) {
 }
 
 html[data-theme] body .dashboard-embedded .welcome .eyebrow {
-  font-size: 11px !important;
+  font-size: 14px !important;
   letter-spacing: .06em;
 }
 
@@ -45,7 +45,7 @@ html[data-theme] body .dashboard-embedded .metric {
 }
 
 html[data-theme] body .dashboard-embedded .metric small {
-  font-size: 11px !important;
+  font-size: 14px !important;
   line-height: 1.35;
 }
 
@@ -56,7 +56,7 @@ html[data-theme] body .dashboard-embedded .metric b {
 
 html[data-theme] body .dashboard-embedded .metric span,
 html[data-theme] body .dashboard-embedded .metric em {
-  font-size: 10px !important;
+  font-size: 14px !important;
   line-height: 1.35;
 }
 
@@ -84,17 +84,17 @@ html[data-theme] body .dashboard-embedded .deadline {
 
 html[data-theme] body .dashboard-embedded .plan-row time,
 html[data-theme] body .dashboard-embedded .deadline small {
-  font-size: 10px !important;
+  font-size: 14px !important;
 }
 
 html[data-theme] body .dashboard-embedded .plan-row strong,
 html[data-theme] body .dashboard-embedded .deadline strong {
-  font-size: 12px !important;
+  font-size: 14px !important;
   line-height: 1.35;
 }
 
 html[data-theme] body .dashboard-embedded .plan-row small {
-  font-size: 10px !important;
+  font-size: 14px !important;
 }
 
 html[data-theme] body .dashboard-embedded .learning-grid {
@@ -108,12 +108,12 @@ html[data-theme] body .dashboard-embedded .learning-grid button {
 }
 
 html[data-theme] body .dashboard-embedded .learning-grid button > strong {
-  font-size: 12px !important;
+  font-size: 14px !important;
 }
 
 html[data-theme] body .dashboard-embedded .learning-grid button > small,
 html[data-theme] body .dashboard-embedded .learning-grid button > span {
-  font-size: 9px !important;
+  font-size: 14px !important;
 }
 
 html[data-theme] body .dashboard-embedded .review-body {
@@ -126,19 +126,19 @@ html[data-theme] body .dashboard-embedded .review-body > div > b {
 
 html[data-theme] body .dashboard-embedded .review-body > div > span,
 html[data-theme] body .dashboard-embedded .review-body li {
-  font-size: 11px !important;
+  font-size: 14px !important;
 }
 
 html[data-theme] body .dashboard-embedded .review-button {
   min-height: 42px;
-  font-size: 12px !important;
+  font-size: 14px !important;
   margin-bottom: 16px !important;
 }
 
 html[data-theme] body .dashboard-embedded .progress-content,
 html[data-theme] body .dashboard-embedded .mastery-list,
 html[data-theme] body .dashboard-embedded .pearl-card blockquote {
-  font-size: 12px !important;
+  font-size: 14px !important;
 }
 
 /* Progress lives in the persistent header shield now. Keep a single source of
@@ -152,7 +152,7 @@ html[data-theme] body .dashboard-embedded .mastery-list button {
 }
 
 html[data-theme] body .dashboard-embedded .mastery-list button > b {
-  font-size: 13px !important;
+  font-size: 14px !important;
 }
 
 @media (min-width: 1500px) {

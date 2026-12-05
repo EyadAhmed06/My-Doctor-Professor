@@ -13,7 +13,7 @@
 .study-card.is-dragging { transition: none; box-shadow: 0 24px 70px rgba(0,0,0,.45); cursor: grabbing; }
 .note-flashcard-panel { display: grid; gap: 10px; }
 .note-flashcard-panel > p { margin: 0; color: var(--muted); line-height: 1.5; }
-.note-flashcard-panel label { display: grid; gap: 6px; color: var(--muted); font-size: 12px; }
+.note-flashcard-panel label { display: grid; gap: 6px; color: var(--muted); font-size: 14px; }
 .note-flashcard-panel select,
 .note-flashcard-panel textarea {
   width: 100%;
@@ -65,7 +65,7 @@
   padding-top: 18px;
   margin-top: 20px;
 }
-.guide-sequence-nav > span { color: var(--muted); font-size: 12px; text-align: center; }
+.guide-sequence-nav > span { color: var(--muted); font-size: 14px; text-align: center; }
 .guide-sequence-nav > button:last-child { justify-self: end; }
 .plan-header-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .what-if-banner {
@@ -81,9 +81,9 @@
 }
 .what-if-banner > div { min-width: 230px; margin-right: auto; }
 .what-if-banner b { color: var(--text); }
-.what-if-banner p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+.what-if-banner p { margin: 3px 0 0; color: var(--muted); font-size: 14px; }
 .what-if-banner > span,
-.what-if-banner > strong { border: 1px solid var(--line); border-radius: 999px; padding: 7px 10px; font-size: 11px; }
+.what-if-banner > strong { border: 1px solid var(--line); border-radius: 999px; padding: 7px 10px; font-size: 14px; }
 .what-if-banner.warning { border-color: rgba(255,171,79,.42); background: rgba(255,171,79,.08); }
 .what-if-banner.warning > strong { color: #ffd198; border-color: rgba(255,171,79,.35); }
 .phase3-calendar > article { transition: border-color 180ms ease, background 180ms ease; }
@@ -115,7 +115,7 @@
   border: 0;
   background: transparent;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 14px;
   cursor: pointer;
 }
 .analytics-recommendations { margin-bottom: 18px; }
@@ -136,7 +136,7 @@
   background: rgba(72,210,199,.09);
   color: var(--teal);
   padding: 6px 8px;
-  font-size: 10px;
+  font-size: 14px;
   font-weight: 800;
   text-align: center;
 }
@@ -146,7 +146,7 @@
 .analytics-recommendations article > div { min-width: 0; }
 .analytics-recommendations h3 { margin: 2px 0 4px; font-size: 15px; }
 .analytics-recommendations small { color: var(--teal); }
-.analytics-recommendations p { margin: 0; color: var(--muted); line-height: 1.45; font-size: 12px; }
+.analytics-recommendations p { margin: 0; color: var(--muted); line-height: 1.45; font-size: 14px; }
 [data-theme="light"] .note-flashcard-panel select,
 [data-theme="light"] .note-flashcard-panel textarea { background: rgba(255,255,255,.8); }
 @media (max-width: 760px) {

@@ -30,13 +30,13 @@
   background: rgba(255,255,255,.06);
   display: grid;
   place-items: center;
-  font-size: 11px;
+  font-size: 14px;
 }
 .notification-groups { display: grid; gap: 24px; }
 .notification-groups > section > h2 {
   margin: 0 0 10px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
   letter-spacing: .09em;
   text-transform: uppercase;
 }

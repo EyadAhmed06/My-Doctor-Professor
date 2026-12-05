@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { FiBookOpen, FiCheck, FiClock, FiFileText, FiPlayCircle } from "react-icons/fi";
+import { FiBookOpen, FiCheck, FiClock, FiFileText, FiPlayCircle, FiSearch, FiEdit3, FiClipboard } from "react-icons/fi";
 import { useAuth } from "./auth-provider";
 import { Panel, ProductShell } from "./product-shell";
 import "./exam-launch.css";
@@ -16,6 +16,7 @@ type Exam = {
   durationMinutes: number | null;
   totalMarks: string | null;
   passingMarks: string | null;
+  createdAt?: string;
 };
 type BundleContent = { bundle: Bundle; past_exams: Exam[] };
 type ActiveAttempt = { id: string; test_mode: "TUTOR" | "TIMED"; started_at: string | null };
@@ -51,6 +52,11 @@ export function ConnectedPastExamsPage() {
   const [loading, setLoading] = useState(true);
   const [loadingConfig, setLoadingConfig] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [libraryFilter, setLibraryFilter] = useState<"all" | "practice" | "exam">("all");
+  const [query, setQuery] = useState("");
+  const [renaming, setRenaming] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [savingName, setSavingName] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -103,6 +109,7 @@ export function ConnectedPastExamsPage() {
 
   useEffect(() => {
     setMode(null);
+    setRenaming(false);
     if (!selectedId) {
       setConfig(null);
       return;
@@ -155,38 +162,40 @@ export function ConnectedPastExamsPage() {
   }
 
   return (
-    <ProductShell search="Search configured exams">
+    <ProductShell search="Search practice and exams">
       <main className="pp-page exam-launch-page">
         <header className="exam-launch-heading">
-          <div><h1>Mock Exams</h1></div>
+          <div><h1>Practice & exams</h1></div>
           <label>Bundle<select value={bundleId} onChange={(event) => setBundleId(event.target.value)}>{bundles.map((bundle) => <option key={bundle.id} value={bundle.id}>{bundle.title}{bundle.read_only ? " · read-only" : ""}</option>)}</select></label>
         </header>
 
         {error && <p className="form-error" role="alert">{error}</p>}
         {loading ? <div className="product-auth-loading">Loading configured exams…</div> : !bundles.length ? <Panel title="No bundle access"><p>You need an active bundle before configured exams can be launched.</p></Panel> : !exams.length ? <Panel title="No configured exams"><p>The instructor has not attached a published exam to this bundle yet.</p></Panel> : (
           <div className="exam-launch-layout">
-            <label className="exam-switcher">Exam or practice session
-              <select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}>
-                {["Configured exams", "Practice history"].map((label) => {
-                  const group = exams.filter((exam) => (exam.testType === "CUSTOM") === (label === "Practice history"));
-                  return group.length > 0 && <optgroup key={label} label={label}>
-                    {group.map((exam) => <option key={exam.id} value={exam.id}>{exam.title}</option>)}
-                  </optgroup>;
-                })}
-              </select>
-            </label>
+            <section className="session-library" aria-label="Assessment library">
+              <div className="session-library-toolbar"><div role="group" aria-label="Assessment type">{(["all", "practice", "exam"] as const).map(value => <button type="button" key={value} aria-pressed={libraryFilter === value} onClick={() => setLibraryFilter(value)}>{value === "all" ? "All sessions" : value === "practice" ? "My practices" : "Instructor exams"}</button>)}</div><label><FiSearch/><span className="sr-only">Find a practice or exam</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search by name or content"/></label></div>
+              <div className="session-library-list">{exams.filter(exam => (libraryFilter === "all" || (exam.testType === "CUSTOM") === (libraryFilter === "practice")) && `${exam.title} ${exam.description || ""}`.toLowerCase().includes(query.trim().toLowerCase())).map(exam => <button type="button" key={exam.id} aria-pressed={selectedId === exam.id} onClick={() => setSelectedId(exam.id)}><span className="session-kind-icon" aria-hidden="true">{exam.testType === "CUSTOM" ? exam.durationMinutes ? <FiClock/> : <FiBookOpen/> : <FiClipboard/>}</span><span><small>{exam.testType === "CUSTOM" ? "Personal practice" : "Instructor exam"}</small><b>{exam.title}</b><span>{exam.description || "Select to view details and choose your mode"}</span>{exam.createdAt && <time dateTime={exam.createdAt}>{new Date(exam.createdAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</time>}</span><span className="session-mode-badge">{exam.durationMinutes ? `${exam.durationMinutes} min` : "Untimed"}</span>{exam.id === selectedId && <FiCheck aria-label="Selected"/>}</button>)}</div>
+              {!exams.some(exam => (libraryFilter === "all" || (exam.testType === "CUSTOM") === (libraryFilter === "practice")) && `${exam.title} ${exam.description || ""}`.toLowerCase().includes(query.trim().toLowerCase())) && <p role="status">No sessions match. Try another name or filter.</p>}
+            </section>
 
             <section className="exam-launch-main">
               {selected ? (
                 <>
                   <section className="exam-launch-hero">
-                    <div><small>{config?.is_final ? "FINAL EXAM" : selected.testType === "CUSTOM" ? "PRACTICE SESSION" : selected.testType}</small><h2>{selected.title}</h2>{selected.description && <p>{selected.description}</p>}</div>
+                    <div><small>{config?.is_final ? "FINAL EXAM" : selected.testType === "CUSTOM" ? "PRACTICE SESSION" : "INSTRUCTOR EXAM"}</small><h2>{selected.title}</h2>{selected.description && <p>{selected.description}</p>}{selected.testType === "CUSTOM" && <button type="button" className="session-rename" onClick={() => { setNewName(selected.title); setRenaming(true); }}><FiEdit3/>Rename practice</button>}</div>
                     <div className="exam-launch-metrics">
                       <span><FiFileText /><b>{loadingConfig ? "—" : config?.question_count ?? "—"}</b><small>Questions configured</small></span>
                       {config && config.mcq_count !== config.question_count && <span><FiBookOpen /><b>{config.mcq_count}</b><small>MCQs</small></span>}
-                      <span><FiClock /><b>{selected.durationMinutes ? `${selected.durationMinutes}m` : "Untimed"}</b><small>Instructor duration</small></span>
+                      <span><FiClock /><b>{selected.durationMinutes ? `${selected.durationMinutes}m` : "Untimed"}</b><small>Time limit</small></span>
                     </div>
                   </section>
+
+                  {renaming && <form className="practice-rename-form" onSubmit={async event => {
+                    event.preventDefault(); if (!newName.trim() || savingName) return; setSavingName(true); setError(null);
+                    try { await request(`/tests/practice/${selected.id}/name`, { method: "PUT", body: { title: newName.trim() } }); setExams(current => current.map(exam => exam.id === selected.id ? { ...exam, title: newName.trim() } : exam)); setRenaming(false); }
+                    catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to rename this practice."); }
+                    finally { setSavingName(false); }
+                  }}><label>Practice name<input autoFocus required maxLength={160} value={newName} onChange={event => setNewName(event.target.value)}/></label><button type="submit" className="pp-button" disabled={savingName || !newName.trim()}>{savingName ? "Saving…" : "Save name"}</button><button type="button" disabled={savingName} onClick={() => setRenaming(false)}>Cancel</button></form>}
 
                   {activeAttempt ? <section className="exam-resume-banner" role="status">
                     <div><small>UNFINISHED ATTEMPT</small><h3>Continue where you stopped</h3><p>This {selected.testType === "CUSTOM" ? "practice session" : "exam"} is already in progress in <b>{activeAttempt.test_mode === "TIMED" ? "Timed" : "Tutor"}</b> mode. Resume opens that exact attempt; it never creates a duplicate.</p></div>
@@ -214,7 +223,7 @@ export function ConnectedPastExamsPage() {
 
                   <footer className="exam-launch-footer">
                     <div><small>{activeAttempt ? "Resuming" : "Starting"}</small><b>{activeAttempt ? `${activeAttempt.test_mode === "TIMED" ? "Timed" : "Tutor"} · existing attempt` : !mode ? "Choose Tutor or Timed mode" : mode === "TIMED" ? `Timed · ${selected.durationMinutes} minutes` : "Tutor · untimed"}</b></div>
-                    <button className="pp-button" type="button" disabled={launchDisabled || starting || loadingConfig} onClick={() => void startExam()}><FiPlayCircle />{starting ? "Opening…" : activeAttempt ? selected.testType === "CUSTOM" ? "Resume practice" : "Resume exam" : !mode ? "Choose a mode" : config?.is_final ? "Start 200-MCQ Final" : "Start exam"}</button>
+                    <button className="pp-button" type="button" disabled={launchDisabled || starting || loadingConfig} onClick={() => void startExam()}><FiPlayCircle />{starting ? "Opening…" : activeAttempt ? selected.testType === "CUSTOM" ? "Resume practice" : "Resume exam" : !mode ? "Choose a mode" : config?.is_final ? "Start 200-MCQ Final" : selected.testType === "CUSTOM" ? "Start practice" : "Start exam"}</button>
                   </footer>
                 </>
               ) : <Panel title="Select an exam"><p>Choose an instructor-configured assessment from the left.</p></Panel>}

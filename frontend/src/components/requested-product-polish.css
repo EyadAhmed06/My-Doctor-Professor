@@ -85,7 +85,7 @@
     border: 1px solid currentColor;
     border-radius: 10px;
     white-space: nowrap;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 800;
   }
   .public-nav .public-actions:has(a[href="/login"]) > a[href="/register"] {
@@ -185,7 +185,7 @@
   .public-brand { max-width: 46vw !important; }
   .public-nav .public-actions:has(a[href="/login"]) > a[href="/login"] {
     padding-inline: 9px;
-    font-size: 12px;
+    font-size: 14px;
   }
   .auth-proof-strip > div,
   .registration-proof-strip > div {

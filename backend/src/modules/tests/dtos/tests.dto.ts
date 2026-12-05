@@ -60,6 +60,7 @@ export class ReorderTestQuestionsDto {
 export class StartTestAttemptDto { @IsEnum(TestMode) test_mode:TestMode; }
 export class PracticeCatalogQueryDto { @IsUUID() bundle_id:string; @IsUUID() course_id:string; }
 export class GeneratePracticeTestDto {
+ @IsOptional() @Transform(({value}: {value:unknown}) => typeof value === 'string' ? value.trim() : value) @IsString() @IsNotEmpty() @MaxLength(160) title?:string;
  @IsUUID() bundle_id:string;
  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(50) @ArrayUnique()
  @IsString({each:true}) @Matches(POSTGRES_UUID_TEXT,{each:true,message:'each lecture_id must use UUID text format'})
@@ -70,6 +71,9 @@ export class GeneratePracticeTestDto {
  @IsOptional() @IsEnum(QuestionDifficulty) difficulty?:QuestionDifficulty;
  @IsEnum(TestMode) test_mode:TestMode;
  @IsOptional() @IsInt() @Min(1) @Max(600) duration_minutes?:number;
+}
+export class RenamePracticeDto {
+ @Transform(({value}: {value:unknown}) => typeof value === 'string' ? value.trim() : value) @IsString() @IsNotEmpty() @MaxLength(160) title:string;
 }
 export class SaveAnswerDto {
  @IsOptional() @IsString() @Matches(POSTGRES_UUID_TEXT,{message:'selected_option_id must use UUID text format'}) selected_option_id?:string;

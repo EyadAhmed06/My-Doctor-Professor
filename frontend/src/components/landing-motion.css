@@ -75,14 +75,14 @@ html[data-theme="dark"] .home-first-load {
 }
 
 .home-first-load-copy span {
-  font-size: .78rem;
+  font-size: .875rem;
   font-weight: 800;
   letter-spacing: .22em;
 }
 
 .home-first-load-copy small {
   opacity: .58;
-  font-size: .78rem;
+  font-size: .875rem;
   letter-spacing: .025em;
 }
 
@@ -299,7 +299,7 @@ html[data-theme="dark"] .home-first-load {
   }
 
   .home-first-load-copy span {
-    font-size: .7rem;
+    font-size: .875rem;
     letter-spacing: .17em;
   }
 

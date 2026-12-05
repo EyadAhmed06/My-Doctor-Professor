@@ -173,12 +173,12 @@ export class McqPracticeService {
       const now = new Date();
       const total = selected.reduce((sum, question) => sum + Number(question.marks), 0);
       const test = await manager.save(Test, manager.create(Test, {
-        title: bundleFinal
+        title: (dto.title?.trim() || (bundleFinal
           ? `200-MCQ Bundle Final · ${now.toISOString().slice(0, 10)}`
-          : `${dto.question_count}-MCQ ${dto.test_mode === TestMode.TIMED ? 'Timed' : 'Tutor'} practice · ${now.toISOString().slice(0, 10)}`,
+          : `${lectures.length === 1 ? lectures[0].title : lectures[0].week.course.courseName} · ${dto.test_mode === TestMode.TIMED ? 'Timed' : 'Tutor'} practice`)).slice(0, 160),
         description: bundleFinal
           ? 'Generated as 40 MCQs from each of five courses.'
-          : `Generated from ${lectures.length} selected lecture${lectures.length === 1 ? '' : 's'}`,
+          : `${lectures[0].week.course.courseName} · ${[...new Set(lectures.map(lecture => `Week ${lecture.week.weekNumber}`))].join(', ')} · ${lectures.length} lecture${lectures.length === 1 ? '' : 's'} · ${dto.question_count} MCQs`,
         testType: TestType.CUSTOM,
         courseId,
         weekId: null,
@@ -234,8 +234,17 @@ export class McqPracticeService {
       test_mode: dto.test_mode,
       duration_minutes: dto.duration_minutes ?? null,
       difficulty: dto.difficulty ?? null,
+      ...(dto.title?.trim() ? { title: dto.title.trim() } : {}),
     };
     return createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
+  }
+
+  async rename(testId: string, title: string, actor: AuthenticatedUser) {
+    const repository = this.dataSource.getRepository(Test);
+    const test = await repository.findOne({ where: { id: testId, createdBy: actor.userId, testType: TestType.CUSTOM } });
+    if (!test) throw new NotFoundException('Practice session not found');
+    test.title = title.trim();
+    return repository.save(test);
   }
 
   private async findGeneration(

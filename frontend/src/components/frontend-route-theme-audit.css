@@ -350,14 +350,14 @@ body {
 .role-heading p,
 .study-guides-title p {
   max-width: 760px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.65;
 }
 
 .page-eyebrow,
 .pp-eyebrow {
   letter-spacing: .095em;
-  font-size: 9px;
+  font-size: 14px;
   font-weight: 800;
 }
 

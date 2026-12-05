@@ -131,11 +131,16 @@ test('semester discovery carries a selected destination into account creation',a
 
 test('signup preserves credentials, phone and semester when navigating between steps',async({page})=>{
   await signedOutJourney(page);await page.goto('/register?semester=3&next=%2Fbundles%3Fsemester%3D3');
+  // The mocked optional provider removes its loading control and divider asynchronously.
+  // Wait for that layout change before interacting with the mobile form.
+  await expect(page.locator('.google-auth-unavailable-marker')).toHaveCount(1);
+  await expect(page.getByRole('button',{name:'Continue',exact:true})).toBeEnabled();
   await page.getByLabel('Full name',{exact:true}).fill('Test Learner');
   await page.getByLabel('Email address',{exact:true}).fill('learner@example.test');
   await page.getByLabel('Password',{exact:true}).fill('StudyPass123');
   await page.getByLabel('Confirm password',{exact:true}).fill('StudyPass123');
   await page.getByRole('button',{name:'Continue',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Make it yours, Test.'})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Make it yours, Test.'})).toBeFocused();
   await page.getByRole('textbox',{name:'Local phone number'}).fill('01012345678');
   await page.getByRole('radio',{name:'Semester 4',exact:true}).check();
