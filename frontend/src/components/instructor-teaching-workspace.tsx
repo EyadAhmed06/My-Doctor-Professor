@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { TeachingIdentity } from "./teaching-identity";
 import { ResourceUploadPage } from "./resource-upload-page";
 import "./instructor-refinement.css";
+import "./connected-teaching.css";
 import { useCallback, useEffect, useState } from "react";
 import {
   FiArrowLeft, FiArrowRight, FiBox, FiCalendar, FiCheckSquare,
@@ -192,6 +193,7 @@ export function InstructorTeachingWorkspace({ bundlesMode = false }: { bundlesMo
         <Link className="teaching-course-object teaching-create-bundle" href="/bundles?create=1"><FiPlus /><strong>Create bundle</strong><small>Set up content and access</small></Link>
       </section>}
     </> : !scope.course_id ? <>
+      <div className="teaching-mobile-semester"><label htmlFor="teaching-semester">Semester</label><select id="teaching-semester" value={scope.semester_id || ""} onChange={event=>updateScope({semester_id:event.target.value})}><option value="">All semesters</option>{semesters.map(item=><option key={item.id} value={item.id}>Semester {item.semesterNumber}</option>)}</select><button type="button" onClick={()=>setAction({kind:"semester",number:Math.max(0,...semesters.map(item=>item.semesterNumber))+1})}><FiPlus/> Add semester</button></div>
       <div className="teaching-semester-strip" role="group" aria-label="Choose semester"><button aria-pressed={!scope.semester_id} onClick={() => updateScope({ semester_id: "" })}>All semesters</button>
         {semesters.map(item => <button key={item.id} aria-pressed={scope.semester_id === item.id} onClick={() => updateScope({ semester_id: item.id })}><FiCalendar /> Semester {item.semesterNumber}</button>)}
         <button onClick={() => setAction({ kind: "semester", number: Math.max(0, ...semesters.map(item => item.semesterNumber)) + 1 })}><FiPlus /> Semester</button>
@@ -201,7 +203,7 @@ export function InstructorTeachingWorkspace({ bundlesMode = false }: { bundlesMo
         {visibleCourses.map(item => <button className="teaching-course-object" key={item.id} onClick={() => chooseCourse(item)}><TeachingIdentity name={item.courseName} /><strong>{item.courseName}</strong><small>{item.courseCode}<span className="teaching-card-semester">Semester {item.semester?.semesterNumber ?? semesters.find(value => value.id === item.semesterId)?.semesterNumber ?? "—"}</span></small><span>Explore curriculum <FiArrowRight /></span></button>)}
         {!visibleCourses.length && !loading && <EmptyState title={needle ? "No courses match" : "No courses in this scope"} description="Choose another semester, clear the search, or create a course." />}
       </section>
-      <nav className="teaching-content-identities teaching-global-library" aria-label="Teaching library">{teachingDestinations.filter(item => !["workspace", "curriculum"].includes(item.key)).map(({ key, label, href, Icon }) => <Link className="teaching-identity" key={key} href={scopeHref(href)}><Icon /><strong>{label}</strong></Link>)}</nav>
+      <nav className="teaching-content-identities teaching-global-library" aria-label="Teaching library">{teachingDestinations.filter(item => !["workspace", "curriculum"].includes(item.key)).map(({ key, label, href, Icon }) => <Link className="teaching-identity" key={key} href={scopeHref(href)}><Icon /><strong>{key === "questions" ? "Question bank" : label}</strong></Link>)}</nav>
     </> : loading && !course ? <PageSkeleton variant="workspace" label="Loading course relationships" /> : course ? <>
       <div className="teaching-course-context"><button className="teaching-quiet-button" onClick={() => updateScope({ course_id: "" })}><FiArrowLeft /> Courses</button><span>{course.courseCode}</span>
         <details className="teaching-object-menu"><summary><FiMoreHorizontal /><span>Course actions</span></summary><div><ContentRecordActions kind="course" name={course.courseName} nameField="course_name" description={course.description || null} endpoint={`/academic/courses/${course.id}`} afterChange={removed => { if (removed) updateScope({ course_id: "" }); refresh(); return Promise.resolve(); }} removable /></div></details>

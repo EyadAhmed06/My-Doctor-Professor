@@ -7,6 +7,7 @@ import { scopedTeachingHref, teachingDestinations, useTeachingScope } from "./te
 import { TeachingContextBar } from "./teaching-context-bar";
 import "./instructor-workspace.css";
 import "./instructor-refinement.css";
+import "./connected-teaching.css";
 import "./instructor-navigation.css";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -44,6 +45,7 @@ import "./content-protection.css";
 import "./admin-workspace-redesign.css";
 import "./student-experience.css";
 import "./staff-workspace.css";
+import "./mobile-workspace-refinement.css";
 
 type NavItem = { label: string; href: string; Icon?: IconType };
 type NotificationPreview = {
@@ -210,11 +212,21 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
   useEffect(() => {
     if (!open) return;
     document.body.style.overflow = "hidden";
-    const close = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    const navigation = document.getElementById("product-navigation");
+    navigation?.querySelector<HTMLButtonElement>(".pp-nav-close")?.focus();
+    const close = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+      if (event.key !== "Tab" || !navigation) return;
+      const focusable = [...navigation.querySelectorAll<HTMLElement>('a[href],button,summary')].filter(node=>node.getClientRects().length && !node.hasAttribute("disabled"));
+      const first=focusable[0],last=focusable[focusable.length-1];
+      if (event.shiftKey && document.activeElement===first) { event.preventDefault();last?.focus(); }
+      else if (!event.shiftKey && document.activeElement===last) { event.preventDefault();first?.focus(); }
+    };
     window.addEventListener("keydown", close);
     return () => {
       document.body.style.removeProperty("overflow");
       window.removeEventListener("keydown", close);
+      document.querySelector<HTMLButtonElement>(".pp-menu")?.focus();
     };
   }, [open]);
 
@@ -338,16 +350,18 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
       <button className="pp-menu" onClick={() => setOpen(true)} aria-label={translate("Open menu")} aria-expanded={open} aria-controls="product-navigation"><FiMenu /></button>
       {open && <button className="pp-mobile-overlay" type="button" aria-label={translate("Close navigation")} onClick={() => setOpen(false)} />}
       <nav id="product-navigation" className={open ? "open" : ""} style={open ? { display: "flex", visibility: "visible", transform: "translateX(0)", pointerEvents: "auto" } : undefined} aria-label="Primary navigation">
+        <div className="pp-drawer-heading"><span>{translate(roleLabel)}</span><b>{displayName}</b></div>
         <button className="pp-nav-close" type="button" onClick={() => setOpen(false)} aria-label={translate("Close menu")}><FiX /></button>
         {user.role === "STUDENT" ? <>
-          {nav.filter(item => item.href === "/dashboard" || item.href === "/bundles").map(item => <Link key={item.href} prefetch={false} href={item.href} aria-current={isNavActive(path,item.href) || item.href === "/bundles" && path === "/learn" ? "page" : undefined} onClick={()=>setOpen(false)}>{translate(item.label)}</Link>)}
-          <details ref={practiceRef} className="student-practice-menu"><summary className={practicePaths.has(path)?"active":""}>{translate("Practice")}<FiChevronDown/></summary><div>{nav.filter(item=>practicePaths.has(item.href)).map(item=><Link key={item.href} prefetch={false} href={item.href} aria-current={isNavActive(path,item.href)?"page":undefined} onClick={()=>{setOpen(false);if(practiceRef.current)practiceRef.current.open=false;}}>{item.Icon&&<item.Icon/>}{translate(item.label)}</Link>)}</div></details>
-          {nav.filter(item=>!["/dashboard","/bundles"].includes(item.href)&&!practicePaths.has(item.href)).map(item=><Link key={item.href} prefetch={false} href={item.href} aria-current={isNavActive(path,item.href)?"page":undefined} onClick={()=>setOpen(false)}>{translate(item.label)}</Link>)}
+          {nav.filter(item => item.href === "/dashboard" || item.href === "/bundles").map(item => <Link key={item.href} prefetch={false} href={item.href} aria-current={isNavActive(path,item.href) || item.href === "/bundles" && path === "/learn" ? "page" : undefined} onClick={()=>setOpen(false)}>{item.Icon&&<item.Icon className="pp-nav-icon" aria-hidden="true"/>}<span>{translate(item.label)}</span></Link>)}
+          <details ref={practiceRef} className="student-practice-menu"><summary className={practicePaths.has(path)?"active":""}><FiCheckSquare className="pp-nav-icon" aria-hidden="true"/><span>{translate("Practice")}</span><FiChevronDown/></summary><div>{nav.filter(item=>practicePaths.has(item.href)).map(item=><Link key={item.href} prefetch={false} href={item.href} aria-current={isNavActive(path,item.href)?"page":undefined} onClick={()=>{setOpen(false);if(practiceRef.current)practiceRef.current.open=false;}}>{item.Icon&&<item.Icon/>}{translate(item.label)}</Link>)}</div></details>
+          {nav.filter(item=>!["/dashboard","/bundles"].includes(item.href)&&!practicePaths.has(item.href)).map(item=><Link key={item.href} prefetch={false} href={item.href} aria-current={isNavActive(path,item.href)?"page":undefined} onClick={()=>setOpen(false)}>{item.Icon&&<item.Icon className="pp-nav-icon" aria-hidden="true"/>}<span>{translate(item.label)}</span></Link>)}
         </> : user.role === "INSTRUCTOR" ? <>
-          {nav.filter(item=>item.href==='/instructor'||item.href==='/instructor/courses').map(item=><Link key={item.href} prefetch={false} href={scopedTeachingHref(item.href,teachingScope)} aria-current={isNavActive(path,item.href)?'page':undefined} onClick={()=>{setOpen(false);if(path!==item.href)startNavigation();}}><span>{translate(item.label)}</span></Link>)}
-          <details className="instructor-content-menu" ref={contentRef}><summary className={[...instructorContentPaths].some(href=>isNavActive(path,href))?'active':''}><span>{translate('Teaching content')}</span><FiChevronDown/></summary><div>{nav.filter(item=>instructorContentPaths.has(item.href)).map(item=><Link key={item.href} prefetch={false} aria-current={isNavActive(path,item.href)?'page':undefined} href={scopedTeachingHref(item.href,teachingScope)} onClick={()=>{setOpen(false);if(contentRef.current)contentRef.current.open=false;startNavigation();}}>{item.Icon&&<item.Icon/>}<span>{translate(item.label)}</span></Link>)}</div></details>
-          {nav.filter(item=>item.href==='/instructor/assessments'||item.href==='/bundles').map(item=><Link key={item.href} prefetch={false} href={scopedTeachingHref(item.href,teachingScope)} aria-current={isNavActive(path,item.href)?'page':undefined} onClick={()=>{setOpen(false);startNavigation();}}><span>{translate(item.label)}</span></Link>)}
+          {nav.filter(item=>item.href==='/instructor'||item.href==='/instructor/courses').map(item=><Link key={item.href} prefetch={false} href={scopedTeachingHref(item.href,teachingScope)} aria-current={isNavActive(path,item.href)?'page':undefined} onClick={()=>{setOpen(false);if(path!==item.href)startNavigation();}}>{item.Icon&&<item.Icon className="pp-nav-icon" aria-hidden="true"/>}<span>{translate(item.label)}</span></Link>)}
+          <Link prefetch={false} href={scopedTeachingHref("/instructor/questions",teachingScope)} aria-current={[...instructorContentPaths].some(href=>isNavActive(path,href))?"page":undefined} onClick={()=>{setOpen(false);startNavigation();}}><FiLayers className="pp-nav-icon" aria-hidden="true"/><span>{translate("Teaching content")}</span></Link>
+          {nav.filter(item=>item.href==='/instructor/assessments'||item.href==='/bundles').map(item=><Link key={item.href} prefetch={false} href={scopedTeachingHref(item.href,teachingScope)} aria-current={isNavActive(path,item.href)?'page':undefined} onClick={()=>{setOpen(false);startNavigation();}}>{item.Icon&&<item.Icon className="pp-nav-icon" aria-hidden="true"/>}<span>{translate(item.label)}</span></Link>)}
         </> : nav.map(item => <Link key={item.href} prefetch={true} aria-current={isNavActive(path, item.href) ? "page" : undefined} className={isNavActive(path, item.href) ? "active" : ""} href={user.role === "INSTRUCTOR" ? scopedTeachingHref(item.href, teachingScope) : item.href} onClick={() => { if (path !== item.href) startNavigation(); if (open) setOpen(false); }}>{item.Icon && <item.Icon aria-hidden="true" />}<span>{translate(item.label)}</span></Link>)}
+        <div className="pp-drawer-tools"><button type="button" onClick={()=>{setOpen(false);openPalette();}}><FiSearch/>{translate("Search")}</button>{!admin&&<Link href="/settings" onClick={()=>setOpen(false)}><FiSettings/>{translate("Settings")}</Link>}</div>
       </nav>
       <button className="pp-search-command" type="button" onClick={openPalette} aria-label={`${translate("Open command palette")}. ${translate(search)}`}><FiSearch /><span>{translate(search)}</span><kbd>⌘ K</kbd></button>
       <div className="pp-profile">

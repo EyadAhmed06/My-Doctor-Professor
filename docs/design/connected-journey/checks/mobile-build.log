@@ -1,0 +1,86 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> frontend@0.1.0 prebuild
+> node scripts/sync-draco-decoder.mjs
+
+Draco decoder synced from three@0.185.1 (3 files, 745 KB)
+
+> frontend@0.1.0 build
+> next build
+
+▲ Next.js 16.4.3 (Turbopack)
+✓ Running next.config.ts took 101ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 1170ms
+  Running TypeScript ...
+  Finished TypeScript in 3.5s ...
+  Collecting page data using 8 workers ...
+  Generating static pages using 8 workers (0/64) ...
+  Generating static pages using 8 workers (16/64) 
+  Generating static pages using 8 workers (32/64) 
+  Generating static pages using 8 workers (48/64) 
+✓ Generating static pages using 8 workers (64/64) in 718ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /admin
+├ ○ /admin/academics
+├ ○ /admin/assessments
+├ ○ /admin/audit
+├ ○ /admin/flashcards
+├ ○ /admin/questions
+├ ○ /admin/questions/import
+├ ○ /admin/questions/import-essay
+├ ○ /admin/users
+├ ○ /analytics
+├ ○ /anatomy
+├ ƒ /anatomy/[region]
+├ ○ /assessments
+├ ○ /bundles
+├ ○ /dashboard
+├ ○ /essay-practice
+├ ○ /essay-practice/session
+├ ○ /flashcards
+├ ○ /forgot-password
+├ ƒ /guidelines
+├ ○ /instructor
+├ ○ /instructor/assessments
+├ ○ /instructor/courses
+├ ○ /instructor/essay-cases
+├ ○ /instructor/flashcards
+├ ○ /instructor/questions
+├ ○ /instructor/questions/import
+├ ○ /instructor/questions/import-essay
+├ ○ /instructor/quizzes
+├ ƒ /learn
+├ ○ /licenses
+├ ○ /login
+├ ƒ /mock-exam/session
+├ ○ /notebook
+├ ○ /notebook/new
+├ ○ /notebook/pearl
+├ ○ /notifications
+├ ○ /past-exams
+├ ○ /privacy
+├ ○ /register
+├ ○ /reset-password
+├ ○ /resources/upload
+├ ○ /rounds
+├ ○ /rounds/case-14-02/reasoning
+├ ○ /settings
+├ ○ /shortcuts
+├ ○ /studio
+├ ○ /study-plan
+├ ○ /study-plan/calendar
+├ ○ /study-plan/settings
+├ ○ /subscription
+├ ○ /terms
+└ ○ /verify-email
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

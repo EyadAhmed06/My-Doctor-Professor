@@ -1,26 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { FiArrowLeft, FiBookOpen, FiCloud, FiShield, FiUsers } from "react-icons/fi";
-import { Brand, Field, icons, SubmitForm } from "./ui";
+import { FiArrowLeft, FiArrowRight, FiCheck, FiRefreshCw } from "react-icons/fi";
+import { Brand, Field, icons } from "./ui";
 import { apiRequest, ApiError } from "@/lib/api";
 import { getOrCreateDeviceIdentity } from "@/lib/device-identity";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "./auth-provider";
 import type { GoogleOnboardingResult } from "./auth-provider";
 import { GoogleSignInButton } from "./google-sign-in-button";
-import { AuthMotion } from "./auth-motion";
+import { SemesterPicker } from "./semester-picker";
+import { authDestination, authLink } from "@/lib/auth-destination";
+import "./connected-journey.css";
 import { useLocale } from "./locale-provider";
 import "./content-protection.css";
-import styles from "./register-page.module.css";
 
-const registrationProof=[
-  {Icon:FiShield,title:"Secure & Private",copy:"One-time email codes protect account activation"},
-  {Icon:FiBookOpen,title:"For Medical Students",copy:"Built specially for your journey"},
-  {Icon:FiCloud,title:"Device Protected",copy:"Your account stays bound to your approved browser"},
-  {Icon:FiUsers,title:"Structured Learning",copy:"Courses, questions, notes, and review"},
-];
 
 const ARAB_COUNTRY_CODES=[
   {code:"+20",label:"Egypt",flag:"🇪🇬"},
@@ -66,6 +61,11 @@ function normalizePhone(countryCode:string,localNumber:string):string|null{
 
 export function RegisterPage() {
   const router=useRouter();
+  const [step,setStep]=useState(1);
+  const [focus,setFocus]=useState(false);
+  const [loginHref,setLoginHref]=useState("/login");
+  const busyRef=useRef(false);
+  const headingRef=useRef<HTMLHeadingElement>(null);
   const {googleLogin,completeGoogleSignup,user,loading:authLoading}=useAuth();
   const {locale}=useLocale();
   const [form,setForm]=useState({full_name:"",email:"",password:"",confirm_password:"",current_semester:"1"});
@@ -93,15 +93,20 @@ export function RegisterPage() {
   };
 
   useEffect(()=>{
-    if(!authLoading&&user){router.replace("/dashboard");return;}
+    if(!authLoading&&user){router.replace(authDestination(user.role));return;}
+    setLoginHref(authLink("/login"));
+    const selected=new URL(authLink("/register"),window.location.origin).searchParams.get("semester");
+    if(selected&&/^[1-8]$/.test(selected))setForm(current=>({...current,current_semester:selected}));
     const stored=readGoogleOnboarding();
     if(stored){
       setGoogleOnboarding(stored);
+      setStep(2);
       setForm(current=>({...current,full_name:stored.profile.full_name,email:stored.profile.email,password:"",confirm_password:""}));
     }
   },[authLoading,router,user]);
 
   async function submit(){
+    if(busyRef.current||authLoading||user)return;
     setError(null);
     const phoneNumber=normalizePhone(phoneCountry,phoneLocal);
     const semester=Number.parseInt(form.current_semester,10);
@@ -109,21 +114,22 @@ export function RegisterPage() {
     if(!Number.isInteger(semester)||semester<1||semester>8){setError("Current semester must be a number from 1 to 8.");return;}
     if(!accepted){setError("You must agree to the Terms of Service and Privacy Policy.");return;}
     if(!googleOnboarding&&form.password!==form.confirm_password){setError("Passwords do not match.");return;}
+    busyRef.current=true;
     setLoading(true);
     try{
       if(googleOnboarding){
-        await completeGoogleSignup({
+        const account=await completeGoogleSignup({
           onboarding_token:googleOnboarding.onboarding_token,
           phone_number:phoneNumber,
           current_semester:semester,
         });
         sessionStorage.removeItem(GOOGLE_ONBOARDING_KEY);
-        router.replace("/dashboard");
+        router.replace(authDestination(account.role));
       }else{
         const identity=await getOrCreateDeviceIdentity();
         await apiRequest<{message:string}>("/auth/signup",{method:"POST",body:{
-          full_name:form.full_name,
-          email:form.email,
+          full_name:form.full_name.trim(),
+          email:form.email.trim(),
           phone_number:phoneNumber,
           password:form.password,
           role:"STUDENT",
@@ -133,10 +139,12 @@ export function RegisterPage() {
           device_label:identity.deviceLabel,
           device_registration_signature:await identity.signRegistrationProof(),
         }});
-        router.push(`/verify-email?email=${encodeURIComponent(form.email)}`);
+        const target=authLink("/login");
+        const next=new URLSearchParams(target.split("?")[1]||"").get("next");
+        router.push(`/verify-email?email=${encodeURIComponent(form.email)}${next?`&next=${encodeURIComponent(next)}`:""}`);
       }
     }catch(cause){setError(resolveErrorMessage(cause, "Unable to create your account. Please try again."));}
-    finally{setLoading(false);}
+    finally{busyRef.current=false;setLoading(false);}
   }
 
   const handleGoogleCredential=useCallback(async(credential:string)=>{
@@ -147,54 +155,48 @@ export function RegisterPage() {
       if("requires_onboarding" in result){
         sessionStorage.setItem(GOOGLE_ONBOARDING_KEY,JSON.stringify(result));
         setGoogleOnboarding(result);
+        setStep(2);
         setForm(current=>({...current,full_name:result.profile.full_name,email:result.profile.email,password:"",confirm_password:""}));
       }else{
-        router.replace("/dashboard");
+        router.replace(authDestination(result.role));
       }
     }catch(cause){setError(resolveErrorMessage(cause, "Google sign-up could not be started."));}
     finally{setGoogleLoading(false);}
   },[authLoading,googleLoading,googleLogin,resolveErrorMessage,router]);
 
-  return <main className="registration-page reference-register auth-motion-page" data-auth-motion-root>
-    <AuthMotion variant="register" />
-    <section className="registration-story auth-motion-story">
-      <Brand />
-      <figure className="auth-organ-visual lungs-story-image">
-        <img src="/media/register-lungs-reference.webp" alt="Luminous respiratory system anatomy illustration" width={1122} height={1402} decoding="async" fetchPriority="low" />
-      </figure>
-    </section>
-    <section className="registration-form-side auth-motion-form">
-      <div className="registration-card">
-        <div className="registration-top"><Link href="/"><FiArrowLeft /> Back to home</Link><span>Already registered? <Link href="/login">Log in</Link></span></div>
-        <div className="registration-content">
-          <span className="step-label">ACCOUNT SETUP</span><h2>{googleOnboarding?"Complete your student profile":"Create your account"}</h2><p>{googleOnboarding?"Google verified your identity. Add the details required for your student workspace.":<>Tell us where you are in your medical journey.<br/>Your internal student ID will be created automatically.</>}</p>
-          {googleOnboarding?<div className="google-linked-profile"><span>{googleOnboarding.profile.picture?<img src={googleOnboarding.profile.picture} alt="" referrerPolicy="no-referrer"/>:<b>G</b>}</span><div><strong>{googleOnboarding.profile.full_name}</strong><small>{googleOnboarding.profile.email}</small></div><em>Verified by Google</em></div>:<><GoogleSignInButton onCredential={handleGoogleCredential} disabled={authLoading||loading||googleLoading}/><div className="or"><span/>or use email<span/></div></>}
-          <SubmitForm className="registration-form" buttonText={googleOnboarding?"Create student workspace":"Create account"} onSubmit={submit} loading={loading||authLoading} error={error}>
-            <div className="form-grid">
-              {!googleOnboarding&&<><Field label="Full name" icon={icons.User} placeholder="Enter your full name" value={form.full_name} onChange={update("full_name")} required autoComplete="name"/><Field label="Email address" icon={icons.Mail} placeholder="you@example.com" type="email" value={form.email} onChange={update("email")} required autoComplete="email"/></>}
-              <label className={styles.phoneField}>
-                <span>Phone number</span>
-                <span className={styles.phoneShell}>
-                  <select className={styles.countrySelect} value={phoneCountry} onChange={event=>setPhoneCountry(event.target.value)} aria-label="Country calling code">
-                    {ARAB_COUNTRY_CODES.map(country=><option key={`${country.label}-${country.code}`} value={country.code}>{country.flag} {country.code} · {country.label}</option>)}
-                  </select>
-                  <input className={styles.phoneInput} type="tel" inputMode="tel" autoComplete="tel-national" value={phoneLocal} onChange={event=>setPhoneLocal(event.target.value)} required maxLength={22}/>
-                </span>
-                <small className={styles.helper}>Choose your country code and enter the local number. We store it in international E.164 format.</small>
-              </label>
-              {!googleOnboarding&&<><Field label="Password" icon={icons.Lock} placeholder="8+ characters with upper, lower, and number" type="password" value={form.password} onChange={update("password")} required minLength={8} autoComplete="new-password"/><Field label="Confirm password" icon={icons.Lock} placeholder="Repeat your password" type="password" value={form.confirm_password} onChange={update("confirm_password")} required minLength={8} autoComplete="new-password"/></>}
-            </div>
-            <div className="registration-divider"><span>Academic information</span></div>
-            <div className="form-grid academic-grid"><Field label="Current semester" placeholder="1" type="number" min={1} max={8} step={1} value={form.current_semester} onChange={update("current_semester")} required/></div>
-            <label className="checkline terms"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/><span>I agree to the <Link href="/terms">Terms of Service</Link> and <Link href="/privacy">Privacy Policy</Link>.</span></label>
-            <p className="content-protection-notice">{locale === "ar" ? "المحتوى التعليمي مخصص لصاحب الحساب المشترك فقط. يُمنع تصويره أو تسجيله أو مشاركته. قد تُعلّق الإدارة الوصول بعد مراجعة أي بلاغ موثّق، ويمكن التواصل معها لإعادة التفعيل." : "Course content is for the enrolled account holder only. Do not screenshot, record, or share it. Administrators may deactivate access after reviewing a documented misuse report; you can contact them to request reactivation."}</p>
-          </SubmitForm>
-          {googleLoading&&<p className="google-auth-status" role="status">Verifying your Google account…</p>}
-          <footer className="registration-proof-strip auth-motion-footer">
-            {registrationProof.map(({Icon,title,copy})=><div key={title}><Icon/><b>{title}</b><small>{copy}</small></div>)}
-          </footer>
-        </div>
-      </div>
-    </section>
+  const checks=[{label:"At least 8 characters",met:form.password.length>=8},{label:"Upper and lower case letters",met:/[A-Z]/.test(form.password)&&/[a-z]/.test(form.password)},{label:"At least one number",met:/\d/.test(form.password)}];
+  function changeStep(next:number){setError(null);setStep(next);requestAnimationFrame(()=>headingRef.current?.focus());}
+  function continueAccount(event:React.FormEvent<HTMLFormElement>){event.preventDefault();if(!name){setError("Enter your full name.");return;}if(!checks.every(check=>check.met)){setError("Use 8 or more characters with upper and lower case letters and a number.");return;}if(form.password!==form.confirm_password){setError("Passwords do not match.");return;}changeStep(2);}
+  const name=form.full_name.trim();const initials=name.split(/\s+/).filter(Boolean).slice(0,2).map(part=>part[0]).join("").toUpperCase()||"MDP";
+  return <main className={`journey-auth journey-register${focus?" has-input-focus":""}`}>
+    <header className="journey-auth-header"><Brand/><Link href={loginHref}>Already registered? <strong>Log in</strong></Link></header>
+    <div className="journey-register-layout">
+      <aside className="journey-profile-preview" aria-label="Your study profile preview"><img src="/media/auth-heart-contour.webp" alt="" width="330" height="420"/><div className="journey-profile-initials" aria-hidden="true">{initials}</div><h2>{name||"Your study space"}</h2><p>Year {Math.ceil(Number(form.current_semester)/2)} · Semester {form.current_semester}</p><small>Your choices shape where you begin.</small></aside>
+      <section className="journey-register-form" onFocusCapture={()=>setFocus(true)} onBlurCapture={event=>{if(!event.currentTarget.contains(event.relatedTarget))setFocus(false);}}>
+        <Link className="journey-back" href="/"><FiArrowLeft/> Back to home</Link>
+        <ol className="journey-stepper" aria-label="Account setup"><li aria-current={step===1?"step":undefined}><span>{step===2?<FiCheck/>:1}</span> Account</li><li aria-current={step===2?"step":undefined}><span>2</span> Study profile</li></ol>
+        <h1 ref={headingRef} tabIndex={-1}>{step===1?"Build your study space":`Make it yours${name?`, ${name.split(/\s+/)[0]}`:""}.`}</h1>
+        <p className="journey-auth-description">{step===1?"Create your account. Then choose where your learning begins.":"Add your required phone number and select your current semester."}</p>
+        {step===1?<>
+          <GoogleSignInButton onCredential={handleGoogleCredential} disabled={authLoading||loading||googleLoading}/><div className="journey-or">or use email</div>
+          <form className="journey-form" onSubmit={continueAccount} aria-busy={googleLoading}>
+            <Field label="Full name" icon={icons.User} placeholder="Your full name" value={form.full_name} onChange={update("full_name")} required autoComplete="name"/>
+            <Field label="Email address" icon={icons.Mail} placeholder="you@example.com" type="email" value={form.email} onChange={update("email")} required autoComplete="email"/>
+            <Field label="Password" icon={icons.Lock} placeholder="Create a password" type="password" value={form.password} onChange={update("password")} required minLength={8} autoComplete="new-password"/>
+            <ul className="journey-password-checks" aria-label="Password requirements">{checks.map(check=><li key={check.label} className={check.met?"met":""}><FiCheck/><span>{check.label}<span className="sr-only">{check.met?" — met":" — not met"}</span></span></li>)}</ul>
+            <Field label="Confirm password" icon={icons.Lock} placeholder="Repeat your password" type="password" value={form.confirm_password} onChange={update("confirm_password")} required minLength={8} autoComplete="new-password"/>
+            {error&&<p className="form-error" role="alert">{error}</p>}<button className="journey-button" disabled={authLoading||googleLoading}>Continue <FiArrowRight/></button><small>Next: phone number and semester</small>
+          </form>
+        </>:<form className="journey-form" onSubmit={event=>{event.preventDefault();void submit();}} aria-busy={loading}>
+          <div className="journey-account-summary"><div><strong>{form.full_name}</strong><span>{form.email}</span>{googleOnboarding&&<small>Connected with Google</small>}</div>{!googleOnboarding&&<button type="button" onClick={()=>changeStep(1)}>Edit account</button>}</div>
+          <label className="journey-phone"><span>Phone number <small>Required</small></span><div><select value={phoneCountry} onChange={event=>setPhoneCountry(event.target.value)} aria-label="Country calling code" disabled={loading}>{ARAB_COUNTRY_CODES.map(country=><option key={country.label} value={country.code}>{country.code} · {country.label}</option>)}</select><input type="tel" inputMode="tel" autoComplete="tel-national" aria-label="Local phone number" placeholder="Enter local number" value={phoneLocal} onChange={event=>setPhoneLocal(event.target.value)} required maxLength={22} disabled={loading}/></div><small>Choose your country code and enter your mobile number.</small></label>
+          <SemesterPicker value={Number(form.current_semester)} onChange={semester=>setForm(current=>({...current,current_semester:String(semester)}))}/>
+          <label className="journey-terms"><input type="checkbox" required checked={accepted} onChange={event=>setAccepted(event.target.checked)}/><span>I agree to the <Link href="/terms" target="_blank" rel="noopener">Terms of Service</Link> and <Link href="/privacy" target="_blank" rel="noopener">Privacy Policy</Link>.</span></label>
+          {error&&<p className="form-error" role="alert">{error}</p>}<div className="journey-form-actions"><button className="journey-button" disabled={loading||authLoading||googleLoading}>{loading?<><FiRefreshCw className="journey-spin"/> Creating account…</>:<>Create account <FiArrowRight/></>}</button>{!googleOnboarding&&<button type="button" disabled={loading} onClick={()=>changeStep(1)}>Back</button>}</div>
+        </form>}
+        {googleLoading&&<p role="status">Verifying your Google account…</p>}
+        <p className="journey-legal-note">Course content is for your personal study. <Link href="/terms">View content-use terms</Link>.</p>
+      </section>
+    </div>
   </main>;
 }
