@@ -36,3 +36,9 @@ The earlier broad verification missed the public-language contract and used a on
 Validation logs: [final browser run](../checks/mobile-final.log), [broad run and diagnosed failure](../checks/mobile-regression.log), [build](../checks/mobile-build.log), [static/security](../checks/mobile-lint-security.log), [auth continuity](../checks/mobile-auth.log).
 
 [iPhone WebKit menu](iphone-instructor-mobile-menu.png) · [iPhone bundle sections](iphone-bundle-sections-mobile.png) · [iPhone practice session](iphone-tutor-mobile-question.png)
+
+### Full-CI contract alignment
+
+The first new CI run passed all Chromium shard-1 jobs, the previously failing desktop job, Security, Database Contract and the dedicated assessment/import/logout gates. Shard 2 exposed two additional legacy test assumptions: raw hit testing required the anchor itself rather than an unobstructed descendant, and timed-rounds expected the mobile overview to start expanded. The tests now retain link-ancestry/z-index/click validation and explicitly expand the summary before checking timed-mode messaging and saved-answer behavior. No assertions about timed mode, explanation secrecy, or navigation destinations were removed.
+
+Both complete affected spec files passed in all five profiles: **25 passed, zero failures**. Together with the 50 fresh-build focused checks above, this adds 75 passing focused checks. [Flow contract log](../checks/mobile-flow-contracts.log).

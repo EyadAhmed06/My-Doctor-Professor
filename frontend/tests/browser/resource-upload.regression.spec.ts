@@ -159,13 +159,13 @@ test('compact navigation opens and follows an instructor destination', async ({ 
     const rect = link.getBoundingClientRect();
     const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
     return {
-      hitTag: hit?.tagName,
-      hitText: hit?.textContent?.trim(),
+      hitLink: hit?.closest("a") === link,
+      hitText: hit?.closest("a")?.textContent?.trim(),
       navZIndex: getComputedStyle(link.closest('nav')!).zIndex,
       overlayZIndex: getComputedStyle(document.querySelector('.pp-mobile-overlay')!).zIndex,
     };
   });
-  expect(layers.hitTag).toBe('A');
+  expect(layers.hitLink).toBe(true);
   expect(layers.hitText).toBe('Curriculum');
   expect(Number(layers.navZIndex)).toBeGreaterThan(Number(layers.overlayZIndex));
   await navigation.getByRole('link', { name: 'Curriculum', exact: true }).click();

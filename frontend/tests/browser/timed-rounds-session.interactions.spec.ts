@@ -112,6 +112,11 @@ test('a timed quiz launched from Rounds stays timed after saving an answer', asy
   await page.goto(`/mock-exam/session?attempt=${attemptId}&test=${testId}&source=rounds&mode=TIMED`);
 
   await expect(page.locator('.exam-session-page')).toHaveClass(/is-timed/);
+  if ((page.viewportSize()?.width || 0) <= 900) {
+    const overview=page.getByRole('button',{name:/Session overview/});
+    await expect(overview).toHaveAttribute('aria-expanded','false');
+    await overview.click();
+  }
   await expect(page.getByText('Explanations are hidden during the exam. You will see detailed explanations after submission.')).toBeVisible();
   await expect(page.locator('.tutor-explanation')).toHaveCount(0);
 

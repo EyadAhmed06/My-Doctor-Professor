@@ -57,3 +57,5 @@ The mobile assessment now prioritizes the question, bounds the navigator, collap
 [Screen-by-screen evidence and behavior notes](docs/design/connected-journey/mobile-checks/README.md). All screenshots are actual browser renders with synthetic data. Physical Safari browser chrome and live integrations remain separate checks.
 
 Final follow-up verification: production build, TypeScript, lint/static-security and auth continuity passed; 50 fresh-build focused browser checks passed across all five profiles, including iPhone WebKit. The broad run passed 275 checks and skipped one desktop-only mobile-menu case; its four duplicate-admin-Settings failures were corrected and passed in the final rerun. See the linked mobile report and logs for exact scope.
+
+Full-CI follow-up: resource-upload hit testing now accepts a descendant inside the correct link while retaining z-index and destination checks. Timed-rounds explicitly opens the collapsed mobile summary before asserting its message. Both complete specs passed across five profiles: 25 additional passing checks.
