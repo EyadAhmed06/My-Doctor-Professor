@@ -733,11 +733,16 @@ test('eight semesters remain selectable on a narrow phone without overlapping la
   const semester=page.locator('#teaching-semester');
   await expect(semester.locator('option')).toHaveCount(9);
   await expect(semester).toBeVisible();
+  await expect(semester).toHaveCSS('appearance', 'none');
+  await expect(semester).toHaveCSS('color-scheme', 'dark');
   await expect(page.locator('.teaching-semester-strip')).toBeHidden();
   await semester.selectOption('semester-8');
   await expect(semester).toHaveValue('semester-8');
   await expect(page).toHaveURL(/semester_id=semester-8/);
   await semester.selectOption('');
   await page.screenshot({path:test.info().outputPath('eight-semesters-mobile.png'),fullPage:true});
+  await page.evaluate(() => document.documentElement.dataset.theme = 'light');
+  await expect(semester).toHaveCSS('color-scheme', 'light');
+  await expect(semester).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
