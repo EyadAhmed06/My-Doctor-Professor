@@ -5,7 +5,7 @@ import { FiArrowLeft, FiArrowRight, FiCheck, FiRefreshCw } from "react-icons/fi"
 import { Brand, Field, icons } from "./ui";
 import { apiRequest, ApiError } from "@/lib/api";
 import { getOrCreateDeviceIdentity } from "@/lib/device-identity";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "./auth-provider";
 import type { GoogleOnboardingResult } from "./auth-provider";
@@ -66,6 +66,7 @@ export function RegisterPage() {
   const [loginHref,setLoginHref]=useState("/login");
   const busyRef=useRef(false);
   const headingRef=useRef<HTMLHeadingElement>(null);
+  const focusStepHeading=useRef(false);
   const {googleLogin,completeGoogleSignup,user,loading:authLoading}=useAuth();
   const {locale}=useLocale();
   const [form,setForm]=useState({full_name:"",email:"",password:"",confirm_password:"",current_semester:"1"});
@@ -165,7 +166,13 @@ export function RegisterPage() {
   },[authLoading,googleLoading,googleLogin,resolveErrorMessage,router]);
 
   const checks=[{label:"At least 8 characters",met:form.password.length>=8},{label:"Upper and lower case letters",met:/[A-Z]/.test(form.password)&&/[a-z]/.test(form.password)},{label:"At least one number",met:/\d/.test(form.password)}];
-  function changeStep(next:number){setError(null);setStep(next);requestAnimationFrame(()=>headingRef.current?.focus());}
+  useLayoutEffect(()=>{
+    if(focusStepHeading.current){
+      focusStepHeading.current=false;
+      headingRef.current?.focus();
+    }
+  },[step]);
+  function changeStep(next:number){focusStepHeading.current=true;setError(null);setStep(next);}
   function continueAccount(event:React.FormEvent<HTMLFormElement>){event.preventDefault();if(!name){setError("Enter your full name.");return;}if(!checks.every(check=>check.met)){setError("Use 8 or more characters with upper and lower case letters and a number.");return;}if(form.password!==form.confirm_password){setError("Passwords do not match.");return;}changeStep(2);}
   const name=form.full_name.trim();const initials=name.split(/\s+/).filter(Boolean).slice(0,2).map(part=>part[0]).join("").toUpperCase()||"MDP";
   return <main className={`journey-auth journey-register${focus?" has-input-focus":""}`}>
