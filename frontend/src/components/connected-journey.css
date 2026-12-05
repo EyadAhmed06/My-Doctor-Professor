@@ -83,3 +83,8 @@ html[data-theme] body :is(.journey-home,.journey-auth) a:not(.brand-lockup){colo
 html[data-theme] body :is(.journey-home,.journey-auth) a.journey-button{color:var(--j-on-teal)!important}
 html[data-theme] body .journey-public-nav>nav a{color:var(--j-muted)!important}
 html[data-theme] body :is(.journey-home,.journey-auth) .brand-words strong{color:var(--j-text)!important}
+
+.journey-nav-actions .journey-language{display:flex;gap:2px;padding:3px;border:1px solid var(--j-line,var(--p-line,#4f5a7c));border-radius:9px;background:transparent}
+.journey-language button{min-width:36px;min-height:38px;padding:6px;border:0;border-radius:6px;background:transparent;color:inherit;cursor:pointer;font-size:14px}
+.journey-language button[aria-pressed=true]{background:color-mix(in srgb,#49d2c6 16%,transparent);color:#49d2c6}
+.journey-language button:focus-visible{outline:2px solid #49d2c6;outline-offset:2px}

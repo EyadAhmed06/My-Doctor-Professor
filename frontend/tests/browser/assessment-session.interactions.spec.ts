@@ -237,7 +237,10 @@ test('Tutor mode supports highlighter, strike-out, flags, notes, labs, and immed
   await page.goto(`/mock-exam/session?attempt=${attemptId}&test=${testId}&source=rounds`);
 
   await expect(page.getByText('Tutor Practice')).toBeVisible();
-  await expect(page.getByText('Tutor explanations appear after the server confirms each saved answer.')).toBeVisible();
+  const overview=page.getByRole('button',{name:/Session overview/});
+  if ((page.viewportSize()?.width||0)<=900) await overview.click();
+  await expect(page.getByText('Explanations appear after your answer is saved.')).toBeVisible();
+  if ((page.viewportSize()?.width||0)<=900) await overview.click();
 
   const highlighter = page.getByRole('button', { name: 'Highlighter', exact: true });
   await highlighter.click();
@@ -373,6 +376,7 @@ test('Timed mode hides live explanations, uses the countdown controls, and revea
   await page.goto(`/mock-exam/session?attempt=${attemptId}&test=${testId}&source=past-exams`);
 
   await expect(page.getByText('Timed Mock Exam')).toBeVisible();
+  if ((page.viewportSize()?.width||0)<=900) await page.getByRole('button',{name:/Session overview/}).click();
   await expect(page.getByText(/Explanations are hidden during the exam/i)).toBeVisible();
   await expect(page.locator('.exam-time-cell b')).not.toContainText('Untimed');
 
@@ -434,5 +438,32 @@ for (const mode of ['TUTOR', 'TIMED'] as const) {
     await expect(navigator.getByRole('button', { name: /^Question 2, unanswered$/ })).toHaveClass(/current/);
     await navigator.getByRole('button', { name: /^Question 1, unanswered$/ }).click();
     await expect(page.locator('.exam-question-card h1')).toContainText('exertional chest pressure');
+  });
+}
+
+for (const mode of ['TUTOR','TIMED'] as const) {
+  test(`${mode} mobile session starts with the question and collapses secondary statistics`,async({page})=>{
+    await page.setViewportSize({width:390,height:844});
+    await installAssessmentMock(page,mode,mode==='TIMED'?new Date(Date.now()+300000).toISOString():null);
+    await page.goto(`/mock-exam/session?attempt=${attemptId}&test=${testId}&source=rounds`);
+    await expect(page.locator('#exam-active-question')).toBeVisible();
+    await expect(page.locator('.exam-session-footer')).toHaveCSS('position','fixed');
+    const footer=await page.locator('.exam-session-footer').boundingBox();
+    expect(footer!.y+footer!.height).toBeLessThanOrEqual(845);
+    await expect(page.getByRole('button',{name:mode==='TUTOR'?'End practice':'Submit exam',exact:true})).toBeInViewport();
+    const question=await page.locator('#exam-active-question').boundingBox();
+    const navigator=await page.locator('.exam-navigator-card').boundingBox();
+    expect(question!.y).toBeLessThan(navigator!.y);
+    const summary=page.getByRole('button',{name:/Session overview/});
+    await expect(summary).toHaveAttribute('aria-expanded','false');
+    await expect(page.locator('.overview-lock')).toBeHidden();
+    await page.screenshot({path:test.info().outputPath(`${mode.toLowerCase()}-mobile-question.png`),fullPage:true});
+    await summary.click();
+    await expect(summary).toHaveAttribute('aria-expanded','true');
+    await expect(page.locator('.overview-lock')).toBeVisible();
+    await expect(page.locator('.overview-legend')).toBeHidden();
+    await page.screenshot({path:test.info().outputPath(`${mode.toLowerCase()}-mobile-summary.png`)});
+    await summary.click();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   });
 }

@@ -517,7 +517,7 @@ test('instructor directory keeps bottom clearance and compact student-style navi
     const boxes = await navigation.locator(':scope > a:visible, :scope > details:visible').evaluateAll(nodes => nodes.map(node => { const b = node.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, height: b.height }; }));
     expect(boxes.every(box => box.height >= 44)).toBe(true);
     expect(Math.max(...boxes.map(box => (box.top + box.bottom) / 2)) - Math.min(...boxes.map(box => (box.top + box.bottom) / 2))).toBeLessThan(3);
-    await expect(navigation.locator(':scope > a > svg')).toHaveCount(0);
+    await expect(navigation.locator(':scope > a > svg:visible')).toHaveCount(0);
     await expect(page.locator('.pp-search-command > span')).toBeHidden();
   }
   if (test.info().project.name === 'chromium-desktop') await page.screenshot({ path: test.info().outputPath('refined-course-directory.png'), fullPage: true });
@@ -633,6 +633,9 @@ test('bundle sections bound long lists, retain unsaved access settings and prese
   await page.goto('/bundles?teaching_context=1&bundle_id=bundle-1');
   const sections = page.getByRole('navigation', { name: 'Bundle sections' });
   await expect(sections.getByRole('button')).toHaveCount(5);
+  const tabBoxes=await sections.getByRole('button').evaluateAll(nodes=>nodes.map(node=>{const b=node.getBoundingClientRect();return {x:b.x,y:b.y,right:b.right,bottom:b.bottom,width:b.width,height:b.height,scroll:node.scrollWidth,client:node.clientWidth};}));
+  for(let i=0;i<tabBoxes.length;i++){expect(tabBoxes[i].height).toBeGreaterThanOrEqual(44);expect(tabBoxes[i].scroll).toBeLessThanOrEqual(tabBoxes[i].client+1);for(let j=i+1;j<tabBoxes.length;j++){const a=tabBoxes[i],b=tabBoxes[j];expect(a.right<=b.x+1||b.right<=a.x+1||a.bottom<=b.y+1||b.bottom<=a.y+1).toBe(true);}}
+  await page.screenshot({path:test.info().outputPath('bundle-sections-mobile.png')});
   await expect(page.getByRole('region', { name: 'Bundle overview' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Curriculum composition' })).toBeHidden();
   await expect(page.locator('.staff-bundle-outline>a')).toHaveCount(4);
@@ -695,5 +698,46 @@ test('essay cases move between weeks with retained ordering and keyboard control
     await weeks.getByRole('button', { name: /Week 2/ }).click();
     await expect(page.locator('.case-summary')).toContainText('Cardiac case');
   }
+  await expectNoHorizontalOverflow(page);
+});
+
+for (const role of ['STUDENT', 'INSTRUCTOR'] as const) {
+  test(`${role} mobile drawer presents identity, active destination and working tools`, async ({page})=>{
+    await page.setViewportSize({width:390,height:844});
+    await installApi(page,role,'dark');
+    await page.goto(role==='STUDENT'?'/dashboard':'/instructor/courses');
+    await page.getByRole('button',{name:'Open menu',exact:true}).click();
+    const nav=page.locator('#product-navigation');
+    await expect(nav.locator('.pp-drawer-heading')).toContainText(role==='STUDENT'?'Eyad Student':'Doctor Instructor');
+    await expect(nav.locator(':scope > a[aria-current=page]')).toHaveCount(1);
+    await expect(nav.locator(':scope > a .pp-nav-icon').first()).toBeVisible();
+    await expect(nav.getByRole('link',{name:'Settings',exact:true})).toBeVisible();
+    await expect(nav.getByRole('button',{name:'Close menu',exact:true})).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(nav.getByRole('link',{name:'Settings',exact:true})).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(nav.getByRole('button',{name:'Close menu',exact:true})).toBeFocused();
+    await page.screenshot({path:test.info().outputPath(`${role.toLowerCase()}-mobile-menu.png`)});
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button',{name:'Open menu',exact:true})).toHaveAttribute('aria-expanded','false');
+    await expect(page.getByRole('button',{name:'Open menu',exact:true})).toBeFocused();
+    await expectNoHorizontalOverflow(page);
+  });
+}
+
+test('eight semesters remain selectable on a narrow phone without overlapping labels',async({page})=>{
+  await page.setViewportSize({width:360,height:740});
+  await installApi(page,'INSTRUCTOR','dark');
+  await page.route('**/academic/semesters',route=>route.fulfill({json:Array.from({length:8},(_,i)=>({id:`semester-${i+1}`,semesterNumber:i+1}))}));
+  await page.goto('/instructor/courses');
+  const semester=page.locator('#teaching-semester');
+  await expect(semester.locator('option')).toHaveCount(9);
+  await expect(semester).toBeVisible();
+  await expect(page.locator('.teaching-semester-strip')).toBeHidden();
+  await semester.selectOption('semester-8');
+  await expect(semester).toHaveValue('semester-8');
+  await expect(page).toHaveURL(/semester_id=semester-8/);
+  await semester.selectOption('');
+  await page.screenshot({path:test.info().outputPath('eight-semesters-mobile.png'),fullPage:true});
   await expectNoHorizontalOverflow(page);
 });

@@ -34,7 +34,7 @@ Post-fix evidence: `home-desktop.png`, `register-desktop.png`, `login-desktop.pn
 
 The production routes are full desktop/mobile pages rather than the small panels of the concept board. Password requirements appear in the Account step rather than being repeated beside the completed profile. The semester dropdown illustration becomes directly selectable grouped radio choices. Google controls render only when the existing backend provider configuration enables them; no dead provider button is added. Instructor retrieval uses existing category-specific queries and CRUD; it does not claim a new backend-wide search index.
 
-All browser data is mocked. Live Google OAuth, email delivery, real device approval, payment and production API behavior are not simulated as completed integrations. Existing security/session/device checks remain in place. Safari/WebKit was not run locally.
+All browser data is mocked. Live Google OAuth, email delivery, real device approval, payment and production API behavior are not simulated as completed integrations. Existing security/session/device checks remain in place. The original verification did not run Safari/WebKit locally. The mobile follow-up below adds iPhone WebKit coverage.
 
 ## Checks
 
@@ -47,3 +47,13 @@ All browser data is mocked. Live Google OAuth, email delivery, real device appro
 Final result: passed
 
 No actionable P0/P1/P2 findings remain. Follow-up: verify Safari/WebKit and live provider/email/device flows through their existing integration/deployment checks. See `docs/design/connected-journey/checks/browser.log`, `build.log` and `static.log` for the final run.
+
+## Mobile follow-up — 5 December 2026
+
+The user supplied four mobile screens and a practice overview screenshot after reporting seven failed jobs. Job logs showed one public-language-switching failure repeated in six jobs plus the aggregate workflow. Both explicit language options are restored with accessible labels and selection states; the original RTL/LTR regression remains intact.
+
+The mobile assessment now prioritizes the question, bounds the navigator, collapses secondary statistics, removes the repeated status legend, and reserves a fixed safe-area-aware action bar. Shared menus show identity, icons and current location, with keyboard focus containment and restoration. Eight semesters use a native labeled selector on phones. Bundle tabs wrap without label collision, unrelated content links leave its mobile header, and bottom content has dock clearance.
+
+[Screen-by-screen evidence and behavior notes](docs/design/connected-journey/mobile-checks/README.md). All screenshots are actual browser renders with synthetic data. Physical Safari browser chrome and live integrations remain separate checks.
+
+Final follow-up verification: production build, TypeScript, lint/static-security and auth continuity passed; 50 fresh-build focused browser checks passed across all five profiles, including iPhone WebKit. The broad run passed 275 checks and skipped one desktop-only mobile-menu case; its four duplicate-admin-Settings failures were corrected and passed in the final rerun. See the linked mobile report and logs for exact scope.

@@ -193,6 +193,7 @@ export function InstructorTeachingWorkspace({ bundlesMode = false }: { bundlesMo
         <Link className="teaching-course-object teaching-create-bundle" href="/bundles?create=1"><FiPlus /><strong>Create bundle</strong><small>Set up content and access</small></Link>
       </section>}
     </> : !scope.course_id ? <>
+      <div className="teaching-mobile-semester"><label htmlFor="teaching-semester">Semester</label><select id="teaching-semester" value={scope.semester_id || ""} onChange={event=>updateScope({semester_id:event.target.value})}><option value="">All semesters</option>{semesters.map(item=><option key={item.id} value={item.id}>Semester {item.semesterNumber}</option>)}</select><button type="button" onClick={()=>setAction({kind:"semester",number:Math.max(0,...semesters.map(item=>item.semesterNumber))+1})}><FiPlus/> Add semester</button></div>
       <div className="teaching-semester-strip" role="group" aria-label="Choose semester"><button aria-pressed={!scope.semester_id} onClick={() => updateScope({ semester_id: "" })}>All semesters</button>
         {semesters.map(item => <button key={item.id} aria-pressed={scope.semester_id === item.id} onClick={() => updateScope({ semester_id: item.id })}><FiCalendar /> Semester {item.semesterNumber}</button>)}
         <button onClick={() => setAction({ kind: "semester", number: Math.max(0, ...semesters.map(item => item.semesterNumber)) + 1 })}><FiPlus /> Semester</button>

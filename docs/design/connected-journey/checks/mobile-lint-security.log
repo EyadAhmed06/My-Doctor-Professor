@@ -1,0 +1,40 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> frontend@0.1.0 test
+> node scripts/test.mjs
+
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> frontend@0.1.0 audit:security
+> node scripts/security-static-audit.mjs
+
+Browser security static audit passed.
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> frontend@0.1.0 lint
+> eslint
+
+
+/workspace/scratch/1280af5451cc/mdp-connected-journey/frontend/src/components/essay-question-import-page.tsx
+  351:6    warning  React Hook useMemo has a missing dependency: 'goesToBank'. Either include it or remove the dependency array    react-hooks/exhaustive-deps
+  352:317  warning  React Hook useMemo has a missing dependency: 'goesToStudio'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+/workspace/scratch/1280af5451cc/mdp-connected-journey/frontend/src/components/essay-v3-organize.tsx
+  9:269  warning  'onContinue' is defined but never used  @typescript-eslint/no-unused-vars
+  9:280  warning  'onBack' is defined but never used      @typescript-eslint/no-unused-vars
+
+/workspace/scratch/1280af5451cc/mdp-connected-journey/frontend/src/components/essay-v3-publish.tsx
+  6:255  warning  'onReturnToReview' is defined but never used  @typescript-eslint/no-unused-vars
+
+/workspace/scratch/1280af5451cc/mdp-connected-journey/frontend/src/components/product-shell.tsx
+  342:68  warning  Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+
+/workspace/scratch/1280af5451cc/mdp-connected-journey/frontend/tests/browser/four-option-mcq-flow.spec.ts
+  428:35  warning  'isCorrect' is defined but never used    @typescript-eslint/no-unused-vars
+  428:46  warning  'explanation' is defined but never used  @typescript-eslint/no-unused-vars
+  440:35  warning  'isCorrect' is defined but never used    @typescript-eslint/no-unused-vars
+  440:46  warning  'explanation' is defined but never used  @typescript-eslint/no-unused-vars
+
+✖ 10 problems (0 errors, 10 warnings)
+
+Frontend static verification passed.
