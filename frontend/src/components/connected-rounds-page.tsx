@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   FiArrowRight,
   FiBookOpen,
@@ -48,11 +48,20 @@ function defaultPracticeLectures(lectures: Lecture[]) {
 }
 
 function sessionHref(generated: Generated, bundleId: string, lectureIds: string[], mode: PracticeMode) {
-  return `/mock-exam/session?attempt=${encodeURIComponent(generated.attempt.id)}&test=${encodeURIComponent(generated.test.id)}&mode=${mode}&source=rounds&bundle=${encodeURIComponent(bundleId)}&lectures=${encodeURIComponent(lectureIds.join(","))}`;
+  const params = new URLSearchParams({
+    attempt: generated.attempt.id,
+    test: generated.test.id,
+    mode,
+    source: "rounds",
+    bundle: bundleId,
+    lectures: lectureIds.join(","),
+  });
+  return `/mock-exam/session?${params.toString()}`;
 }
 
 export function ConnectedRoundsPage() {
   const { request } = useAuth();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const requestedBundle = searchParams.get("bundle");
   const requestedCourse = searchParams.get("course");
@@ -195,7 +204,7 @@ export function ConnectedRoundsPage() {
           duration_minutes: mode === "TIMED" ? Math.ceil(questionCount * 1.5) : undefined,
         },
       });
-      window.location.assign(sessionHref(generated, bundleId, selectedLectures.map(({ lecture }) => lecture.id), mode));
+      router.push(sessionHref(generated, bundleId, selectedLectures.map(({ lecture }) => lecture.id), mode));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to build this quiz.");
       setStarting(false);
