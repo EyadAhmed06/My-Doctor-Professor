@@ -93,6 +93,6 @@ export function LoginPage(){
         <div className="journey-login-options"><label className="journey-terms"><input type="checkbox" checked={remember} onChange={event=>setRemember(event.target.checked)}/><span>Keep me signed in</span></label><Link href={forgotHref}>Forgot password?</Link></div>
       </SubmitForm>
       <div className="journey-or">or</div><GoogleSignInButton onCredential={handleGoogleCredential} disabled={authLoading||loading||googleLoading}/>{googleLoading&&<p role="status">Verifying your Google account…</p>}
-      <p className="journey-switch">New here? <Link href={registerHref}>Create an account</Link></p><p className="journey-legal-note">Course content is for your personal study. <Link href="/terms">View content-use terms</Link>.</p>
+      <p className="journey-switch"><Link prefetch={false} href="/support?topic=LOGIN">Need help signing in or approving a device?</Link></p><p className="journey-switch">New here? <Link href={registerHref}>Create an account</Link></p><p className="journey-legal-note">Course content is for your personal study. <Link href="/terms">View content-use terms</Link>.</p>
     </section></div></main>;
 }

@@ -47,7 +47,7 @@ async function bootstrap() {
     },
     credentials: true,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
-    allowedHeaders: 'Content-Type,Authorization,X-Request-Id,Idempotency-Key',
+    allowedHeaders: 'Content-Type,Authorization,X-Request-Id,Idempotency-Key,X-Support-Key',
     exposedHeaders: 'X-Request-Id',
     maxAge: 600,
   });
