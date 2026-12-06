@@ -67,6 +67,7 @@ function apiEndpoint(requestUrl: string) {
 async function installAssessmentMock(page: Page, mode: 'TUTOR' | 'TIMED', deadline: string | null = null) {
   const savedAnswers = new Map<string, string>();
   let submitted = false;
+  let submissionCount = 0;
   let savedNote = '';
   const flags = new Set<string>();
   let annotationRevision = 0;
@@ -156,6 +157,7 @@ async function installAssessmentMock(page: Page, mode: 'TUTOR' | 'TIMED', deadli
       return respond({});
     }
     if (endpoint === `/tests/attempts/${attemptId}/submit` && request.method() === 'POST') {
+      submissionCount += 1;
       submitted = true;
       return respond({ id: attemptId, status: 'SUBMITTED' });
     }
@@ -181,8 +183,36 @@ async function installAssessmentMock(page: Page, mode: 'TUTOR' | 'TIMED', deadli
   return {
     getSavedNote: () => savedNote,
     isFlagged: () => flags.has(q1),
+    getSubmissionCount: () => submissionCount,
   };
 }
+
+test('assessment waits for its entry status check before mounting the interactive workspace', async ({ page }) => {
+  await installAssessmentMock(page, 'TUTOR');
+  let reads = 0;
+  let releaseCheck!: () => void;
+  const entryCheck = new Promise<void>(resolve => { releaseCheck = resolve; });
+  await page.route(`**/tests/attempts/${attemptId}/workspace-state`, async route => {
+    reads += 1;
+    if (reads === 1) await entryCheck;
+    await route.fallback();
+  });
+  await page.goto(`/mock-exam/session?attempt=${attemptId}&test=${testId}&source=rounds`);
+  try {
+    await expect(page.getByText('Restoring assessment session…', { exact: true })).toBeVisible();
+    // Flush browser frames/effects while the entry response is held, without
+    // guessing a network delay or allowing a speculative workspace read.
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    expect(reads).toBe(1);
+    await expect(page.locator('.exam-question-card')).toHaveCount(0);
+  } finally {
+    releaseCheck();
+  }
+  await expect(page.locator('.exam-question-card h1')).toContainText('exertional chest pressure');
+  expect(reads).toBe(2); // One entry check, then one active-workspace hydration.
+  await page.getByRole('button', { name: /^Question 2, unanswered$/ }).click();
+  await expect(page.locator('.exam-question-card h1')).toContainText('long-term cardiovascular risk');
+});
 
 async function highlightFirstWords(page: Page) {
   const stem = page.locator('.exam-question-stem-text');
@@ -333,14 +363,15 @@ test('unsaved question notes recover after a refresh and autosave to the account
   await page.goto(`/mock-exam/session?attempt=${attemptId}&test=${testId}&source=rounds`);
   const note = page.getByPlaceholder('Save a private note for this question…');
   await note.fill('Remember this reasoning even if the tab refreshes.');
+  const saved = page.waitForResponse(response =>
+    response.url().includes(`/tests/attempts/${attemptId}/notes/${q1}`)
+      && response.request().method() === 'PUT' && response.ok(),
+  );
   // Reload before the debounce finishes: the draft must survive locally.
   await page.reload();
   await expect(page.getByPlaceholder('Save a private note for this question…'))
     .toHaveValue('Remember this reasoning even if the tab refreshes.');
-  await page.waitForResponse(response =>
-    response.url().includes(`/tests/attempts/${attemptId}/notes/${q1}`)
-      && response.request().method() === 'PUT' && response.ok(),
-  );
+  await saved;
   await page.reload();
   await expect(page.getByPlaceholder('Save a private note for this question…'))
     .toHaveValue('Remember this reasoning even if the tab refreshes.');
@@ -403,10 +434,11 @@ test('Timed mode hides live explanations, uses the countdown controls, and revea
 });
 
 test('Timed mode auto-submits an expired attempt and opens review', async ({ page }) => {
-  await installAssessmentMock(page, 'TIMED', new Date(Date.now() - 1_000).toISOString());
+  const mock = await installAssessmentMock(page, 'TIMED', new Date(Date.now() - 1_000).toISOString());
   await page.goto(`/mock-exam/session?attempt=${attemptId}&test=${testId}&source=past-exams`);
   await expect(page.getByRole('heading', { name: 'Timed Mock Exam' })).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText(/Detailed explanations are shown below/i)).toBeVisible();
+  expect(mock.getSubmissionCount()).toBe(1);
 });
 
 test('student exam actions remain readable and within a phone viewport', async ({ page }) => {
