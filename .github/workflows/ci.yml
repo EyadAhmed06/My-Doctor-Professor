@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, agent/phase1-interactions]
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# PR updates cancel their old run. Push runs use independent parents: child
+# verification workflows cancel obsolete checks, never an active deployment.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number) || format('ci-run-{0}', github.run_id) }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: Select verification scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
+      frontend: ${{ steps.scope.outputs.frontend }}
+      backend: ${{ steps.scope.outputs.backend }}
+      database: ${{ steps.scope.outputs.database }}
+      pdf: ${{ steps.scope.outputs.pdf }}
+      codeql: ${{ steps.scope.outputs.codeql }}
+      dependencies: ${{ steps.scope.outputs.dependencies }}
+      workspaces: ${{ steps.scope.outputs.workspaces }}
+      browser_specs: ${{ steps.scope.outputs.browser_specs }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: scope
+        run: python3 .github/scripts/ci-plan.py
+
+  security:
+    needs: plan
+    uses: ./.github/workflows/security.yml
+    permissions:
+      contents: read
+      security-events: write
+      pull-requests: read
+    with:
+      workspaces: ${{ needs.plan.outputs.workspaces }}
+      codeql: ${{ needs.plan.outputs.codeql == 'true' }}
+      dependencies: ${{ needs.plan.outputs.dependencies == 'true' }}
+
+  browser:
+    needs: plan
+    if: needs.plan.outputs.frontend == 'true'
+    uses: ./.github/workflows/regression.yml
+    with:
+      full: ${{ needs.plan.outputs.full == 'true' }}
+      specs: ${{ needs.plan.outputs.browser_specs }}
+
+  database:
+    needs: plan
+    if: needs.plan.outputs.database == 'true'
+    uses: ./.github/workflows/fullstack-contract.yml
+
+  pdf:
+    needs: plan
+    if: needs.plan.outputs.pdf == 'true'
+    uses: ./.github/workflows/pdf-inspector.yml
+
+  required:
+    name: CI required checks
+    permissions:
+      contents: read
+      actions: read
+    if: ${{ always() }}
+    needs: [plan, security, browser, database, pdf]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish verification timing
+        if: ${{ always() }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/ci-timing.py
+      - name: Require all selected checks, including the scope planner
+        if: ${{ always() }}
+        env:
+          JOBS: ${{ toJSON(needs) }}
+        run: python3 .github/scripts/ci-required.py
+
+  deploy:
+    needs: required
+    if: github.event_name == 'push' && github.ref == 'refs/heads/agent/phase1-interactions'
+    uses: ./.github/workflows/deploy-production.yml
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      id-token: write
+    with:
+      release_sha: ${{ github.sha }}

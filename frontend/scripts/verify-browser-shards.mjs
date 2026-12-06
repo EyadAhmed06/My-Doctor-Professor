@@ -2,12 +2,14 @@ import { appendFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { browserScope } from './browser-ci-scope.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const shardCount = 2;
+const scope = browserScope(process.env, root);
+const shardCount = scope.shards;
 
 function collect(args = []) {
-  const result = spawnSync(process.execPath, [resolve(root, 'node_modules/@playwright/test/cli.js'), 'test', '--list', '--reporter=json', ...args], {
+  const result = spawnSync(process.execPath, [resolve(root, 'node_modules/@playwright/test/cli.js'), 'test', '--list', '--reporter=json', ...scope.args, ...args], {
     cwd: root, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024,
   });
   if (result.error) throw result.error;
@@ -32,12 +34,12 @@ function testIds(report) {
   return ids;
 }
 
-const full = collect();
+const full = collect(scope.projects ? scope.projects.map(project => `--project=${project}`) : []);
 const expected = new Set(testIds(full));
 if (!expected.size) throw new Error('No browser tests were discovered.');
 const seen = new Set();
 const matrix = { include: [] };
-for (const { name: project } of full.config.projects) {
+for (const { name: project } of full.config.projects.filter(project => !scope.projects || scope.projects.includes(project.name))) {
   const browser = project.startsWith('chromium-') ? 'chromium' : project.startsWith('webkit-') ? 'webkit' : null;
   if (!browser) throw new Error(`Declare the browser installer for new project ${project} before using it in CI.`);
   for (let shard = 1; shard <= shardCount; shard++) {
