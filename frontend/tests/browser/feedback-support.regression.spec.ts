@@ -67,6 +67,8 @@ async function mock(
   await page.route("**/*", async (route) => {
     const req = route.request();
     if (!["fetch", "xhr"].includes(req.resourceType())) return route.fallback();
+    if (!new URL(req.url()).pathname.startsWith("/api/v1/"))
+      return route.fallback();
     const path = new URL(req.url()).pathname.replace(/^.*\/api\/v1/, ""),
       method = req.method();
     const send = (body: unknown, status = 200) =>
@@ -275,4 +277,27 @@ test("admins take ownership and resolve blocked access cases separately from ide
     page.getByRole("article").locator(".feedback-thread-header"),
   ).toContainText("Resolved");
   await noOverflow(page);
+});
+
+// A support notification can open in the shared feedback route; the return link
+// must also reset the channel when Next preserves the current page component.
+test("student can return from a support notification to feedback and ideas", async ({
+  page,
+}) => {
+  await mock(page, "STUDENT", ticket("SUPPORT"));
+  await page.goto(`/feedback?request=${id}`);
+  await expect(page.getByRole("article")).toContainText(
+    "Cannot access my paid course",
+  );
+  await page.getByRole("link", { name: /Feedback & ideas/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "Your voice, a better study space." }),
+  ).toBeVisible();
+  await expect(page.getByRole("article")).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Share feedback", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "What would you like to share?" }),
+  ).toBeFocused();
 });

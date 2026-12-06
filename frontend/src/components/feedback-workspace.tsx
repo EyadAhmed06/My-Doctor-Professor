@@ -1178,6 +1178,10 @@ function Workspace({
   const selection = useRef(0);
   useEffect(() => {
     const value = search.get("request");
+    if (search.get("new") === "1") {
+      setCreating(true);
+      setEditing(false);
+    }
     if (value) {
       setSelected(value);
       setCreating(false);
@@ -1330,6 +1334,15 @@ function Workspace({
           <Link
             className="feedback-route-card"
             href={support ? "/feedback" : "/support"}
+            onNavigate={() => {
+              setChannel(support ? "FEEDBACK" : "SUPPORT");
+              setSelected("");
+              setTicket(null);
+              setCreating(false);
+              setEditing(false);
+              setPage(1);
+              setFilter("");
+            }}
           >
             {support ? <FiMessageSquare /> : <FiHelpCircle />}
             <span>
