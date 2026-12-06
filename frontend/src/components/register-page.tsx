@@ -180,11 +180,11 @@ export function RegisterPage() {
   function continueAccount(event:React.FormEvent<HTMLFormElement>){event.preventDefault();if(!name){setError("Enter your full name.");return;}if(!checks.every(check=>check.met)){setError("Use 8 or more characters with upper and lower case letters and a number.");return;}if(form.password!==form.confirm_password){setError("Passwords do not match.");return;}changeStep(2);}
   const name=form.full_name.trim();const initials=name.split(/\s+/).filter(Boolean).slice(0,2).map(part=>part[0]).join("").toUpperCase()||"MDP";
   return <main className={`journey-auth journey-register${focus?" has-input-focus":""}`}>
-    <header className="journey-auth-header"><Brand/><div className="auth-header-tools"><AuthAppearance/><Link href={loginHref}>Already registered? <strong>Log in</strong></Link></div></header>
+    <header className="journey-auth-header"><Brand prefetch={false}/><div className="auth-header-tools"><AuthAppearance/><Link prefetch={false} href={loginHref}>Already registered? <strong>Log in</strong></Link></div></header>
     <div className="journey-register-layout">
       <aside className="journey-profile-preview" aria-label="Your study profile preview"><img src="/media/auth-heart-contour.webp" alt="" width="330" height="420"/><div className="journey-profile-initials" aria-hidden="true">{initials}</div><h2>{name||"Your study space"}</h2><p>Year {Math.ceil(Number(form.current_semester)/2)} · Semester {form.current_semester}</p><small>Your courses and practice will follow your semester.</small><ol className="auth-profile-path"><li>Set up your account</li><li>Choose your semester</li><li>Open your learning</li></ol></aside>
       <section className="journey-register-form" onFocusCapture={()=>setFocus(true)} onBlurCapture={event=>{if(!event.currentTarget.contains(event.relatedTarget))setFocus(false);}}>
-        <Link className="journey-back" href="/"><FiArrowLeft/> Back to home</Link>
+        <Link prefetch={false} className="journey-back" href="/"><FiArrowLeft/> Back to home</Link>
         <AuthJourneyContext/><ol className="journey-stepper" aria-label="Account setup"><li aria-current={step===1?"step":undefined}><span>{step===2?<FiCheck/>:1}</span> Account</li><li aria-current={step===2?"step":undefined}><span>2</span> Study profile</li></ol>
         <h1 ref={headingRef} tabIndex={-1}>{step===1?"Build your study space":`Make it yours${name?`, ${name.split(/\s+/)[0]}`:""}.`}</h1>
         <p className="journey-auth-description">{step===1?"Create your account. Then choose where your learning begins.":"Add your required phone number and select your current semester."}</p>
@@ -202,11 +202,11 @@ export function RegisterPage() {
           <div className="journey-account-summary"><div><strong>{form.full_name}</strong><span>{form.email}</span>{googleOnboarding&&<small>Connected with Google</small>}</div>{!googleOnboarding&&<button type="button" onClick={()=>changeStep(1)}>Edit account</button>}</div>
           <label className="journey-phone"><span>Phone number <small>Required</small></span><div><select value={phoneCountry} onChange={event=>setPhoneCountry(event.target.value)} aria-label="Country calling code" disabled={loading}>{ARAB_COUNTRY_CODES.map(country=><option key={country.label} value={country.code}>{country.code} · {country.label}</option>)}</select><input type="tel" inputMode="tel" autoComplete="tel-national" aria-label="Local phone number" placeholder="Enter local number" value={phoneLocal} onChange={event=>setPhoneLocal(event.target.value)} required maxLength={22} disabled={loading}/></div><small>Choose your country code and enter your mobile number.</small></label>
           <SemesterPicker value={Number(form.current_semester)} onChange={semester=>setForm(current=>({...current,current_semester:String(semester)}))}/>
-          <label className="journey-terms"><input type="checkbox" required checked={accepted} onChange={event=>setAccepted(event.target.checked)}/><span>I agree to the <Link href="/terms" target="_blank" rel="noopener">Terms of Service</Link> and <Link href="/privacy" target="_blank" rel="noopener">Privacy Policy</Link>.</span></label>
+          <label className="journey-terms"><input type="checkbox" required checked={accepted} onChange={event=>setAccepted(event.target.checked)}/><span>I agree to the <Link prefetch={false} href="/terms" target="_blank" rel="noopener">Terms of Service</Link> and <Link prefetch={false} href="/privacy" target="_blank" rel="noopener">Privacy Policy</Link>.</span></label>
           {error&&<p className="form-error" role="alert">{error}</p>}<div className="journey-form-actions"><button className="journey-button" disabled={loading||authLoading||googleLoading}>{loading?<><FiRefreshCw className="journey-spin"/> Creating account…</>:<>Create account <FiArrowRight/></>}</button>{!googleOnboarding&&<button type="button" disabled={loading} onClick={()=>changeStep(1)}>Back</button>}</div>
         </form>}
         {googleLoading&&<p role="status">Verifying your Google account…</p>}
-        <p className="journey-legal-note">Course content is for your personal study. <Link href="/terms">View content-use terms</Link>.</p>
+        <p className="journey-legal-note">Course content is for your personal study. <Link prefetch={false} href="/terms">View content-use terms</Link>.</p>
       </section>
     </div>
   </main>;

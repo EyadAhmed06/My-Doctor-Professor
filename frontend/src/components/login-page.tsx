@@ -83,16 +83,16 @@ export function LoginPage(){
   },[authLoading,googleLoading,googleLogin,locale,router,startNavigation]);
 
   return <main className={`journey-auth journey-login${focus?" has-input-focus":""}`}>
-    <header className="journey-auth-header"><Brand/><div className="auth-header-tools"><AuthAppearance/><Link href="/"><FiArrowLeft/> Back to home</Link></div></header>
+    <header className="journey-auth-header"><Brand prefetch={false}/><div className="auth-header-tools"><AuthAppearance/><Link prefetch={false} href="/"><FiArrowLeft/> Back to home</Link></div></header>
     <div className="journey-login-layout"><aside className="journey-login-art"><img className="journey-dark-image" src="/media/auth-heart-contour.webp" alt="Anatomical heart illustration" width="420" height="530"/><img className="journey-light-image" src="/media/login-heart-light.webp" alt="" width="420" height="530"/><div className="auth-story-copy"><span>UNDERSTAND. PRACTISE. CONNECT.</span><h2>Your next session<br/>starts here.</h2><p>Courses, questions and clinical cases,<br/>together in your study space.</p></div></aside>
     <section className="journey-login-form" onFocusCapture={()=>setFocus(true)} onBlurCapture={event=>{if(!event.currentTarget.contains(event.relatedTarget))setFocus(false);}}>
       <span className="journey-eyebrow">YOUR STUDY SPACE</span><h1>Welcome back</h1><p className="journey-auth-description">{authLoading?"Restoring your session…":"Log in and continue where you were headed."}</p>
       <AuthJourneyContext/><SubmitForm className="journey-form" buttonText="Log in" pendingText="Signing in…" onSubmit={submit} loading={loading||authLoading||googleLoading} error={error}>
         <Field label="Email address" icon={icons.Mail} placeholder="you@example.com" type="email" value={email} onChange={event=>setEmail(event.target.value)} required autoComplete="email"/>
         <Field label="Password" icon={icons.Lock} placeholder="Your password" type="password" value={password} onChange={event=>setPassword(event.target.value)} required autoComplete="current-password"/>
-        <div className="journey-login-options"><label className="journey-terms"><input type="checkbox" checked={remember} onChange={event=>setRemember(event.target.checked)}/><span>Keep me signed in</span></label><Link href={forgotHref}>Forgot password?</Link></div>
+        <div className="journey-login-options"><label className="journey-terms"><input type="checkbox" checked={remember} onChange={event=>setRemember(event.target.checked)}/><span>Keep me signed in</span></label><Link prefetch={false} href={forgotHref}>Forgot password?</Link></div>
       </SubmitForm>
       <div className="journey-or">or</div><GoogleSignInButton onCredential={handleGoogleCredential} disabled={authLoading||loading||googleLoading}/>{googleLoading&&<p role="status">Verifying your Google account…</p>}
-      <p className="journey-switch"><Link prefetch={false} href="/support?topic=LOGIN">Need help signing in or approving a device?</Link></p><p className="journey-switch">New here? <Link href={registerHref}>Create an account</Link></p><p className="journey-legal-note">Course content is for your personal study. <Link href="/terms">View content-use terms</Link>.</p>
+      <p className="journey-switch"><Link prefetch={false} href="/support?topic=LOGIN">Need help signing in or approving a device?</Link></p><p className="journey-switch">New here? <Link prefetch={false} href={registerHref}>Create an account</Link></p><p className="journey-legal-note">Course content is for your personal study. <Link prefetch={false} href="/terms">View content-use terms</Link>.</p>
     </section></div></main>;
 }

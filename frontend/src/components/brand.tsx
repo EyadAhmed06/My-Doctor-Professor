@@ -7,18 +7,20 @@ export const BRAND_EMBLEM = "/brand/my-doctor-professor-emblem.png";
 
 export function BrandLockup({
   href = "/",
+  prefetch = null,
   className = "",
   showTagline = false,
   tagline = BRAND_TAGLINE,
   ariaLabel = `${BRAND_NAME} home`,
 }: {
   href?: string;
+  prefetch?: boolean | null;
   className?: string;
   showTagline?: boolean;
   tagline?: string;
   ariaLabel?: string;
 }) {
-  return <Link href={href} className={`brand-lockup ${className}`.trim()} aria-label={ariaLabel}>
+  return <Link href={href} prefetch={prefetch} className={`brand-lockup ${className}`.trim()} aria-label={ariaLabel}>
     <Image className="brand-emblem" src={BRAND_EMBLEM} alt="" width={256} height={256} priority unoptimized />
     <span className="brand-words">
       <strong aria-hidden="true"><span>My Doctor &amp;</span><span>The Professor</span></strong>
