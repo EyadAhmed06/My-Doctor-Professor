@@ -52,6 +52,7 @@ async function mock(
   role: "STUDENT" | "SYSTEM_ADMIN" | null,
   initial?: ReturnType<typeof ticket>,
 ) {
+  let detailReads = 0;
   let current = initial,
     key = "";
   const captured: string[] = [];
@@ -156,11 +157,13 @@ async function mock(
       });
       return send(current);
     }
-    if (path.endsWith(`/${id}`) && method === "GET" && current)
+    if (path.endsWith(`/${id}`) && method === "GET" && current) {
+      detailReads++;
       return send(current);
+    }
     return send({ data: [], unread_count: 0 });
   });
-  return { captured };
+  return { captured, getDetailReads: () => detailReads };
 }
 async function noOverflow(page: Page) {
   expect(
@@ -203,6 +206,15 @@ test("student submits private feedback with a screenshot and follows replies", a
   await page
     .getByLabel("Write a reply")
     .fill("Here is more information about the problem.");
+  const beforeRefresh = api.getDetailReads();
+  await page
+    .getByRole("article")
+    .getByRole("button", { name: "Refresh", exact: true })
+    .click();
+  await expect.poll(api.getDetailReads).toBeGreaterThan(beforeRefresh);
+  await expect(page.getByLabel("Write a reply")).toHaveValue(
+    "Here is more information about the problem.",
+  );
   await page.getByRole("button", { name: "Send reply", exact: true }).click();
   await expect(page.getByRole("article")).toContainText(
     "Here is more information about the problem.",

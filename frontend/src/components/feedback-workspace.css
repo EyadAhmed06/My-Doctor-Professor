@@ -1019,3 +1019,10 @@
     width: 100%;
   }
 }
+
+.feedback-thread-header-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}

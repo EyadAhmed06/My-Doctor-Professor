@@ -576,6 +576,7 @@ function Conversation({
   guest = false,
   onDelete,
   onEdit,
+  onRefresh,
 }: {
   ticket: FeedbackTicket;
   setTicket: (ticket: FeedbackTicket) => void;
@@ -585,6 +586,7 @@ function Conversation({
   guest?: boolean;
   onDelete: () => void;
   onEdit?: () => void;
+  onRefresh?: () => void;
 }) {
   const { user } = useAuth();
   const { t, locale } = useText();
@@ -722,7 +724,19 @@ function Conversation({
           </span>
           <h2>{ticket.title}</h2>
         </div>
-        <Status value={ticket.status} />
+        <div className="feedback-thread-header-tools">
+          <Status value={ticket.status} />
+          {onRefresh && (
+            <button
+              type="button"
+              className="feedback-icon-button"
+              aria-label={t("Refresh")}
+              onClick={onRefresh}
+            >
+              <FiRefreshCw />
+            </button>
+          )}
+        </div>
       </header>
       <div className="feedback-thread-meta">
         <span>
@@ -1497,7 +1511,7 @@ function Workspace({
                 <FiArrowLeft />
                 {t("Back to requests")}
               </button>
-              {detailLoading ? (
+              {detailLoading && !ticket ? (
                 <p role="status" className="feedback-loading">
                   {t("Loading…")}
                 </p>
@@ -1508,6 +1522,7 @@ function Workspace({
                   setTicket={setTicket}
                   transport={request}
                   admin={admin}
+                  onRefresh={() => setRevision((value) => value + 1)}
                   onDelete={() => {
                     setSelected("");
                     setTicket(null);

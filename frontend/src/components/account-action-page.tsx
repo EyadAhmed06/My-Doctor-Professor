@@ -43,7 +43,7 @@ function ActionLayout({eyebrow,title,description,variant,children}:LayoutProps){
       <div className={styles.card}>
         <Link className={styles.back} href={loginHref}><FiArrowLeft/> Back to login</Link>
         {children}
-        <p><Link href="/support?topic=PASSWORD_RECOVERY">Still having trouble? Contact support without signing in.</Link></p>
+        <p><Link prefetch={false} href="/support?topic=PASSWORD_RECOVERY">Still having trouble? Contact support without signing in.</Link></p>
         <div className={styles.security}><FiShield/> Your account information is encrypted and protected.</div>
       </div>
     </section>

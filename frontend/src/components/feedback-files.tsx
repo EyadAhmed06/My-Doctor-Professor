@@ -121,6 +121,7 @@ export function FeedbackFilePicker({
         <input
           ref={input}
           type="file"
+          tabIndex={-1}
           accept={feedbackFileAccept}
           multiple
           disabled={disabled}
@@ -315,6 +316,7 @@ export function FeedbackAttachment({
         <dialog
           ref={dialog}
           className="feedback-preview-dialog"
+          aria-label={file.filename}
           onCancel={() => setPreview(false)}
           onClose={() => setPreview(false)}
         >

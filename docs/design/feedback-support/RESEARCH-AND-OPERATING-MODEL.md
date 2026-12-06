@@ -57,7 +57,7 @@ GOV.UK distinguishes satisfaction with the digital transaction from satisfaction
 
 ## Implemented in this change
 
-- `/feedback`: private student requests, screenshots/files, editable details and replies, search/status filters, chronological conversation, read tracking, close/reopen/delete and in-app notifications.
+- `/feedback`: private student requests, screenshots/files, editable details and replies, search/status filters, chronological conversation, read tracking, close/reopen/delete and in-app notifications. Background and manual conversation refreshes preserve an unsent reply and selected attachments.
 - `/support`: a separate operational path with issue topic, impact and optional reference. Signed-in students use their private account inbox.
 - Public support: intake and tracking work without login. The browser generates a 256-bit random tracking secret. The database keeps only its SHA-256 hash with a 90-day expiry. The secret travels in `X-Support-Key`, not in URLs. A tracking code is retained for the tab session and can be copied for another device. Anyone holding it can read/reply to that one case, so it must stay private. Losing it means the visitor cannot recover the private conversation through a claimed email.
 - `/admin/feedback`: separate support and feedback queues, blocked support surfaced first, ownership, replies and statuses. Support cannot be placed in “Planned.”
