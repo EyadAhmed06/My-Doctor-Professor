@@ -71,6 +71,23 @@ describe('Backend integration', () => {
     expect(readiness.body).toMatchObject({ status: 'ready', database: 'up' });
   });
 
+  it('keeps signed-out support available without bypassing case or account authorization', async () => {
+    const key = Buffer.from(randomUUID()+randomUUID()).subarray(0,32).toString('base64url');
+    const created = await request(app.getHttpServer()).post('/api/v1/support/public')
+      .set('X-Support-Key',key).send({client_id:randomUUID(),kind:'BUG',area:'HOME_AUTH',channel:'SUPPORT',category:'PASSWORD_RECOVERY',impact:'BLOCKED',title:'Password recovery is not working',description:'My reset code has not arrived after several attempts.',contact_name:'Locked out student',contact_email:'locked-out@example.test'})
+      .expect(201);
+    const id = created.body.id as string;
+    expect(created.body.owner_id).toBeNull();
+    expect(created.body).not.toHaveProperty('guest_key_hash');
+    await request(app.getHttpServer()).get(`/api/v1/support/public/${id}`).expect(404);
+    await request(app.getHttpServer()).get(`/api/v1/support/public/${id}`).set('X-Support-Key','A'.repeat(43)).expect(404);
+    await request(app.getHttpServer()).get(`/api/v1/feedback/${id}`).expect(401);
+    await request(app.getHttpServer()).get(`/api/v1/support/public/${id}`).set('X-Support-Key',key).expect(200);
+    await request(app.getHttpServer()).post(`/api/v1/support/public/${id}/messages`).set('X-Support-Key',key)
+      .send({client_id:randomUUID(),body:'I still need help with account recovery.',status:'RESOLVED'}).expect(403);
+    await request(app.getHttpServer()).delete(`/api/v1/support/public/${id}`).set('X-Support-Key',key).expect(204);
+  });
+
   it('atomically bootstraps one verified account per role and permanently closes', async () => {
     const suffix = Date.now().toString();
     const body = {

@@ -1,3 +1,4 @@
+import { FeedbackModule } from './modules/feedback/feedback.module';
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
@@ -33,6 +34,7 @@ import { EssayCasesModule } from './modules/essay-cases/essay-cases.module';
     DatabaseModule,
     UsersModule,
     AuthModule,
+    FeedbackModule,
     AcademicModule,
     QuestionsModule,
     TestsModule,
