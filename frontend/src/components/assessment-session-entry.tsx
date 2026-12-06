@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AssessmentReview } from "./assessment-review";
 import { ConnectedAssessmentSession } from "./connected-assessment-session";
 import { useAuth } from "./auth-provider";
@@ -27,19 +27,18 @@ export function AssessmentSessionEntry({
   testId?: string;
   source?: string;
 }) {
-  const { request } = useAuth();
-  const [session, setSession] = useState<SessionRef | null>(() =>
-    attemptId && testId ? { attemptId, testId, source } : null,
-  );
+  const { request, user, loading: authLoading } = useAuth();
+  const [restoredSession, setRestoredSession] = useState<SessionRef | null>(null);
+  const session = useMemo(() => attemptId && testId
+    ? { attemptId, testId, source }
+    : restoredSession, [attemptId, testId, source, restoredSession]);
   const [restoring, setRestoring] = useState(!(attemptId && testId));
-  const [checkingAttempt, setCheckingAttempt] = useState(false);
-  const [closedAttempt, setClosedAttempt] = useState(false);
-  const [checkError, setCheckError] = useState<string | null>(null);
+  const [checked, setChecked] = useState<{ key: string; closed: boolean; error: string | null } | null>(null);
+  const sessionKey = session && user ? `${user.id}:${session.attemptId}:${session.testId}` : null;
 
   useEffect(() => {
     if (attemptId && testId) {
       const next = { attemptId, testId, source };
-      setSession(next);
       try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* best-effort */ }
       setRestoring(false);
       return;
@@ -49,47 +48,46 @@ export function AssessmentSessionEntry({
       const raw = sessionStorage.getItem(STORAGE_KEY);
       const stored = raw ? JSON.parse(raw) as Partial<SessionRef> : null;
       if (stored?.attemptId && stored.testId) {
-        setSession({
+        setRestoredSession({
           attemptId: stored.attemptId,
           testId: stored.testId,
           source: stored.source || "assessments",
         });
       }
     } catch {
-      setSession(null);
+      setRestoredSession(null);
     } finally {
       setRestoring(false);
     }
   }, [attemptId, source, testId]);
 
   useEffect(() => {
-    if (!session) return;
+    // Never mount the active workspace speculatively: its timers, note reads
+    // and mutations must belong to the authenticated, verified attempt.
+    if (authLoading || !session || !sessionKey || checked?.key === sessionKey) return;
     let active = true;
-    setCheckingAttempt(true);
-    setCheckError(null);
     void request<AttemptState>(`/tests/attempts/${session.attemptId}/workspace-state`)
       .then((state) => {
         if (!active) return;
-        setClosedAttempt(state.attempt.status !== "IN_PROGRESS");
+        setChecked({ key: sessionKey, closed: state.attempt.status !== "IN_PROGRESS", error: null });
       })
       .catch((cause) => {
         if (!active) return;
-        setCheckError(cause instanceof Error ? cause.message : "Unable to restore assessment state.");
-      })
-      .finally(() => { if (active) setCheckingAttempt(false); });
+        setChecked({ key: sessionKey, closed: false, error: cause instanceof Error ? cause.message : "Unable to restore assessment state." });
+      });
     return () => { active = false; };
-  }, [request, session]);
+  }, [request, session, sessionKey, authLoading, checked?.key]);
 
-  if (restoring || checkingAttempt) {
+  if (restoring || authLoading || (session && (!sessionKey || checked?.key !== sessionKey))) {
     return <ProductShell><div className="product-auth-loading">Restoring assessment session…</div></ProductShell>;
   }
   if (!session) {
     return <ProductShell><div className="product-auth-loading">No active assessment session was found. Start an assessment from your bundle workspace.</div></ProductShell>;
   }
-  if (checkError) {
-    return <ProductShell><div className="product-auth-loading">{checkError} <button className="pp-button" type="button" onClick={() => window.location.reload()}>Retry</button></div></ProductShell>;
+  if (checked?.error) {
+    return <ProductShell><div className="product-auth-loading">{checked.error} <button className="pp-button" type="button" onClick={() => window.location.reload()}>Retry</button></div></ProductShell>;
   }
-  if (closedAttempt) {
+  if (checked?.closed) {
     return <AssessmentReview attemptId={session.attemptId} source={session.source} />;
   }
   return <ConnectedAssessmentSession attemptId={session.attemptId} testId={session.testId} source={session.source} />;
