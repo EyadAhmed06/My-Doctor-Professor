@@ -13,7 +13,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FiBookOpen, FiLayers, FiCheckSquare, FiStar, FiClipboard, FiEdit3, FiFileText, FiCalendar,
-  FiGrid,
+  FiGrid, FiHelpCircle, FiMessageSquare,
   FiUsers,
   FiShield,
   FiChevronsLeft,
@@ -45,6 +45,7 @@ import "./admin-workspace-redesign.css";
 import "./student-experience.css";
 import "./staff-workspace.css";
 import "./mobile-workspace-refinement.css";
+import { feedbackText } from "./feedback-model";
 import { NotificationInbox } from "./notification-inbox";
 
 type NavItem = { label: string; href: string; Icon?: IconType };
@@ -78,6 +79,7 @@ const instructorNav: NavItem[] = teachingDestinations.map(item => ({ label: item
 const adminNav: NavItem[] = [
   { label: "Overview", href: "/admin", Icon: FiGrid },
   { label: "Users", href: "/admin/users", Icon: FiUsers },
+  { label: "Feedback & support", href: "/admin/feedback", Icon: FiMessageSquare },
   { label: "Audit", href: "/admin/audit", Icon: FiShield },
   { label: "Settings", href: "/settings", Icon: FiSettings },
 ];
@@ -360,7 +362,7 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
           <Link prefetch={false} href={scopedTeachingHref("/instructor/questions",teachingScope)} aria-current={[...instructorContentPaths].some(href=>isNavActive(path,href))?"page":undefined} onClick={()=>{setOpen(false);startNavigation();}}><FiLayers className="pp-nav-icon" aria-hidden="true"/><span>{translate("Teaching content")}</span></Link>
           {nav.filter(item=>item.href==='/instructor/assessments'||item.href==='/bundles').map(item=><Link key={item.href} prefetch={false} href={scopedTeachingHref(item.href,teachingScope)} aria-current={isNavActive(path,item.href)?'page':undefined} onClick={()=>{setOpen(false);startNavigation();}}>{item.Icon&&<item.Icon className="pp-nav-icon" aria-hidden="true"/>}<span>{translate(item.label)}</span></Link>)}
         </> : nav.map(item => <Link key={item.href} prefetch={true} aria-current={isNavActive(path, item.href) ? "page" : undefined} className={isNavActive(path, item.href) ? "active" : ""} href={user.role === "INSTRUCTOR" ? scopedTeachingHref(item.href, teachingScope) : item.href} onClick={() => { if (path !== item.href) startNavigation(); if (open) setOpen(false); }}>{item.Icon && <item.Icon aria-hidden="true" />}<span>{translate(item.label)}</span></Link>)}
-        <div className="pp-drawer-tools"><button type="button" onClick={()=>{setOpen(false);openPalette();}}><FiSearch/>{translate("Search")}</button>{!admin&&<Link href="/settings" onClick={()=>setOpen(false)}><FiSettings/>{translate("Settings")}</Link>}</div>
+        <div className="pp-drawer-tools">{!admin && <Link href="/support" onClick={()=>setOpen(false)}><FiHelpCircle/>{feedbackText(locale,"Help & support")}</Link>}{user.role === "STUDENT" && <Link href="/feedback" onClick={()=>setOpen(false)}><FiMessageSquare/>{feedbackText(locale,"Feedback & ideas")}</Link>}<button type="button" onClick={()=>{setOpen(false);openPalette();}}><FiSearch/>{translate("Search")}</button>{!admin&&<Link href="/settings" onClick={()=>setOpen(false)}><FiSettings/>{translate("Settings")}</Link>}</div>
       </nav>
       <button className="pp-search-command" type="button" onClick={openPalette} aria-label={`${translate("Open command palette")}. ${translate(search)}`}><FiSearch /><span>{translate(search)}</span><kbd>⌘ K</kbd></button>
       <div className="pp-profile">
@@ -372,7 +374,7 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
         </div>
         <div className="header-popover-anchor profile-menu-anchor" ref={profileRef}>
           <button ref={profileButtonRef} className="profile-menu-trigger" type="button" aria-expanded={profileOpen} aria-haspopup="menu" onClick={() => { setProfileOpen(value => !value); setNotificationsOpen(false);  }}>{avatar}<span><b>{displayName}</b><small>{roleLabel}</small></span><FiChevronDown /></button>
-          {profileOpen && <div className="header-popover profile-menu" role="menu"><div className="profile-menu-summary">{avatar}<div><b>{displayName}</b><small>{user.email}</small></div></div><button type="button" role="menuitem" onClick={() => navigate("/settings")}><FiSettings /> {translate("Settings")}</button><div className="profile-theme-row"><span>{translate("Theme")}</span><ThemeToggle compact /></div><button className="danger" data-phase5-confirmed="true" type="button" role="menuitem" onClick={() => void confirmLogout()}><FiLogOut /> {translate("Log out")}</button></div>}
+          {profileOpen && <div className="header-popover profile-menu" role="menu"><div className="profile-menu-summary">{avatar}<div><b>{displayName}</b><small>{user.email}</small></div></div><button type="button" role="menuitem" onClick={() => navigate("/settings")}><FiSettings /> {translate("Settings")}</button>{!admin && <><button type="button" role="menuitem" onClick={() => navigate("/support?from=" + encodeURIComponent(path))}><FiHelpCircle /> {feedbackText(locale,"Help & support")}</button>{user.role === "STUDENT" && <button type="button" role="menuitem" onClick={() => navigate("/feedback?new=1&from=" + encodeURIComponent(path))}><FiMessageSquare /> {feedbackText(locale,"Share feedback")}</button>}</>}<div className="profile-theme-row"><span>{translate("Theme")}</span><ThemeToggle compact /></div><button className="danger" data-phase5-confirmed="true" type="button" role="menuitem" onClick={() => void confirmLogout()}><FiLogOut /> {translate("Log out")}</button></div>}
         </div>
       </div>
     </header>
