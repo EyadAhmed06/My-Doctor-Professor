@@ -1,7 +1,7 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { FiAlertTriangle, FiCheck, FiInfo, FiX } from "react-icons/fi";
 
 export type ToastTone = "success" | "error" | "warning" | "info";
@@ -62,8 +62,14 @@ function confirmationCopy(label: string) {
   };
 }
 
+function NavigationArrival({onArrive}:{onArrive:()=>void}) {
+  const pathname=usePathname();
+  const search=useSearchParams().toString();
+  useEffect(()=>{onArrive();},[pathname,search,onArrive]);
+  return null;
+}
+
 export function UxProvider({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [requestCount, setRequestCount] = useState(0);
   const [routeBusy, setRouteBusy] = useState(false);
@@ -95,11 +101,11 @@ export function UxProvider({ children }: { children: React.ReactNode }) {
   }, [dismiss]);
 
   const startNavigation = useCallback(() => {
-    window.requestAnimationFrame(() => {
-      setRouteBusy(true);
-      window.dispatchEvent(new Event("mdp:continuity-changed"));
-    });
+    setRouteBusy(true);
+    window.dispatchEvent(new Event("mdp:continuity-changed"));
   }, []);
+
+  const finishNavigation = useCallback(() => setRouteBusy(false), []);
 
   const finishConfirmation = useCallback((accepted: boolean) => {
     const current = confirmationRef.current;
@@ -136,7 +142,7 @@ export function UxProvider({ children }: { children: React.ReactNode }) {
       const target = event.target instanceof Element ? event.target.closest("a[href]") : null;
       if (!(target instanceof HTMLAnchorElement) || target.target === "_blank" || target.hasAttribute("download")) return;
       const destination = new URL(target.href, window.location.href);
-      if (destination.origin === window.location.origin && destination.href !== window.location.href) startNavigation();
+      if (destination.origin === window.location.origin && (destination.pathname !== window.location.pathname || destination.search !== window.location.search)) startNavigation();
     };
     document.addEventListener("click", captureInternalNavigation, true);
     return () => document.removeEventListener("click", captureInternalNavigation, true);
@@ -177,9 +183,9 @@ export function UxProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!routeBusy) return;
-    const timer = window.setTimeout(() => setRouteBusy(false), 320);
+    const timer = window.setTimeout(() => setRouteBusy(false), 10000);
     return () => window.clearTimeout(timer);
-  }, [pathname, routeBusy]);
+  }, [routeBusy]);
 
   useEffect(() => {
     const goOffline = () => {
@@ -234,6 +240,7 @@ export function UxProvider({ children }: { children: React.ReactNode }) {
   const busy = requestCount > 0 || routeBusy;
 
   return <UxContext.Provider value={value}>
+    <Suspense fallback={null}><NavigationArrival onArrive={finishNavigation}/></Suspense>
     <div className="global-progress" data-active={busy} aria-hidden="true"><i /></div>
     {children}
     <section className="toast-viewport" aria-label="Application messages" aria-live="polite" aria-relevant="additions removals">

@@ -202,3 +202,51 @@ test('public auth supports light theme and reduced motion without console except
   await test.info().attach('browser-console-review',{body:JSON.stringify({exceptions,consoleErrors},null,2),contentType:'application/json'});
   expect(exceptions).toEqual([]);
 });
+
+test('public selection stays visible through auth and returning Home',async({page})=>{
+  await signedOutJourney(page);await page.goto('/');
+  await page.getByRole('button',{name:'Year 3',exact:true}).click();
+  await page.getByRole('button',{name:'Semester 6',exact:true}).click();
+  await page.getByRole('link',{name:'Log in',exact:true}).click();
+  await expect(page.locator('.auth-destination-note')).toContainText('Semester 6');
+  await page.getByRole('link',{name:'Create an account',exact:true}).click();
+  await expect(page.locator('.auth-destination-note')).toContainText('Semester 6');
+  await page.getByRole('link',{name:'Back to home',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Semester 6',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('.global-progress')).toHaveAttribute('data-active','false');
+  const menu=page.getByRole('button',{name:'Toggle navigation',exact:true});
+  if(await menu.isVisible())await menu.click();
+  await page.getByRole('link',{name:'How it works',exact:true}).first().click();
+  await expect(page).toHaveURL(/#how-it-works$/);
+  await expect(page.locator('.global-progress')).toHaveAttribute('data-active','false');
+});
+
+for(const theme of ['dark','light'])test(`home and login have readable hierarchy in ${theme}`,async({page})=>{
+  await signedOutJourney(page);await page.addInitScript(theme=>localStorage.setItem('mdp-theme',theme),theme);
+  await page.goto('/');await expect(page.getByRole('link',{name:'Create account',exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await page.screenshot({path:test.info().outputPath(`home-${theme}.png`),fullPage:true,animations:'disabled'});
+  await page.getByRole('link',{name:'Log in',exact:true}).click();
+  await expect(page.getByLabel('Email address',{exact:true})).toBeEditable();
+  await expect(page.locator('.auth-destination-note')).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await page.screenshot({path:test.info().outputPath(`login-${theme}.png`),fullPage:true,animations:'disabled'});
+});
+
+test('navigation feedback waits for the destination instead of a short timer',async({page})=>{
+  await signedOutJourney(page);
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve;});
+  await page.route('**/register?**',async route=>{await gate;await route.continue();});
+  await page.goto('/');
+  const click=page.getByRole('link',{name:'Create account',exact:true}).click({noWaitAfter:true});
+  try{
+    await expect(page.locator('.global-progress')).toHaveAttribute('data-active','true');
+    // Deliberately exceed the old 320ms auto-clear while the route is held.
+    await page.waitForTimeout(450);
+    await expect(page.locator('.global-progress')).toHaveAttribute('data-active','true');
+  }finally{release();}
+  await click;
+  await expect(page.getByRole('heading',{name:'Build your study space'})).toBeVisible();
+  await expect(page.locator('.global-progress')).toHaveAttribute('data-active','false');
+});

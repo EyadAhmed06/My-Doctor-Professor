@@ -7,12 +7,15 @@ import { apiRequest, ApiError } from "@/lib/api";
 import { getOrCreateDeviceIdentity } from "@/lib/device-identity";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useUx } from "./ux-provider";
 import { useAuth } from "./auth-provider";
 import type { GoogleOnboardingResult } from "./auth-provider";
 import { GoogleSignInButton } from "./google-sign-in-button";
 import { SemesterPicker } from "./semester-picker";
 import { authDestination, authLink } from "@/lib/auth-destination";
 import "./connected-journey.css";
+import "./public-flow-refinement.css";
+import { AuthJourneyContext, AuthAppearance } from "./auth-journey-context";
 import { useLocale } from "./locale-provider";
 import "./content-protection.css";
 
@@ -61,6 +64,7 @@ function normalizePhone(countryCode:string,localNumber:string):string|null{
 
 export function RegisterPage() {
   const router=useRouter();
+  const {startNavigation}=useUx();
   const [step,setStep]=useState(1);
   const [focus,setFocus]=useState(false);
   const [loginHref,setLoginHref]=useState("/login");
@@ -94,7 +98,7 @@ export function RegisterPage() {
   };
 
   useEffect(()=>{
-    if(!authLoading&&user){router.replace(authDestination(user.role));return;}
+    if(!authLoading&&user){startNavigation();router.replace(authDestination(user.role));return;}
     setLoginHref(authLink("/login"));
     const selected=new URL(authLink("/register"),window.location.origin).searchParams.get("semester");
     if(selected&&/^[1-8]$/.test(selected))setForm(current=>({...current,current_semester:selected}));
@@ -104,7 +108,7 @@ export function RegisterPage() {
       setStep(2);
       setForm(current=>({...current,full_name:stored.profile.full_name,email:stored.profile.email,password:"",confirm_password:""}));
     }
-  },[authLoading,router,user]);
+  },[authLoading,router,user,startNavigation]);
 
   async function submit(){
     if(busyRef.current||authLoading||user)return;
@@ -125,7 +129,7 @@ export function RegisterPage() {
           current_semester:semester,
         });
         sessionStorage.removeItem(GOOGLE_ONBOARDING_KEY);
-        router.replace(authDestination(account.role));
+        startNavigation();router.replace(authDestination(account.role));
       }else{
         const identity=await getOrCreateDeviceIdentity();
         await apiRequest<{message:string}>("/auth/signup",{method:"POST",body:{
@@ -142,7 +146,7 @@ export function RegisterPage() {
         }});
         const target=authLink("/login");
         const next=new URLSearchParams(target.split("?")[1]||"").get("next");
-        router.push(`/verify-email?email=${encodeURIComponent(form.email)}${next?`&next=${encodeURIComponent(next)}`:""}`);
+        startNavigation();router.push(`/verify-email?email=${encodeURIComponent(form.email)}${next?`&next=${encodeURIComponent(next)}`:""}`);
       }
     }catch(cause){setError(resolveErrorMessage(cause, "Unable to create your account. Please try again."));}
     finally{busyRef.current=false;setLoading(false);}
@@ -159,11 +163,11 @@ export function RegisterPage() {
         setStep(2);
         setForm(current=>({...current,full_name:result.profile.full_name,email:result.profile.email,password:"",confirm_password:""}));
       }else{
-        router.replace(authDestination(result.role));
+        startNavigation();router.replace(authDestination(result.role));
       }
     }catch(cause){setError(resolveErrorMessage(cause, "Google sign-up could not be started."));}
     finally{setGoogleLoading(false);}
-  },[authLoading,googleLoading,googleLogin,resolveErrorMessage,router]);
+  },[authLoading,googleLoading,googleLogin,resolveErrorMessage,router,startNavigation]);
 
   const checks=[{label:"At least 8 characters",met:form.password.length>=8},{label:"Upper and lower case letters",met:/[A-Z]/.test(form.password)&&/[a-z]/.test(form.password)},{label:"At least one number",met:/\d/.test(form.password)}];
   useLayoutEffect(()=>{
@@ -176,12 +180,12 @@ export function RegisterPage() {
   function continueAccount(event:React.FormEvent<HTMLFormElement>){event.preventDefault();if(!name){setError("Enter your full name.");return;}if(!checks.every(check=>check.met)){setError("Use 8 or more characters with upper and lower case letters and a number.");return;}if(form.password!==form.confirm_password){setError("Passwords do not match.");return;}changeStep(2);}
   const name=form.full_name.trim();const initials=name.split(/\s+/).filter(Boolean).slice(0,2).map(part=>part[0]).join("").toUpperCase()||"MDP";
   return <main className={`journey-auth journey-register${focus?" has-input-focus":""}`}>
-    <header className="journey-auth-header"><Brand/><Link href={loginHref}>Already registered? <strong>Log in</strong></Link></header>
+    <header className="journey-auth-header"><Brand/><div className="auth-header-tools"><AuthAppearance/><Link href={loginHref}>Already registered? <strong>Log in</strong></Link></div></header>
     <div className="journey-register-layout">
-      <aside className="journey-profile-preview" aria-label="Your study profile preview"><img src="/media/auth-heart-contour.webp" alt="" width="330" height="420"/><div className="journey-profile-initials" aria-hidden="true">{initials}</div><h2>{name||"Your study space"}</h2><p>Year {Math.ceil(Number(form.current_semester)/2)} · Semester {form.current_semester}</p><small>Your choices shape where you begin.</small></aside>
+      <aside className="journey-profile-preview" aria-label="Your study profile preview"><img src="/media/auth-heart-contour.webp" alt="" width="330" height="420"/><div className="journey-profile-initials" aria-hidden="true">{initials}</div><h2>{name||"Your study space"}</h2><p>Year {Math.ceil(Number(form.current_semester)/2)} · Semester {form.current_semester}</p><small>Your courses and practice will follow your semester.</small><ol className="auth-profile-path"><li>Set up your account</li><li>Choose your semester</li><li>Open your learning</li></ol></aside>
       <section className="journey-register-form" onFocusCapture={()=>setFocus(true)} onBlurCapture={event=>{if(!event.currentTarget.contains(event.relatedTarget))setFocus(false);}}>
         <Link className="journey-back" href="/"><FiArrowLeft/> Back to home</Link>
-        <ol className="journey-stepper" aria-label="Account setup"><li aria-current={step===1?"step":undefined}><span>{step===2?<FiCheck/>:1}</span> Account</li><li aria-current={step===2?"step":undefined}><span>2</span> Study profile</li></ol>
+        <AuthJourneyContext/><ol className="journey-stepper" aria-label="Account setup"><li aria-current={step===1?"step":undefined}><span>{step===2?<FiCheck/>:1}</span> Account</li><li aria-current={step===2?"step":undefined}><span>2</span> Study profile</li></ol>
         <h1 ref={headingRef} tabIndex={-1}>{step===1?"Build your study space":`Make it yours${name?`, ${name.split(/\s+/)[0]}`:""}.`}</h1>
         <p className="journey-auth-description">{step===1?"Create your account. Then choose where your learning begins.":"Add your required phone number and select your current semester."}</p>
         {step===1?<>
