@@ -6,7 +6,8 @@ import {
   hkdfSync,
   randomBytes,
 } from 'crypto';
-import { mkdir, readFile, stat, unlink, writeFile } from 'fs/promises';
+import { constants } from 'fs';
+import { mkdir, open, unlink, writeFile } from 'fs/promises';
 import { resolve } from 'path';
 import { Readable } from 'stream';
 import { ResourceType } from '../../common/entities/resource.entity';
@@ -61,7 +62,11 @@ export class FeedbackAttachmentStorageService implements OnModuleInit {
       throw new NotFoundException('Attachment not found');
     return resolve(this.root, key);
   }
-  async store(id: string, type: ResourceType, file: UploadedResourceFile) {
+  async storeEncryptedAttachment(
+    id: string,
+    type: ResourceType,
+    file: UploadedResourceFile,
+  ) {
     const inspected = this.inspector.inspect(type, file);
     if (inspected.size > MAX_BYTES)
       throw new NotFoundException('Attachment exceeds the size limit');
@@ -87,30 +92,52 @@ export class FeedbackAttachmentStorageService implements OnModuleInit {
   async open(key: string) {
     const path = this.path(key);
     try {
-      const info = await stat(path);
-      if (
-        !info.isFile() ||
-        info.size > MAX_BYTES + MAGIC.length + 28 ||
-        info.size <= MAGIC.length + 28
-      )
-        throw new Error('Invalid envelope');
-      const envelope = await readFile(path),
-        offset = MAGIC.length;
-      if (!envelope.subarray(0, offset).equals(MAGIC))
-        throw new Error('Invalid envelope');
-      const decipher = createDecipheriv(
-        'aes-256-gcm',
-        this.encryptionKey,
-        envelope.subarray(offset, offset + 12),
+      // Open once, refuse symlinks where supported, then inspect/read that exact file.
+      const handle = await open(
+        path,
+        constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
       );
-      decipher.setAAD(Buffer.from(key));
-      decipher.setAuthTag(envelope.subarray(offset + 12, offset + 28));
-      // Authenticate the complete file before yielding any plaintext to a reader.
-      const plaintext = Buffer.concat([
-        decipher.update(envelope.subarray(offset + 28)),
-        decipher.final(),
-      ]);
-      return Readable.from([plaintext]);
+      try {
+        const info = await handle.stat();
+        if (
+          !info.isFile() ||
+          info.size > MAX_BYTES + MAGIC.length + 28 ||
+          info.size <= MAGIC.length + 28
+        )
+          throw new Error('Invalid envelope');
+        const envelope = Buffer.alloc(info.size);
+        let read = 0;
+        while (read < envelope.length) {
+          const next = await handle.read(
+            envelope,
+            read,
+            envelope.length - read,
+            read,
+          );
+          if (!next.bytesRead) throw new Error('Truncated envelope');
+          read += next.bytesRead;
+        }
+        // Bound memory even if another process changes the file while it is open.
+        if ((await handle.read(Buffer.alloc(1), 0, 1, read)).bytesRead)
+          throw new Error('Envelope changed');
+        const offset = MAGIC.length;
+        if (!envelope.subarray(0, offset).equals(MAGIC))
+          throw new Error('Invalid envelope');
+        const decipher = createDecipheriv(
+          'aes-256-gcm',
+          this.encryptionKey,
+          envelope.subarray(offset, offset + 12),
+        );
+        decipher.setAAD(Buffer.from(key));
+        decipher.setAuthTag(envelope.subarray(offset + 12, offset + 28));
+        const plaintext = Buffer.concat([
+          decipher.update(envelope.subarray(offset + 28)),
+          decipher.final(),
+        ]);
+        return Readable.from([plaintext]);
+      } finally {
+        await handle.close();
+      }
     } catch {
       throw new NotFoundException('Attachment unavailable');
     }

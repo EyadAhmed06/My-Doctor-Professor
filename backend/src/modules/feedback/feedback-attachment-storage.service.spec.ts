@@ -1,5 +1,13 @@
 import { ConfigService } from '@nestjs/config';
-import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'fs/promises';
+import {
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { ResourceType } from '../../common/entities/resource.entity';
@@ -35,7 +43,11 @@ describe('Private feedback attachment encryption', () => {
     await rm(root, { recursive: true, force: true });
   });
   it('stores ciphertext under a server-generated key and streams authenticated original bytes', async () => {
-    const saved = await storage.store(id, ResourceType.PDF, file());
+    const saved = await storage.storeEncryptedAttachment(
+      id,
+      ResourceType.PDF,
+      file(),
+    );
     const bytes = await readFile(join(root, 'feedback', saved.storageKey));
     expect(bytes.includes(buffer)).toBe(false);
     expect(saved.size).toBe(buffer.length);
@@ -51,7 +63,11 @@ describe('Private feedback attachment encryption', () => {
     expect(await readdir(join(root, 'feedback'))).toHaveLength(0);
   });
   it('rejects tampered files, wrong keys and ciphertext copied to another attachment identity', async () => {
-    const saved = await storage.store(id, ResourceType.PDF, file()),
+    const saved = await storage.storeEncryptedAttachment(
+        id,
+        ResourceType.PDF,
+        file(),
+      ),
       path = join(root, 'feedback', saved.storageKey);
     const bytes = await readFile(path),
       altered = Buffer.from(bytes);
@@ -78,16 +94,33 @@ describe('Private feedback attachment encryption', () => {
       'Attachment not found',
     );
   });
+  it('refuses an attachment replaced by a symbolic link', async () => {
+    if (process.platform === 'win32') return;
+    const saved = await storage.storeEncryptedAttachment(
+      id,
+      ResourceType.PDF,
+      file(),
+    );
+    const path = join(root, 'feedback', saved.storageKey),
+      copy = join(root, 'copied-envelope');
+    await writeFile(copy, await readFile(path));
+    await rm(path);
+    await symlink(copy, path);
+    await expect(storage.open(saved.storageKey)).rejects.toThrow(
+      'Attachment unavailable',
+    );
+  });
+
   it('rejects invalid bytes and MIME metadata before writing any file', async () => {
     await expect(
-      storage.store(id, ResourceType.PDF, {
+      storage.storeEncryptedAttachment(id, ResourceType.PDF, {
         ...file(),
         buffer: Buffer.from('executable'),
         size: 10,
       }),
     ).rejects.toThrow('not a valid PDF');
     await expect(
-      storage.store(id, ResourceType.PDF, {
+      storage.storeEncryptedAttachment(id, ResourceType.PDF, {
         ...file(),
         mimetype: ['application/pdf'] as unknown as string,
       }),

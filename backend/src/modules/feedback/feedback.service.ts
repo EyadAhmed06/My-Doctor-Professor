@@ -68,7 +68,7 @@ export class FeedbackService implements OnModuleInit, OnModuleDestroy {
   private cleanupTimer?: ReturnType<typeof setInterval>;
   constructor(
     private readonly db: DataSource,
-    private readonly storage: FeedbackAttachmentStorageService,
+    private readonly attachmentVault: FeedbackAttachmentStorageService,
   ) {}
 
   async onModuleInit() {
@@ -526,7 +526,10 @@ export class FeedbackService implements OnModuleInit, OnModuleDestroy {
       attachmentId,
     ]);
     if (!file) throw new NotFoundException('Attachment not found');
-    return { ...file, stream: await this.storage.open(file.storage_key) };
+    return {
+      ...file,
+      stream: await this.attachmentVault.open(file.storage_key),
+    };
   }
   async removeAttachment(
     actor: FeedbackActor,
@@ -838,7 +841,7 @@ export class FeedbackService implements OnModuleInit, OnModuleDestroy {
   ) {
     for (const file of files) {
       const fileId = randomUUID();
-      const saved = await this.storage.store(
+      const saved = await this.attachmentVault.storeEncryptedAttachment(
         fileId,
         this.resourceType(file.mimetype),
         file,
@@ -862,7 +865,7 @@ export class FeedbackService implements OnModuleInit, OnModuleDestroy {
   private async discard(keys: string[]) {
     for (const key of keys) {
       try {
-        await this.storage.remove(key);
+        await this.attachmentVault.remove(key);
       } catch {
         await this.db
           .query(
@@ -882,7 +885,7 @@ export class FeedbackService implements OnModuleInit, OnModuleDestroy {
       );
       for (const file of files) {
         try {
-          await this.storage.remove(file.storage_key);
+          await this.attachmentVault.remove(file.storage_key);
           await manager.query(
             'DELETE FROM feedback_file_cleanup WHERE storage_key=$1',
             [file.storage_key],
