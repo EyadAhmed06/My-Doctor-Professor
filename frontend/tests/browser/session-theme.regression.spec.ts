@@ -183,7 +183,10 @@ test('login is immediately usable and preserves input after a rejected sign-in',
 });
 
 test('public auth supports light theme and reduced motion without console exceptions',async({page})=>{
-  const exceptions:string[]=[];const consoleErrors:string[]=[];
+  const exceptions:string[]=[];const consoleErrors:string[]=[];const speculativeRscRequests:string[]=[];
+  // This journey uses document navigation/reload only. Any RSC fetch here is
+  // speculative work that can be interrupted when WebKit leaves the document.
+  page.on('request',request=>{if(new URL(request.url()).searchParams.has('_rsc'))speculativeRscRequests.push(request.url());});
   page.on('pageerror',error=>exceptions.push(error.message));
   page.on('console',message=>{if(message.type()==='error')consoleErrors.push(message.text());});
   await signedOutJourney(page);await page.emulateMedia({reducedMotion:'reduce'});
@@ -199,8 +202,9 @@ test('public auth supports light theme and reduced motion without console except
   await expect(page.locator('html')).toHaveAttribute('data-theme','light');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   await page.screenshot({path:test.info().outputPath('journey-recovery-light.png'),fullPage:true});
-  await test.info().attach('browser-console-review',{body:JSON.stringify({exceptions,consoleErrors},null,2),contentType:'application/json'});
+  await test.info().attach('browser-console-review',{body:JSON.stringify({exceptions,consoleErrors,speculativeRscRequests},null,2),contentType:'application/json'});
   expect(exceptions).toEqual([]);
+  expect(speculativeRscRequests).toEqual([]);
 });
 
 test('public selection stays visible through auth and returning Home',async({page})=>{

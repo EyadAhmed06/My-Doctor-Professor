@@ -14,8 +14,8 @@ export const icons = { Activity:FiActivity, Arrow:FiArrowRight, Bar:FiBarChart2,
   EyeOff:FiEyeOff, Lock:FiLock, Mail:FiMail, Shield:FiShield, Trend:FiTrendingUp,
   User:FiUser, Users:FiUsers, Star:FiStar };
 
-export function Brand() {
-  return <BrandLockup className="brand" />;
+export function Brand({prefetch = null}:{prefetch?:boolean|null}) {
+  return <BrandLockup className="brand" prefetch={prefetch} />;
 }
 
 export function Field({label,icon:Icon,placeholder,type="text",select=false,name,value,onChange,required=false,autoComplete,minLength,min,max,step}:{
