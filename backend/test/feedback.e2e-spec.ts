@@ -10,6 +10,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { FeedbackAttachmentStorageService } from '../src/modules/feedback/feedback-attachment-storage.service';
 import { FeedbackService } from '../src/modules/feedback/feedback.service';
 import { ResourceStorageService } from '../src/modules/academic/resource-storage.service';
 import {
@@ -63,7 +64,15 @@ describe('Private feedback and signed-out support', () => {
       new ConfigService({ FILE_UPLOAD_PATH: root }),
     );
     await storage.onModuleInit();
-    service = new FeedbackService(db, storage);
+    const privateStorage = new FeedbackAttachmentStorageService(
+      new ConfigService({
+        FILE_UPLOAD_PATH: root,
+        EMAIL_OUTBOX_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+      }),
+      storage,
+    );
+    await privateStorage.onModuleInit();
+    service = new FeedbackService(db, privateStorage);
     async function actor(role: UserRole): Promise<AuthenticatedUser> {
       const id = randomUUID();
       ids.push(id);
@@ -104,6 +113,14 @@ describe('Private feedback and signed-out support', () => {
       id: ticket.id,
     });
     expect(ticket.attachments).toHaveLength(1);
+    const opened = await service.openAttachment(
+      student,
+      ticket.id,
+      ticket.attachments[0].id,
+    );
+    const plaintext: Buffer[] = [];
+    for await (const chunk of opened.stream) plaintext.push(chunk as Buffer);
+    expect(Buffer.concat(plaintext)).toEqual(files()[0].buffer);
     expect(ticket).not.toHaveProperty('guest_key_hash');
     expect(ticket.attachments[0]).not.toHaveProperty('storage_key');
     await expect(service.get(other, ticket.id)).rejects.toBeInstanceOf(

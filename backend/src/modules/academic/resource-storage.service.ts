@@ -46,6 +46,22 @@ export class ResourceStorageService implements OnModuleInit {
     file: UploadedResourceFile | undefined,
   ): Promise<StoredResourceFile> {
     if (!file?.buffer?.length) throw new BadRequestException('A non-empty file is required');
+    const inspected = this.inspect(type,file);
+    const storageKey = `${resourceId}${inspected.extension}`;
+    const destination = this.resolveKey(storageKey);
+    await writeFile(destination, file.buffer, { flag: 'wx', mode: 0o600 });
+    return {
+      storageKey,
+      originalFilename: inspected.originalFilename,
+      mimeType: inspected.mimeType,
+      size: file.size,
+      checksum: inspected.checksum,
+    };
+  }
+
+  /** Validate uploaded bytes without persisting them; private stores can encrypt first. */
+  inspect(type: ResourceType, file: UploadedResourceFile) {
+    if (!file || !Buffer.isBuffer(file.buffer) || !file.buffer.length || !Number.isSafeInteger(file.size) || file.size !== file.buffer.length || typeof file.originalname !== 'string' || typeof file.mimetype !== 'string') throw new BadRequestException('Invalid file data');
     if (file.size > this.maximumSize) {
       throw new BadRequestException('Resource exceeds the configured maximum file size');
     }
@@ -62,16 +78,7 @@ export class ResourceStorageService implements OnModuleInit {
       throw new BadRequestException('Declared file type does not match uploaded content');
     }
 
-    const storageKey = `${resourceId}${detected.extension}`;
-    const destination = this.resolveKey(storageKey);
-    await writeFile(destination, file.buffer, { flag: 'wx', mode: 0o600 });
-    return {
-      storageKey,
-      originalFilename: this.safeFilename(file.originalname, detected.extension),
-      mimeType: detected.mimeType,
-      size: file.size,
-      checksum: createHash('sha256').update(file.buffer).digest('hex'),
-    };
+    return { extension: detected.extension, originalFilename: this.safeFilename(file.originalname, detected.extension), mimeType: detected.mimeType, size: file.size, checksum: createHash('sha256').update(file.buffer).digest('hex') };
   }
 
   async open(storageKey: string) {

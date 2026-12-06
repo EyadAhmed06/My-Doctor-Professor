@@ -316,8 +316,8 @@ Object.assign(ar, {
   "Copy tracking code": "نسخ رمز التتبع",
   "Keep this code private. Anyone with it can read and reply to this case. It expires after 90 days.":
     "احتفظ بالرمز سرياً. يمكن لمن يملكه قراءة هذا الطلب والرد عليه. تنتهي صلاحيته بعد ٩٠ يوماً.",
-  "Save this code before leaving. Replies appear here; no email delivery is promised.":
-    "احفظ الرمز قبل المغادرة. تظهر الردود هنا، ولا نعد بإرسال بريد إلكتروني.",
+  "Copy this code before leaving. For privacy, this website does not save it. Reopen your case by pasting the code. Replies appear here.":
+    "انسخ الرمز قبل المغادرة. حفاظاً على خصوصيتك، لا نحفظه في الموقع. الصقه عند العودة لفتح طلبك ومتابعة الردود.",
   Copied: "تم النسخ",
   "Was the problem solved?": "هل تم حل المشكلة؟",
   "Yes, everything works": "نعم، كل شيء يعمل",

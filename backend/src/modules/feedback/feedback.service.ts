@@ -11,10 +11,8 @@ import {
 import { createHash, randomUUID } from 'crypto';
 import { DataSource, EntityManager } from 'typeorm';
 import { ResourceType } from '../../common/entities/resource.entity';
-import {
-  ResourceStorageService,
-  UploadedResourceFile,
-} from '../academic/resource-storage.service';
+import { UploadedResourceFile } from '../academic/resource-storage.service';
+import { FeedbackAttachmentStorageService } from './feedback-attachment-storage.service';
 import type { AuthenticatedUser } from '../auth/strategies/jwt.strategy';
 import { UserRole } from '../users/entities/user.entity';
 import {
@@ -70,7 +68,7 @@ export class FeedbackService implements OnModuleInit, OnModuleDestroy {
   private cleanupTimer?: ReturnType<typeof setInterval>;
   constructor(
     private readonly db: DataSource,
-    private readonly storage: ResourceStorageService,
+    private readonly storage: FeedbackAttachmentStorageService,
   ) {}
 
   async onModuleInit() {
@@ -580,7 +578,7 @@ export class FeedbackService implements OnModuleInit, OnModuleDestroy {
     id: string,
     key: string | undefined,
   ): Promise<FeedbackActor> {
-    if (!key || !/^[A-Za-z0-9_-]{43}$/.test(key))
+    if (typeof key !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(key))
       throw new NotFoundException(
         'Support case not found or tracking code expired',
       );
@@ -599,7 +597,7 @@ export class FeedbackService implements OnModuleInit, OnModuleDestroy {
     key: string | undefined,
     files: UploadedResourceFile[],
   ) {
-    if (!key || !/^[A-Za-z0-9_-]{43}$/.test(key))
+    if (typeof key !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(key))
       throw new BadRequestException('A secure tracking key is required');
     dto.channel = FeedbackChannel.SUPPORT;
     this.validateSupport(dto);
@@ -783,6 +781,23 @@ export class FeedbackService implements OnModuleInit, OnModuleDestroy {
     );
   }
   private validateFiles(files: UploadedResourceFile[], guest = false) {
+    // TypeScript types and multipart decorators are not runtime validation.
+    if (!Array.isArray(files))
+      throw new BadRequestException('Attachments must be a file array');
+    for (const file of files) {
+      if (
+        !file ||
+        typeof file !== 'object' ||
+        !Buffer.isBuffer(file.buffer) ||
+        typeof file.originalname !== 'string' ||
+        typeof file.mimetype !== 'string' ||
+        !Number.isSafeInteger(file.size) ||
+        file.size < 1 ||
+        file.size !== file.buffer.length
+      ) {
+        throw new BadRequestException('Invalid attachment data');
+      }
+    }
     if (
       guest &&
       (files.length > 2 || files.some((file) => file.size > 3 * 1024 * 1024))

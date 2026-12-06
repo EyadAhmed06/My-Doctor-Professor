@@ -223,7 +223,7 @@ test("student submits private feedback with a screenshot and follows replies", a
   );
   await noOverflow(page);
 });
-test("signed-out students get password support and retain private tracking", async ({
+test("signed-out students reopen support with a code without browser credential storage", async ({
   page,
 }) => {
   await mock(page, null);
@@ -257,7 +257,18 @@ test("signed-out students get password support and retain private tracking", asy
   expect(code).toMatch(/^[\da-f-]{36}\.[\w-]{43}$/i);
   expect(page.url()).not.toContain(code);
   await expect(page.getByRole("article")).toBeVisible();
+  expect(
+    await page.evaluate(() => Object.values(sessionStorage)),
+  ).not.toContain(code);
+  expect(await page.evaluate(() => Object.values(localStorage))).not.toContain(
+    code,
+  );
   await page.reload();
+  await expect(page.getByRole("article")).toHaveCount(0);
+  await page.getByRole("textbox", { name: "Private tracking code" }).fill(code);
+  await page
+    .getByRole("button", { name: "Open conversation", exact: true })
+    .click();
   await expect(page.getByRole("article")).toBeVisible();
   await noOverflow(page);
 });

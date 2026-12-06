@@ -1619,9 +1619,6 @@ function PublicSupport() {
       setTicket(found);
       setCreating(false);
       setCode(trimmed);
-      try {
-        sessionStorage.setItem("mdp:support-case", trimmed);
-      } catch {}
     } catch (cause) {
       setTicket(null);
       setError(errorMessage(cause));
@@ -1630,14 +1627,11 @@ function PublicSupport() {
     }
   }
   useEffect(() => {
+    // Remove credentials saved by pre-release builds; tracking keys now stay in memory.
     try {
-      const saved = sessionStorage.getItem("mdp:support-case");
-      if (saved && checkedCode(saved)) {
-        setCode(saved);
-        void track(saved);
-      }
+      sessionStorage.removeItem("mdp:support-case");
     } catch {}
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <main className="feedback-public">
       <header className="feedback-public-header">
@@ -1727,9 +1721,6 @@ function PublicSupport() {
               setCode(next);
               setTicket(value);
               setCreating(false);
-              try {
-                sessionStorage.setItem("mdp:support-case", next);
-              } catch {}
             }}
           />
         )}
@@ -1741,7 +1732,7 @@ function PublicSupport() {
                 <strong>{t("Private tracking code")}</strong>
                 <p>
                   {t(
-                    "Save this code before leaving. Replies appear here; no email delivery is promised.",
+                    "Copy this code before leaving. For privacy, this website does not save it. Reopen your case by pasting the code. Replies appear here.",
                   )}
                 </p>
                 <input
