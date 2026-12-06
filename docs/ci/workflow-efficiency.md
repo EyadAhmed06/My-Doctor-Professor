@@ -45,6 +45,7 @@ Browser Regression was the dominant verification cost. The four duplicate focuse
 - Manual releases can retry a failed deployment when the same exact commit has successful verification. They cannot bypass failed or unfinished verification.
 - PR parents can cancel older PR runs. Push parents have unique concurrency groups; obsolete verification is cancelled at individual job level. Production deployment retains separate non-cancelling serialization.
 - Existing CI aggregate jobs publish real job and step timing without allocating another metrics runner.
+- Trace and video recording move to the first retry, following Playwright's CI guidance. Previously every successful test incurred recording overhead before its diagnostics were discarded. Failure screenshots remain enabled; retried tests retain full traces and video. The first pilot exposed a WebKit practice-builder timeout: the trace showed successful generation/navigation, with its budget consumed by action stability/scroll retries and screenshot capture. Test assertions, retries and timeouts are preserved.
 
 ## Rollout and remaining limits
 
