@@ -13,9 +13,11 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: `http://127.0.0.1:${playwrightPort}`,
-    trace: 'retain-on-failure',
+    // Avoid recording DOM snapshots and video for every green test. A failed
+    // test's first retry retains both diagnostics, plus failure screenshots.
+    trace: 'on-first-retry',
     screenshot: 'only-on-failure',
-    video: 'retain-on-failure',
+    video: 'on-first-retry',
   },
   projects: [
     { name: 'chromium-desktop', use: { ...devices['Desktop Chrome'], ...(chromiumExecutablePath ? { launchOptions: { executablePath: chromiumExecutablePath } } : {}) } },

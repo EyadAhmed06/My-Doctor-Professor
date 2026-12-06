@@ -1,44 +1,50 @@
 name: Security
 
 on:
-  pull_request:
-  push:
-    branches:
-      - main
-      - agent/phase1-interactions
-  schedule:
-    - cron: "17 3 * * 1"
-  workflow_dispatch:
+  workflow_call:
+    inputs:
+      workspaces:
+        type: string
+        default: '["backend","frontend"]'
+      codeql:
+        type: boolean
+        default: true
+      dependencies:
+        type: boolean
+        default: true
 
 permissions:
   contents: read
   security-events: write
   pull-requests: read
 
-concurrency:
-  group: security-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   deployment-control-flow:
+    concurrency:
+      group: verify-deployment-control-flow-${{ github.ref }}
+      cancel-in-progress: true
     name: Deployment safety tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Test production release gate
-        run: python3 -m unittest discover -s .github/scripts -p 'test_production_gate.py'
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
       - name: Validate deployment script syntax
         run: bash -n deploy/update-ec2.sh deploy/update-ec2-first.sh deploy/update-ec2-legacy.sh deploy/update-ec2-original.reference.sh
       - name: Exercise deployment failure paths (mock Docker)
         run: python3 deploy/tests/update-ec2.test.py -v
 
   dependency-and-build:
+    concurrency:
+      group: verify-dependency-and-build-${{ github.ref }}-${{ matrix.workspace }}
+      cancel-in-progress: true
     name: Dependency and build gates
+    if: inputs.workspaces != '[]'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        workspace: [backend, frontend]
+        workspace: ${{ fromJSON(inputs.workspaces) }}
     defaults:
       run:
         working-directory: ${{ matrix.workspace }}
@@ -64,14 +70,19 @@ jobs:
       - name: Lint
         run: npm run lint
       - name: Build
+        # Frontend compilation is the shared Browser Regression build.
+        if: matrix.workspace == 'backend'
         run: npm run build
       - name: Test backend
         if: matrix.workspace == 'backend'
         run: npm test -- --runInBand
 
   dependency-review:
+    concurrency:
+      group: verify-dependency-review-${{ github.ref }}
+      cancel-in-progress: true
     name: Dependency review (advisory until Dependency Graph is enabled)
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && inputs.dependencies
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -87,7 +98,11 @@ jobs:
           echo '::warning::GitHub dependency review could not run. Enable the repository Dependency Graph to restore this advisory PR-level check. Production npm audits remain blocking for frontend and backend.'
 
   codeql:
+    concurrency:
+      group: verify-codeql-${{ github.ref }}
+      cancel-in-progress: true
     name: CodeQL
+    if: inputs.codeql
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

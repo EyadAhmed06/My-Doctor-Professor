@@ -1,31 +1,27 @@
-# Parallel browser regression
+# Browser regression CI
 
-The Browser Regression workflow retains the existing focused contracts and splits the full suite into two file-level shards for every Playwright project. The current five configurations produce ten independent test jobs. They run concurrently when GitHub runner capacity is available.
+The execution model and measured baseline are documented in [CI timing audit and redesign](ci/workflow-efficiency.md).
 
-## Execution
+`ci.yml` is the entry point. Browser Regression is reusable and runs once per selected verification scope. It shares one production build and lockfile-installed Playwright tools, removes overlapping focused jobs, and verifies every selected test/project identity belongs to exactly one shard.
 
-1. The shared build job collects the complete suite and every shard. It compares actual test identities and rejects omissions, duplicates, unexpected tests, unsupported browser installers, or empty shards. It produces the matrix from the configured Playwright projects.
-2. The production frontend is built once, with `NEXT_PUBLIC_API_URL=/api/v1`. Its standalone server and static assets are transferred as one tar archive so hidden files, modes, and symlinks survive artifact storage.
-3. The shards wait only for the shared build and may run alongside the focused contracts, with `max-parallel: 10`. A slow or failed focused contract does not suppress shard execution; the final aggregate still requires every focused contract to succeed. Each shard installs its own browser engine, restores that exact build, and runs `playwright test --project=… --shard=…`.
-4. `fail-fast: false` allows the remaining shards to finish even if one fails. Each shard uploads a uniquely named blob report and retains failure evidence.
-5. The final job keeps the existing **Full browser regression** check name. It merges the blob reports into one HTML artifact and requires the build, all shards, and all focused contracts to succeed. Failure, cancellation, or a skipped prerequisite blocks success.
+Release, CI-configuration and unknown-root changes use all five profiles with two shards each (ten jobs). Ordinary frontend PRs use desktop, 360px phone and iPhone WebKit; only explicitly classified Home/auth changes select a smaller spec set. Backend-only and documentation-only PRs omit browser execution. Missing diffs select full coverage.
 
-The overall workflow is still named **Browser Regression**, so the exact-commit production release gate keeps waiting for the whole workflow. Pull requests (including drafts), production-branch pushes, and manual dispatch remain enabled. No test filters, browser configurations, retries, or timeouts are removed or relaxed. `fullyParallel: false` remains unchanged, preserving test ordering within each file.
-
-## Local verification
-
-From `frontend`, install dependencies and run:
+Run the complete coverage check locally from `frontend`:
 
 ```sh
-node scripts/verify-browser-shards.mjs
+CI=true node scripts/verify-browser-shards.mjs
 ```
 
-To run one portion of the suite:
+Inspect the scoped PR plan:
 
 ```sh
-npx playwright test --project=chromium-desktop --shard=1/2 --reporter=list,blob
+CI=true CI_BROWSER_FULL=false CI_BROWSER_SPECS='["session-theme.regression.spec.ts","theme-layout.audit.spec.ts","platform-completion.spec.ts","workspace.smoke.spec.ts"]' node scripts/verify-browser-shards.mjs
 ```
 
-Download `browser-combined-report` from the workflow for the complete HTML report. Individual shard artifacts identify their browser configuration and shard number.
+Execution uses the same scope reader:
 
-Splitting reduces the amount of test execution assigned to each runner. Actual elapsed time depends on available concurrent runners, browser installation, build transfer, and the slowest shard; it should be measured from completed runs rather than assumed to improve tenfold.
+```sh
+CI=true node scripts/run-browser-ci.mjs --project=chromium-desktop --shard=1/2 --reporter=list,blob
+```
+
+The existing combined HTML and per-shard failure artifacts remain available. `CI required checks` is the stable merge/release aggregate. Timing appears in its job summary. Application test retries, timeouts and within-file ordering are unchanged.

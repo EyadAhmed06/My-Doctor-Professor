@@ -26,6 +26,8 @@ frontend/playwright-report/
 *.log
 *.tsbuildinfo
 .github/workflows/*.yml
+!.github/workflows/ci.yml
+**/__pycache__/
 
 # Terraform local state, cached providers, plans, and environment overrides.
 **/.terraform/

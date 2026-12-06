@@ -1,208 +1,27 @@
 name: Browser Regression
 
 on:
-  push:
-    branches:
-      - agent/phase1-interactions
-  pull_request:
-  workflow_dispatch:
+  workflow_call:
+    inputs:
+      full:
+        type: boolean
+        default: true
+      specs:
+        type: string
+        default: '[]'
 
 permissions:
   contents: read
 
-concurrency:
-  group: browser-regression-${{ github.ref }}
-  cancel-in-progress: true
+env:
+  CI_BROWSER_FULL: ${{ inputs.full }}
+  CI_BROWSER_SPECS: ${{ inputs.specs }}
 
 jobs:
-  mcq-four-five-contract:
-    name: MCQ four/five-option contract
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Reproducible install
-        run: npm ci --ignore-scripts
-
-      - name: Install browser engines
-        run: npx playwright install --with-deps chromium webkit
-
-      - name: Parse and lint all browser tests before building
-        run: |
-          npm run lint -- --max-warnings=20
-          npx playwright test --list > /dev/null
-      - name: Build production frontend
-        env:
-          NEXT_PUBLIC_API_URL: /api/v1
-        run: npm run build
-
-      - name: Run MCQ importer responsive choice contract
-        env:
-          CI: true
-          NEXT_PUBLIC_API_URL: /api/v1
-        run: >-
-          npx playwright test tests/browser/question-import.spec.ts
-          --grep "instructor inspects a five-option PDF candidate|removing a populated fifth choice|repair missing or extra answer choices|manual explanation UI enforces 700 characters"
-
-      - name: Run manual four/five-option authoring contract
-        env:
-          CI: true
-          NEXT_PUBLIC_API_URL: /api/v1
-        run: >-
-          npx playwright test tests/browser/four-option-mcq-flow.spec.ts
-          --grep "question bank creates A-D|question bank keeps five choices as the default manual-authoring path"
-
-      - name: Upload focused Playwright artifacts
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: mcq-importer-choice-contract-artifacts
-          path: frontend/test-results
-          if-no-files-found: ignore
-          retention-days: 7
-
-  focused-assessment:
-    name: Assessment regression fast gate
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Reproducible install
-        run: npm ci --ignore-scripts
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
-      - name: Build production frontend
-        env:
-          NEXT_PUBLIC_API_URL: /api/v1
-        run: npm run build
-      - name: Verify assessment persistence and closed-attempt restoration
-        env:
-          CI: true
-          NEXT_PUBLIC_API_URL: /api/v1
-        run: >-
-          npx playwright test
-          tests/browser/assessment-answer-contracts.spec.ts
-          tests/browser/assessment-closed-attempt-restore.spec.ts
-          tests/browser/assessment-transient-retry.spec.ts
-          --project=chromium-desktop --workers=2
-      - name: Upload focused failure evidence
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: assessment-fast-gate-artifacts
-          path: frontend/test-results
-          if-no-files-found: ignore
-          retention-days: 7
-
-  focused-workflows:
-    name: Previously failing workflows (desktop)
-    runs-on: ubuntu-latest
-    timeout-minutes: 18
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Reproducible install
-        run: npm ci --ignore-scripts
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
-      - name: Build production frontend
-        env:
-          NEXT_PUBLIC_API_URL: /api/v1
-        run: npm run build
-      - name: Check known regressions before full browser matrix
-        env:
-          CI: true
-          NEXT_PUBLIC_API_URL: /api/v1
-        run: >-
-          npx playwright test
-          tests/browser/assessment-session.interactions.spec.ts
-          tests/browser/assessment-final-200-review.spec.ts
-          tests/browser/bundle-entitlements.spec.ts
-          tests/browser/essay-import-v2.spec.ts
-          tests/browser/essay-batching.spec.ts
-          tests/browser/bundle-quiz-availability.regression.spec.ts
-          tests/browser/flashcard-sync-regression.spec.ts
-          tests/browser/pearl-workflow.spec.ts
-          tests/browser/platform-completion.spec.ts
-          tests/browser/theme-layout.audit.spec.ts
-          --project=chromium-desktop --workers=4 --retries=0
-      - name: Upload regression failure evidence
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: focused-workflow-artifacts
-          path: frontend/test-results
-          if-no-files-found: ignore
-          retention-days: 7
-
-  webkit-logout-fast-gate:
-    name: iPhone logout latency contract
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Reproducible install
-        run: npm ci --ignore-scripts
-      - name: Parse and lint browser tests
-        run: |
-          npm run lint -- --max-warnings=20
-          npx playwright test --list > /dev/null
-      - name: Install WebKit
-        run: npx playwright install --with-deps webkit
-      - name: Build production frontend
-        env:
-          NEXT_PUBLIC_API_URL: /api/v1
-        run: npm run build
-      - name: Check iPhone logout before the full matrix
-        env:
-          CI: true
-          NEXT_PUBLIC_API_URL: /api/v1
-        run: >-
-          npx playwright test tests/browser/platform-completion.spec.ts
-          --project=webkit-iphone --grep "logout navigates immediately" --workers=1 --retries=0
-      - name: Upload iPhone logout failure evidence
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: webkit-logout-fast-gate-artifacts
-          path: frontend/test-results
-          if-no-files-found: ignore
-          retention-days: 7
-
   browser-build:
+    concurrency:
+      group: verify-browser-build-${{ github.ref }}
+      cancel-in-progress: true
     name: Build shared browser test app
     outputs:
       matrix: ${{ steps.sharding.outputs.matrix }}
@@ -226,22 +45,43 @@ jobs:
           CI: true
           NEXT_PUBLIC_API_URL: /api/v1
         run: node scripts/verify-browser-shards.mjs
+      - name: Restore Next compiler cache
+        uses: actions/cache@v4
+        with:
+          path: frontend/.next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}-${{ hashFiles('frontend/src/**', 'frontend/public/**', 'frontend/next.config.*') }}
+          restore-keys: |
+            next-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}-
       - name: Build production frontend once for all shards
         env:
           NEXT_PUBLIC_API_URL: /api/v1
         run: npm run build
-      - name: Package standalone server and static assets
-        run: tar -czf browser-production-build.tar.gz .next/standalone .next/static
+      - name: Package the app and lockfile-installed browser tools
+        run: |
+          tar -czf browser-production-build.tar.gz .next/standalone .next/static
+          tar -czf browser-test-tools.tar.gz node_modules/@playwright/test node_modules/playwright node_modules/playwright-core
+      - name: Prove browser tools collect every test without application dependencies
+        run: |
+          mv node_modules full-node_modules
+          tar -xzf browser-test-tools.tar.gz
+          node node_modules/@playwright/test/cli.js test --list > /dev/null
+          rm -rf node_modules
+          mv full-node_modules node_modules
       - name: Share immutable production build
         uses: actions/upload-artifact@v4
         with:
           name: browser-production-build
-          path: frontend/browser-production-build.tar.gz
+          path: |
+            frontend/browser-production-build.tar.gz
+            frontend/browser-test-tools.tar.gz
           compression-level: 0
           retention-days: 1
           if-no-files-found: error
 
   playwright-shards:
+    concurrency:
+      group: verify-playwright-shards-${{ github.ref }}-${{ matrix.project }}-${{ matrix.shard }}
+      cancel-in-progress: true
     needs: [browser-build]
     name: Browser / ${{ matrix.project }} / shard ${{ matrix.shard }} of ${{ matrix.shards }}
     runs-on: ubuntu-latest
@@ -258,19 +98,22 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Reproducible install
-        run: npm ci --ignore-scripts
-      - name: Install this shard's browser
-        env:
-          BROWSER_ENGINE: ${{ matrix.browser }}
-        run: npx playwright install --with-deps "$BROWSER_ENGINE"
-      - name: Download shared production build
+      - name: Download the shared app and browser tools
         uses: actions/download-artifact@v4
         with:
           name: browser-production-build
           path: frontend
+      - name: Restore the exact lockfile-installed browser tools
+        run: tar -xzf browser-test-tools.tar.gz
+      - name: Restore browser downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('frontend/package-lock.json') }}
+      - name: Install this shard's browser
+        env:
+          BROWSER_ENGINE: ${{ matrix.browser }}
+        run: node node_modules/@playwright/test/cli.js install --with-deps "$BROWSER_ENGINE"
       - name: Restore standalone server and static assets
         run: tar -xzf browser-production-build.tar.gz
       - name: Run this browser test shard
@@ -281,7 +124,7 @@ jobs:
           SHARD_INDEX: ${{ matrix.shard }}
           SHARD_COUNT: ${{ matrix.shards }}
           PLAYWRIGHT_BLOB_OUTPUT_FILE: blob-report/${{ matrix.project }}-${{ matrix.shard }}.zip
-        run: npx playwright test --project="$BROWSER_PROJECT" --shard="$SHARD_INDEX/$SHARD_COUNT" --reporter=list,blob
+        run: node scripts/run-browser-ci.mjs --project="$BROWSER_PROJECT" --shard="$SHARD_INDEX/$SHARD_COUNT" --reporter=list,blob
       - name: Upload mergeable results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
@@ -300,9 +143,12 @@ jobs:
           retention-days: 7
 
   playwright:
+    concurrency:
+      group: verify-playwright-${{ github.ref }}
+      cancel-in-progress: true
     name: Full browser regression
     if: ${{ always() }}
-    needs: [browser-build, playwright-shards, focused-assessment, focused-workflows, webkit-logout-fast-gate, mcq-four-five-contract]
+    needs: [browser-build, playwright-shards]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -313,11 +159,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Install report tooling
+      - name: Download report tooling from the shared build
         if: ${{ needs.playwright-shards.result == 'success' || needs.playwright-shards.result == 'failure' }}
-        run: npm ci --ignore-scripts
+        uses: actions/download-artifact@v4
+        with:
+          name: browser-production-build
+          path: frontend
+      - name: Restore report tooling
+        if: ${{ needs.playwright-shards.result == 'success' || needs.playwright-shards.result == 'failure' }}
+        run: tar -xzf browser-test-tools.tar.gz
       - name: Download shard reports
         if: ${{ !cancelled() && (needs.playwright-shards.result == 'success' || needs.playwright-shards.result == 'failure') }}
         uses: actions/download-artifact@v4
@@ -329,7 +179,7 @@ jobs:
         if: ${{ !cancelled() && (needs.playwright-shards.result == 'success' || needs.playwright-shards.result == 'failure') }}
         env:
           PLAYWRIGHT_HTML_OPEN: never
-        run: npx playwright merge-reports --reporter=html ./all-blob-reports
+        run: node node_modules/@playwright/test/cli.js merge-reports --reporter=html ./all-blob-reports
       - name: Upload combined browser report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
@@ -338,7 +188,7 @@ jobs:
           path: frontend/playwright-report
           if-no-files-found: ignore
           retention-days: 7
-      - name: Require every browser shard and fast gate to pass
+      - name: Require every selected browser shard to pass
         if: ${{ always() }}
         env:
           REQUIRED_JOBS: ${{ toJSON(needs) }}
@@ -349,5 +199,5 @@ jobs:
           blocked = {name: job['result'] for name, job in jobs.items() if job['result'] != 'success'}
           if blocked:
               raise SystemExit(f"Browser regression blocked: {blocked}")
-          print('All browser shards and fast gates passed.')
+          print('All selected browser shards passed.')
           PYTHON
