@@ -124,7 +124,7 @@ test('semester discovery carries a selected destination into account creation',a
   expect(params.get('semester')).toBe('6');expect(params.get('next')).toBe('/bundles?stage=3&semester=6');
   await page.screenshot({path:test.info().outputPath('journey-home.png'),fullPage:true});
   await create.click();await expect(page.getByRole('heading',{name:'Build your study space'})).toBeVisible();
-  await expect(page.locator('.journey-profile-preview')).toContainText('Semester 6');
+  await expect(page.locator('.auth-destination-note')).toContainText('Semester 6');
   await expect(page.locator('.auth-first-load,.home-first-load')).toHaveCount(0);
   await expect(page.getByLabel('Full name')).toBeEditable();
 });
@@ -174,7 +174,7 @@ test('login is immediately usable and preserves input after a rejected sign-in',
   await expect(page.getByLabel('Password',{exact:true})).toHaveAttribute('type','text');
   await page.getByRole('button',{name:'Hide password',exact:true}).click();
   await page.getByRole('button',{name:'Log in',exact:true}).click();
-  await expect(page.locator('.journey-form .form-error')).toContainText('Signed out');
+  await expect(page.locator('.login-form .form-error')).toContainText('Signed out');
   await expect(page.getByLabel('Email address',{exact:true})).toHaveValue('learner@example.test');
   await expect(page.getByLabel('Password',{exact:true})).toHaveValue('TestPassword123');
   await expect(page.getByRole('link',{name:'Create an account',exact:true})).toHaveAttribute('href','/register?next=%2Fbundles%3Fsemester%3D3&semester=3');
@@ -192,7 +192,7 @@ test('public auth supports light theme and reduced motion without console except
   await signedOutJourney(page);await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('/login');await expect(page.getByLabel('Email address',{exact:true})).toBeEditable();
   await expect(page.locator('.auth-first-load')).toHaveCount(0);
-  await expect(page.locator('.journey-login-form')).toHaveCSS('animation-name','none');
+  await expect(page.locator('.login-card')).toHaveCSS('animation-name','none');
   await page.screenshot({path:test.info().outputPath('journey-login.png'),fullPage:true});
   await page.goto('/forgot-password?next=%2Fbundles%3Fsemester%3D3');
   await expect(page.getByRole('heading',{name:'Recover your account'})).toBeVisible();
@@ -243,7 +243,7 @@ test('navigation feedback waits for the destination instead of a short timer',as
   const gate=new Promise<void>(resolve=>{release=resolve;});
   await page.route('**/register?**',async route=>{await gate;await route.continue();});
   await page.goto('/');
-  const click=page.getByRole('link',{name:'Create account',exact:true}).click({noWaitAfter:true});
+  const click=page.getByRole('link',{name:'Create an account',exact:true}).click({noWaitAfter:true});
   try{
     await expect(page.locator('.global-progress')).toHaveAttribute('data-active','true');
     // Deliberately exceed the old 320ms auto-clear while the route is held.
