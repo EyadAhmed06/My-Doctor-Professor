@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FiArrowLeft, FiArrowRight, FiCheck, FiRefreshCw } from "react-icons/fi";
+import { FiArrowLeft, FiArrowRight, FiCheck, FiRefreshCw, FiBookOpen, FiCloud, FiShield, FiUsers } from "react-icons/fi";
 import { Brand, Field, icons } from "./ui";
 import { apiRequest, ApiError } from "@/lib/api";
 import { getOrCreateDeviceIdentity } from "@/lib/device-identity";
@@ -15,10 +15,18 @@ import { SemesterPicker } from "./semester-picker";
 import { authDestination, authLink } from "@/lib/auth-destination";
 import "./connected-journey.css";
 import "./public-flow-refinement.css";
+import { AuthMotion } from "./auth-motion";
 import { AuthJourneyContext, AuthAppearance } from "./auth-journey-context";
 import { useLocale } from "./locale-provider";
 import "./content-protection.css";
 
+
+const registrationProof=[
+  {Icon:FiShield,title:"Secure & Private",copy:"One-time email codes protect account activation"},
+  {Icon:FiBookOpen,title:"For Medical Students",copy:"Built specially for your journey"},
+  {Icon:FiCloud,title:"Device Protected",copy:"Your account stays bound to your approved browser"},
+  {Icon:FiUsers,title:"Structured Learning",copy:"Courses, questions, notes, and review"},
+];
 
 const ARAB_COUNTRY_CODES=[
   {code:"+20",label:"Egypt",flag:"🇪🇬"},
@@ -66,7 +74,6 @@ export function RegisterPage() {
   const router=useRouter();
   const {startNavigation}=useUx();
   const [step,setStep]=useState(1);
-  const [focus,setFocus]=useState(false);
   const [loginHref,setLoginHref]=useState("/login");
   const busyRef=useRef(false);
   const headingRef=useRef<HTMLHeadingElement>(null);
@@ -178,13 +185,20 @@ export function RegisterPage() {
   },[step]);
   function changeStep(next:number){focusStepHeading.current=true;setError(null);setStep(next);}
   function continueAccount(event:React.FormEvent<HTMLFormElement>){event.preventDefault();if(!name){setError("Enter your full name.");return;}if(!checks.every(check=>check.met)){setError("Use 8 or more characters with upper and lower case letters and a number.");return;}if(form.password!==form.confirm_password){setError("Passwords do not match.");return;}changeStep(2);}
-  const name=form.full_name.trim();const initials=name.split(/\s+/).filter(Boolean).slice(0,2).map(part=>part[0]).join("").toUpperCase()||"MDP";
-  return <main className={`journey-auth journey-register${focus?" has-input-focus":""}`}>
-    <header className="journey-auth-header"><Brand prefetch={false}/><div className="auth-header-tools"><AuthAppearance/><Link prefetch={false} href={loginHref}>Already registered? <strong>Log in</strong></Link></div></header>
-    <div className="journey-register-layout">
-      <aside className="journey-profile-preview" aria-label="Your study profile preview"><img src="/media/auth-heart-contour.webp" alt="" width="330" height="420"/><div className="journey-profile-initials" aria-hidden="true">{initials}</div><h2>{name||"Your study space"}</h2><p>Year {Math.ceil(Number(form.current_semester)/2)} · Semester {form.current_semester}</p><small>Your courses and practice will follow your semester.</small><ol className="auth-profile-path"><li>Set up your account</li><li>Choose your semester</li><li>Open your learning</li></ol></aside>
-      <section className="journey-register-form" onFocusCapture={()=>setFocus(true)} onBlurCapture={event=>{if(!event.currentTarget.contains(event.relatedTarget))setFocus(false);}}>
-        <Link prefetch={false} className="journey-back" href="/"><FiArrowLeft/> Back to home</Link>
+  const name=form.full_name.trim();
+  return <main className="registration-page reference-register auth-motion-page" data-auth-motion-root>
+    <AuthMotion variant="register"/>
+    <section className="registration-story auth-motion-story">
+      <Brand prefetch={false}/>
+      <figure className="auth-organ-visual lungs-story-image">
+        <img src="/media/register-lungs-reference.webp" alt="Luminous respiratory system anatomy illustration" width={1122} height={1402} decoding="async" fetchPriority="low"/>
+      </figure>
+    </section>
+    <section className="registration-form-side auth-motion-form">
+      <div className="registration-card">
+        <div className="registration-top"><Link prefetch={false} href="/"><FiArrowLeft/> Back to home</Link><AuthAppearance/><span>Already registered? <Link prefetch={false} href={loginHref}>Log in</Link></span></div>
+        <div className="registration-content">
+          <div className="journey-auth legacy-register-controls">
         <AuthJourneyContext/><ol className="journey-stepper" aria-label="Account setup"><li aria-current={step===1?"step":undefined}><span>{step===2?<FiCheck/>:1}</span> Account</li><li aria-current={step===2?"step":undefined}><span>2</span> Study profile</li></ol>
         <h1 ref={headingRef} tabIndex={-1}>{step===1?"Build your study space":`Make it yours${name?`, ${name.split(/\s+/)[0]}`:""}.`}</h1>
         <p className="journey-auth-description">{step===1?"Create your account. Then choose where your learning begins.":"Add your required phone number and select your current semester."}</p>
@@ -207,7 +221,13 @@ export function RegisterPage() {
         </form>}
         {googleLoading&&<p role="status">Verifying your Google account…</p>}
         <p className="journey-legal-note">Course content is for your personal study. <Link prefetch={false} href="/terms">View content-use terms</Link>.</p>
-      </section>
-    </div>
+
+          </div>
+          <footer className="registration-proof-strip auth-motion-footer">
+            {registrationProof.map(({Icon,title,copy})=><div key={title}><Icon/><b>{title}</b><small>{copy}</small></div>)}
+          </footer>
+        </div>
+      </div>
+    </section>
   </main>;
 }
