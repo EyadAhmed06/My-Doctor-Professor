@@ -243,7 +243,7 @@ test('navigation feedback waits for the destination instead of a short timer',as
   const gate=new Promise<void>(resolve=>{release=resolve;});
   await page.route('**/register?**',async route=>{await gate;await route.continue();});
   await page.goto('/');
-  const click=page.getByRole('link',{name:'Create an account',exact:true}).click({noWaitAfter:true});
+  const click=page.getByRole('link',{name:'Create account',exact:true}).click({noWaitAfter:true});
   try{
     await expect(page.locator('.global-progress')).toHaveAttribute('data-active','true');
     // Deliberately exceed the old 320ms auto-clear while the route is held.
