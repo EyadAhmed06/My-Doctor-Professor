@@ -189,16 +189,24 @@ test('public auth supports light theme and reduced motion without console except
   page.on('request',request=>{if(new URL(request.url()).searchParams.has('_rsc'))speculativeRscRequests.push(request.url());});
   page.on('pageerror',error=>exceptions.push(error.message));
   page.on('console',message=>{if(message.type()==='error')consoleErrors.push(message.text());});
+  // Recovery renders before session restoration finishes. Let the mocked
+  // refresh response finish before document navigation so WebKit does not
+  // report an interrupted old-document fetch as an access-control exception.
+  const loadDocument=async(action:()=>Promise<unknown>)=>{
+    const refresh=page.waitForResponse(response=>endpointOf(response.url())==='/auth/refresh'&&response.request().method()==='POST');
+    await action();
+    await (await refresh).finished();
+  };
   await signedOutJourney(page);await page.emulateMedia({reducedMotion:'reduce'});
-  await page.goto('/login');await expect(page.getByLabel('Email address',{exact:true})).toBeEditable();
+  await loadDocument(()=>page.goto('/login'));await expect(page.getByLabel('Email address',{exact:true})).toBeEditable();
   await expect(page.locator('.auth-first-load')).toHaveCount(0);
   await expect(page.locator('.login-card')).toHaveCSS('animation-name','none');
   await page.screenshot({path:test.info().outputPath('journey-login.png'),fullPage:true,scale:'css'});
-  await page.goto('/forgot-password?next=%2Fbundles%3Fsemester%3D3');
+  await loadDocument(()=>page.goto('/forgot-password?next=%2Fbundles%3Fsemester%3D3'));
   await expect(page.getByRole('heading',{name:'Recover your account'})).toBeVisible();
   await expect(page.getByRole('link',{name:'Back to login'})).toHaveAttribute('href','/login?next=%2Fbundles%3Fsemester%3D3&semester=3');
   await page.screenshot({path:test.info().outputPath('journey-recovery.png'),fullPage:true,scale:'css'});
-  await page.evaluate(()=>localStorage.setItem('mdp-theme','light'));await page.reload();
+  await page.evaluate(()=>localStorage.setItem('mdp-theme','light'));await loadDocument(()=>page.reload());
   await expect(page.locator('html')).toHaveAttribute('data-theme','light');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   await page.screenshot({path:test.info().outputPath('journey-recovery-light.png'),fullPage:true,scale:'css'});
