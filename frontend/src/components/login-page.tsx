@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { FiArrowLeft } from "react-icons/fi";
+import { FiBarChart2, FiBookOpen, FiShield, FiTrendingUp } from "react-icons/fi";
+import { AuthMotion } from "./auth-motion";
 import { Brand, Field, icons, SubmitForm } from "./ui";
 import { useAuth } from "./auth-provider";
 import { GoogleSignInButton } from "./google-sign-in-button";
@@ -15,6 +16,13 @@ import { useUx } from "./ux-provider";
 import { ApiError } from "@/lib/api";
 import { useLocale } from "./locale-provider";
 import "./content-protection.css";
+
+const loginProof=[
+  {Icon:FiShield,title:"Trusted by learners",copy:"Join a global community"},
+  {Icon:FiTrendingUp,title:"Stronger reasoning",copy:"Built on real clinical logic"},
+  {Icon:FiBarChart2,title:"Measurable impact",copy:"Track your progress"},
+  {Icon:FiBookOpen,title:"Academic excellence",copy:"Designed for medical students"},
+];
 
 const GOOGLE_ONBOARDING_KEY="mdp_google_onboarding";
 
@@ -43,7 +51,6 @@ export function LoginPage(){
   const {locale}=useLocale();
   const [email,setEmail]=useState("");
   const [registerHref,setRegisterHref]=useState("/register");
-  const [focus,setFocus]=useState(false);
   const [password,setPassword]=useState("");
   const [remember,setRemember]=useState(true);
   const [loading,setLoading]=useState(false);
@@ -82,17 +89,33 @@ export function LoginPage(){
     }
   },[authLoading,googleLoading,googleLogin,locale,router,startNavigation]);
 
-  return <main className={`journey-auth journey-login${focus?" has-input-focus":""}`}>
-    <header className="journey-auth-header"><Brand prefetch={false}/><div className="auth-header-tools"><AuthAppearance/><Link prefetch={false} href="/"><FiArrowLeft/> Back to home</Link></div></header>
-    <div className="journey-login-layout"><aside className="journey-login-art"><img className="journey-dark-image" src="/media/auth-heart-contour.webp" alt="Anatomical heart illustration" width="420" height="530"/><img className="journey-light-image" src="/media/login-heart-light.webp" alt="" width="420" height="530"/><div className="auth-story-copy"><span>UNDERSTAND. PRACTISE. CONNECT.</span><h2>Your next session<br/>starts here.</h2><p>Courses, questions and clinical cases,<br/>together in your study space.</p></div></aside>
-    <section className="journey-login-form" onFocusCapture={()=>setFocus(true)} onBlurCapture={event=>{if(!event.currentTarget.contains(event.relatedTarget))setFocus(false);}}>
-      <span className="journey-eyebrow">YOUR STUDY SPACE</span><h1>Welcome back</h1><p className="journey-auth-description">{authLoading?"Restoring your session…":"Log in and continue where you were headed."}</p>
-      <AuthJourneyContext/><SubmitForm className="journey-form" buttonText="Log in" pendingText="Signing in…" onSubmit={submit} loading={loading||authLoading||googleLoading} error={error}>
-        <Field label="Email address" icon={icons.Mail} placeholder="you@example.com" type="email" value={email} onChange={event=>setEmail(event.target.value)} required autoComplete="email"/>
-        <Field label="Password" icon={icons.Lock} placeholder="Your password" type="password" value={password} onChange={event=>setPassword(event.target.value)} required autoComplete="current-password"/>
-        <div className="journey-login-options"><label className="journey-terms"><input type="checkbox" checked={remember} onChange={event=>setRemember(event.target.checked)}/><span>Keep me signed in</span></label><Link prefetch={false} href={forgotHref}>Forgot password?</Link></div>
-      </SubmitForm>
-      <div className="journey-or">or</div><GoogleSignInButton onCredential={handleGoogleCredential} disabled={authLoading||loading||googleLoading}/>{googleLoading&&<p role="status">Verifying your Google account…</p>}
-      <p className="journey-switch"><Link prefetch={false} href="/support?topic=LOGIN">Need help signing in or approving a device?</Link></p><p className="journey-switch">New here? <Link prefetch={false} href={registerHref}>Create an account</Link></p><p className="journey-legal-note">Course content is for your personal study. <Link prefetch={false} href="/terms">View content-use terms</Link>.</p>
-    </section></div></main>;
+  return <main className="auth-page login-page reference-login auth-motion-page" data-auth-motion-root>
+    <AuthMotion variant="login" />
+    <section className="story-side auth-motion-story">
+      <Brand prefetch={false}/>
+      <figure className="auth-organ-visual heart-story-image">
+        <img className="heart-story-dark" src="/media/login-heart-reference.webp" alt="Luminous anatomical heart with an electrocardiogram trace" width={1122} height={1402} decoding="async" fetchPriority="low" />
+        <img className="heart-story-light" src="/media/login-heart-light.webp?v=20260822" alt="Detailed anatomical heart with an electrocardiogram trace in light mode" />
+      </figure>
+    </section>
+    <section className="form-side auth-motion-form">
+      <div className="login-card panel">
+        <h2>Welcome back</h2>
+        <p className="subhead">{authLoading?"Restoring your session…":"Log in to continue your learning journey."}</p>
+        <AuthAppearance/><AuthJourneyContext/><SubmitForm className="login-form" buttonText="Log in" pendingText="Signing in…" onSubmit={submit} loading={loading||authLoading||googleLoading} error={error}>
+          <Field label="Email address" icon={icons.Mail} placeholder="your@email.com" type="email" value={email} onChange={e=>setEmail(e.target.value)} required autoComplete="email"/>
+          <Field label="Password" icon={icons.Lock} placeholder="Enter your password" type="password" value={password} onChange={e=>setPassword(e.target.value)} required autoComplete="current-password"/>
+          <div className="form-row"><label className="checkline"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/> <span>Keep me signed in</span></label><Link prefetch={false} href={forgotHref}>Forgot password?</Link></div>
+        </SubmitForm>
+        <div className="or"><span/>or<span/></div>
+        <GoogleSignInButton onCredential={handleGoogleCredential} disabled={authLoading||loading||googleLoading}/>
+        {googleLoading&&<p className="google-auth-status" role="status">Verifying your Google account…</p>}
+        <p className="switch-copy">New here? <Link prefetch={false} href={registerHref}>Create an account</Link></p>
+        <p className="switch-copy"><Link prefetch={false} href="/support?topic=LOGIN">Need help signing in or approving a device?</Link></p><p className="content-protection-notice">{locale === "ar" ? "المحتوى التعليمي مخصص لصاحب الحساب المشترك فقط. يُمنع تصويره أو تسجيله أو مشاركته. قد تُعلّق الإدارة الوصول بعد مراجعة أي بلاغ موثّق، ويمكن التواصل معها لإعادة التفعيل." : "Course content is for the enrolled account holder only. Do not screenshot, record, or share it. Administrators may deactivate access after reviewing a documented misuse report; you can contact them to request reactivation."}</p>
+      </div>
+    </section>
+    <footer className="auth-proof-strip auth-motion-footer">
+      {loginProof.map(({Icon,title,copy})=><div key={title}><Icon/><span><b>{title}</b><small>{copy}</small></span></div>)}
+    </footer>
+  </main>;
 }

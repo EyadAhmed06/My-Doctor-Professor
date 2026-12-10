@@ -92,12 +92,13 @@ html[data-theme=light] :is(.journey-home,.journey-auth){--j-bg:#f5f8f8;--j-panel
  .journey-auth .journey-phone input{min-height:48px;width:100%}
 }
 @media(prefers-reduced-motion:reduce){.journey-hero-copy,.journey-duo,.journey-login-form,.journey-register-form{animation:none!important}.journey-form-actions button,.journey-answer-options button,.journey-segments button{transition:none!important}}
-.auth-motion-page.auth-motion-page{--aa-bg:#0b1220;--aa-panel:#142033;--aa-soft:#0b1220;--aa-line:#2b3c50;--aa-text:#f1f5fa;--aa-muted:#b0c0d1;--aa-teal:#69deca;max-width:none;padding-inline:max(32px,calc((100vw - 1200px)/2));gap:64px}
-html[data-theme=light] .auth-motion-page.auth-motion-page{--aa-bg:#f5f8f8;--aa-panel:#fff;--aa-soft:#f5f8f8;--aa-line:#d0dddd;--aa-text:#152e3c;--aa-muted:#506575;--aa-teal:#147c70}
-.auth-motion-page.auth-motion-page :is(h1,h2){font-family:Arial,sans-serif;letter-spacing:-.035em;line-height:1.2}
-.auth-motion-page.auth-motion-page .auth-motion-form{padding:28px;border:1px solid var(--aa-line);border-radius:20px;background:var(--aa-panel)}
-.auth-motion-page.auth-motion-page :is(input,button){font-size:16px}
-.auth-motion-page.auth-motion-page :is(h1){font-size:36px}
-@media(max-width:760px){.auth-motion-page.auth-motion-page{padding:20px 16px}.auth-motion-page.auth-motion-page .auth-motion-form{padding:20px}.auth-motion-page.auth-motion-page h1{font-size:30px}}
 .auth-header-tools .global-theme-toggle{min-width:44px;min-height:44px;justify-content:center}
 @media(max-width:700px){.journey-auth .journey-year{grid-template-columns:46px minmax(0,1fr) minmax(0,1fr)}.journey-auth .journey-year label{padding:10px 6px;justify-content:center}.journey-auth .journey-year label>span{white-space:nowrap}.journey-auth .journey-year label>svg{display:none}}
+
+/* Keep new controls within the restored public layouts. */
+.journey-home.legacy-public-controls,.journey-home.legacy-public-sample,.journey-auth.legacy-register-controls{min-height:0;background:transparent;color:inherit;max-width:100%;}
+.legacy-public-controls .journey-discovery{margin:16px 0;}
+.legacy-public-controls .journey-hero-actions{flex-wrap:wrap;}
+.legacy-register-controls .journey-form{width:100%;min-width:0;}
+.legacy-register-controls h1{font-family:Georgia,serif;}
+.legacy-register-controls .journey-year{min-width:0;}

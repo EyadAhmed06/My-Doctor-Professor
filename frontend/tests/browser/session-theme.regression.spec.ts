@@ -122,9 +122,9 @@ test('semester discovery carries a selected destination into account creation',a
   const create=page.getByRole('link',{name:'Create account',exact:true});
   const href=await create.getAttribute('href');const params=new URL(href!,'http://127.0.0.1:3001').searchParams;
   expect(params.get('semester')).toBe('6');expect(params.get('next')).toBe('/bundles?stage=3&semester=6');
-  await page.screenshot({path:test.info().outputPath('journey-home.png'),fullPage:true});
+  await page.screenshot({path:test.info().outputPath('journey-home.png'),fullPage:true,scale:'css'});
   await create.click();await expect(page.getByRole('heading',{name:'Build your study space'})).toBeVisible();
-  await expect(page.locator('.journey-profile-preview')).toContainText('Semester 6');
+  await expect(page.locator('.auth-destination-note')).toContainText('Semester 6');
   await expect(page.locator('.auth-first-load,.home-first-load')).toHaveCount(0);
   await expect(page.getByLabel('Full name')).toBeEditable();
 });
@@ -150,7 +150,7 @@ test('signup preserves credentials, phone and semester when navigating between s
   await expect(page.getByRole('textbox',{name:'Local phone number'})).toHaveValue('01012345678');
   await expect(page.getByRole('radio',{name:'Semester 4',exact:true})).toBeChecked();
   await expect(page.getByRole('textbox',{name:'Local phone number'})).toHaveAttribute('required','');
-  await page.screenshot({path:test.info().outputPath('journey-register-profile.png'),fullPage:true});
+  await page.screenshot({path:test.info().outputPath('journey-register-profile.png'),fullPage:true,scale:'css'});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
 
@@ -174,11 +174,11 @@ test('login is immediately usable and preserves input after a rejected sign-in',
   await expect(page.getByLabel('Password',{exact:true})).toHaveAttribute('type','text');
   await page.getByRole('button',{name:'Hide password',exact:true}).click();
   await page.getByRole('button',{name:'Log in',exact:true}).click();
-  await expect(page.locator('.journey-form .form-error')).toContainText('Signed out');
+  await expect(page.locator('.login-form .form-error')).toContainText('Signed out');
   await expect(page.getByLabel('Email address',{exact:true})).toHaveValue('learner@example.test');
   await expect(page.getByLabel('Password',{exact:true})).toHaveValue('TestPassword123');
   await expect(page.getByRole('link',{name:'Create an account',exact:true})).toHaveAttribute('href','/register?next=%2Fbundles%3Fsemester%3D3&semester=3');
-  await page.screenshot({path:test.info().outputPath('journey-login-error.png'),fullPage:true});
+  await page.screenshot({path:test.info().outputPath('journey-login-error.png'),fullPage:true,scale:'css'});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
 
@@ -189,19 +189,27 @@ test('public auth supports light theme and reduced motion without console except
   page.on('request',request=>{if(new URL(request.url()).searchParams.has('_rsc'))speculativeRscRequests.push(request.url());});
   page.on('pageerror',error=>exceptions.push(error.message));
   page.on('console',message=>{if(message.type()==='error')consoleErrors.push(message.text());});
+  // Recovery renders before session restoration finishes. Let the mocked
+  // refresh response finish before document navigation so WebKit does not
+  // report an interrupted old-document fetch as an access-control exception.
+  const loadDocument=async(action:()=>Promise<unknown>)=>{
+    const refresh=page.waitForResponse(response=>endpointOf(response.url())==='/auth/refresh'&&response.request().method()==='POST');
+    await action();
+    await (await refresh).finished();
+  };
   await signedOutJourney(page);await page.emulateMedia({reducedMotion:'reduce'});
-  await page.goto('/login');await expect(page.getByLabel('Email address',{exact:true})).toBeEditable();
+  await loadDocument(()=>page.goto('/login'));await expect(page.getByLabel('Email address',{exact:true})).toBeEditable();
   await expect(page.locator('.auth-first-load')).toHaveCount(0);
-  await expect(page.locator('.journey-login-form')).toHaveCSS('animation-name','none');
-  await page.screenshot({path:test.info().outputPath('journey-login.png'),fullPage:true});
-  await page.goto('/forgot-password?next=%2Fbundles%3Fsemester%3D3');
+  await expect(page.locator('.login-card')).toHaveCSS('animation-name','none');
+  await page.screenshot({path:test.info().outputPath('journey-login.png'),fullPage:true,scale:'css'});
+  await loadDocument(()=>page.goto('/forgot-password?next=%2Fbundles%3Fsemester%3D3'));
   await expect(page.getByRole('heading',{name:'Recover your account'})).toBeVisible();
   await expect(page.getByRole('link',{name:'Back to login'})).toHaveAttribute('href','/login?next=%2Fbundles%3Fsemester%3D3&semester=3');
-  await page.screenshot({path:test.info().outputPath('journey-recovery.png'),fullPage:true});
-  await page.evaluate(()=>localStorage.setItem('mdp-theme','light'));await page.reload();
+  await page.screenshot({path:test.info().outputPath('journey-recovery.png'),fullPage:true,scale:'css'});
+  await page.evaluate(()=>localStorage.setItem('mdp-theme','light'));await loadDocument(()=>page.reload());
   await expect(page.locator('html')).toHaveAttribute('data-theme','light');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
-  await page.screenshot({path:test.info().outputPath('journey-recovery-light.png'),fullPage:true});
+  await page.screenshot({path:test.info().outputPath('journey-recovery-light.png'),fullPage:true,scale:'css'});
   await test.info().attach('browser-console-review',{body:JSON.stringify({exceptions,consoleErrors,speculativeRscRequests},null,2),contentType:'application/json'});
   expect(exceptions).toEqual([]);
   expect(speculativeRscRequests).toEqual([]);
@@ -225,16 +233,28 @@ test('public selection stays visible through auth and returning Home',async({pag
   await expect(page.locator('.global-progress')).toHaveAttribute('data-active','false');
 });
 
+// A long restored landing page at iPhone's 3x device scale exceeds WebKit's
+// 32767px bitmap limit. Capture CSS pixels while checking real layout dimensions.
 for(const theme of ['dark','light'])test(`home and login have readable hierarchy in ${theme}`,async({page})=>{
   await signedOutJourney(page);await page.addInitScript(theme=>localStorage.setItem('mdp-theme',theme),theme);
   await page.goto('/');await expect(page.getByRole('link',{name:'Create account',exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
-  await page.screenshot({path:test.info().outputPath(`home-${theme}.png`),fullPage:true,animations:'disabled'});
+  const layout=await page.evaluate(()=>({
+    width:document.documentElement.scrollWidth,
+    height:document.documentElement.scrollHeight,
+    viewportWidth:innerWidth,
+    deviceScale:devicePixelRatio,
+  }));
+  await test.info().attach('home-layout',{body:JSON.stringify(layout,null,2),contentType:'application/json'});
+  // Keep a generous ceiling for the complete mobile marketing page so a
+  // runaway image or spacing regression cannot hide behind CSS-scale capture.
+  expect(layout.height).toBeLessThan(16000);
+  await page.screenshot({path:test.info().outputPath(`home-${theme}.png`),fullPage:true,scale:'css',animations:'disabled'});
   await page.getByRole('link',{name:'Log in',exact:true}).click();
   await expect(page.getByLabel('Email address',{exact:true})).toBeEditable();
   await expect(page.locator('.auth-destination-note')).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
-  await page.screenshot({path:test.info().outputPath(`login-${theme}.png`),fullPage:true,animations:'disabled'});
+  await page.screenshot({path:test.info().outputPath(`login-${theme}.png`),fullPage:true,scale:'css',animations:'disabled'});
 });
 
 test('navigation feedback waits for the destination instead of a short timer',async({page})=>{
