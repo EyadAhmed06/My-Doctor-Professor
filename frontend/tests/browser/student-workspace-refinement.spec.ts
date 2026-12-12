@@ -118,3 +118,12 @@ test('lecture study guide preserves its bundle boundary and return path',async({
  await expect(page.getByRole('navigation',{name:'Breadcrumb'}).getByRole('link',{name:'Cardiac Foundations'})).toHaveAttribute('href','/bundles?bundle=cardiac-semester-3&tab=curriculum');
  expect(outsideRequests).toBe(0);await noOverflow(page);
 });
+
+test('enrolled bundle keeps its question bank after a different Home semester was selected',async({page})=>{
+  await install(page,'light');
+  await page.goto('/bundles?semester=1&bundle=cardiac-semester-3&tab=questions');
+  await expect(page.getByRole('heading',{name:'Create your MCQ practice'})).toBeVisible();
+  await page.getByLabel('Filter courses, weeks, or lectures').fill('missing topic');
+  await page.getByRole('button',{name:'Clear search',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Create your MCQ practice'})).toBeVisible();
+});

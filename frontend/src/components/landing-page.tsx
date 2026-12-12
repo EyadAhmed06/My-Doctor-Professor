@@ -4,7 +4,7 @@ import Link from "next/link";
 import {
   FiActivity, FiArrowRight, FiBookOpen, FiBox, FiCpu,
   FiCheckCircle, FiClipboard, FiDatabase, FiEdit3, FiLayers,
-  FiMenu, FiPackage, FiRefreshCw, FiShield, FiTag, FiTarget, FiX, FiCheck, FiCheckSquare,
+  FiMenu, FiPackage, FiRefreshCw, FiShield, FiTag, FiTarget, FiX, FiCheck,
 } from "react-icons/fi";
 import { useEffect, useState } from "react";
 import { BRAND_NAME, BRAND_TAGLINE, BrandLockup } from "./brand";
@@ -80,20 +80,38 @@ export function LandingPage() {
     }
     return `/bundles?${params.toString()}`;
   };
- const [semester,setSemester]=useState(3);const [sample,setSample]=useState<string|null>(null);
+ const [semester,setSemester]=useState(3);
  useEffect(()=>{try{const requested=new URLSearchParams(window.location.search).get("semester") || sessionStorage.getItem("mdp:public-semester");if(requested&&/^[1-8]$/.test(requested))setSemester(Number(requested));}catch{}},[]);
  const chooseSemester=(value:number)=>{setSemester(value);try{sessionStorage.setItem("mdp:public-semester",String(value));}catch{}};
 const year=Math.ceil(semester/2);
  const destination=`/bundles?stage=${year}&semester=${semester}`;
  const signup=`/register?semester=${semester}&next=${encodeURIComponent(destination)}`;
 
+  useEffect(() => {
+    if (!window.IntersectionObserver || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.classList.add("home-entered");
+        observer.unobserve(entry.target);
+      }
+    });
+    document.querySelectorAll(".public-home > section:not(.public-hero), .public-home .public-cta").forEach(section => observer.observe(section));
+    return () => observer.disconnect();
+  }, []);
+
   const arrow = <FiArrowRight />;
 
   return <main className="public-home" data-locale={locale}>
-    <header className="public-nav">
+    <header className="public-nav" onKeyDown={event=>{
+      if(event.key==="Escape" && menuOpen){
+        setMenuOpen(false);
+        event.currentTarget.querySelector<HTMLButtonElement>(".public-menu")?.focus();
+      }
+    }}>
       <BrandLockup className="public-brand" ariaLabel={t(`${BRAND_NAME} home`, `الصفحة الرئيسية لـ ${BRAND_NAME}`)} />
-      <button className="public-menu" onClick={() => setMenuOpen(!menuOpen)} aria-expanded={menuOpen} aria-label={t("Toggle navigation", "فتح أو إغلاق التنقل")}>{menuOpen ? <FiX /> : <FiMenu />}</button>
-      <nav className={menuOpen ? "open" : ""}>
+      <button className="public-menu" onClick={() => setMenuOpen(!menuOpen)} aria-controls="home-links" aria-expanded={menuOpen} aria-label={t("Toggle navigation", "فتح أو إغلاق التنقل")}>{menuOpen ? <FiX /> : <FiMenu />}</button>
+      <nav id="home-links" onClick={()=>setMenuOpen(false)} className={menuOpen ? "open" : ""}>
         <a href="#about">{t("About us", "من نحن")}</a><a href="#goal">{t("Our goal", "هدفنا")}</a><a href="#why-us">{t("Why choose us", "لماذا تختارنا")}</a><a href="#curriculum">{t("Curriculum", "المسار الدراسي")}</a><a href="#features">{t("Features", "المزايا")}</a><a href="#how-it-works" onClick={()=>setMenuOpen(false)}>{t("How it works","كيف يعمل")}</a>
       </nav>
       <div className="public-actions">
@@ -101,19 +119,18 @@ const year=Math.ceil(semester/2);
         {authLoading ? <span className="public-session-copy">{t("Restoring session…", "جارٍ استعادة الجلسة…")}</span> : user ? <><span className="public-session-copy">{t(`Signed in as ${firstName}`, `تم تسجيل الدخول باسم ${firstName}`)}</span><Link className="public-button small" href={workspaceHref}>{t("Open workspace", "فتح مساحة العمل")} {arrow}</Link></> : <><Link href={`/login?next=${encodeURIComponent(destination)}`}>{t("Log in", "تسجيل الدخول")}</Link><Link prefetch={false} className="public-button small" href={signup}>{t("Create account", "إنشاء حساب")} {arrow}</Link></>}
       </div>
       <div className="public-nav-language" role="group" aria-label="Interface language">
-        <button type="button" aria-label="العربية" aria-pressed={locale === "ar"} onClick={() => setLocale("ar")}>ع</button>
-        <button type="button" aria-label="English" aria-pressed={locale === "en"} onClick={() => setLocale("en")}>EN</button>
+        <button type="button" aria-label="العربية" aria-pressed={locale === "ar"} onClick={() => setLocale("ar")} lang="ar">ع</button>
+        <button type="button" aria-label="English" aria-pressed={locale === "en"} onClick={() => setLocale("en")} lang="en">EN</button>
       </div>
     </header>
 
     <section className="public-hero" id="product">
       <div className="hero-copy">
         <span className="public-eyebrow"><FiBookOpen /> My Doctor &amp; The Professor</span>
-        <h1>{locale === "ar" ? <>حكمة الأستاذ.<br />دقة الطبيب.</> : <>The professor’s <em>wisdom.</em><br />The doctor’s <em>precision.</em></>}</h1>
+        <h1>{locale === "ar" ? <><span>حكمة الأستاذ.</span><span>دقة الطبيب.</span></> : <><span>The professor’s <em>wisdom.</em></span><span>The doctor’s <em>precision.</em></span></>}</h1>
         <p>{t("Reliable medical education, structured around the way students learn, professors examine, and doctors think.", "تعليم طبي موثوق ومنظم حول طريقة تعلم الطلاب، ووضع الأساتذة للاختبارات، وتفكير الأطباء.")}</p>
         <div className="journey-home legacy-public-controls"> <div className="journey-discovery"><div className="journey-discovery-heading"><span>{t("YOUR STARTING POINT","نقطة البداية")}</span><b>{t("Semester","الفصل")} {semester} <small>{semester%2?t("Winter","الشتاء"):t("Spring","الربيع")}</small></b></div><div className="journey-segments" role="group" aria-label={t("Academic year","السنة الدراسية")}>{[1,2,3,4].map(n=><button key={n} aria-pressed={year===n} onClick={()=>chooseSemester(n*2-1)}>{t("Year","السنة")} {n}</button>)}</div><div className="journey-segments semesters" role="group" aria-label={t("Semester","الفصل الدراسي")}>{[year*2-1,year*2].map(n=><button key={n} aria-pressed={semester===n} onClick={()=>chooseSemester(n)}>{t("Semester","الفصل")} {n}{semester===n&&<FiCheck/>}</button>)}</div></div>
- <div className="journey-hero-actions"><Link className="journey-button" href={destination}>{t("Explore Semester","استكشف الفصل")} {semester} <FiArrowRight/></Link><a href="#sample">{t("Try a sample question","جرّب سؤالاً")}</a></div><small>{!user&&t("Choose a semester. Sign in to open its courses.","اختر فصلك الدراسي، ثم سجّل الدخول لفتح مقرراته.")}</small></div>
-        <div className="hero-actions">{user ? <Link className="public-button" href={workspaceHref}>{t("Continue learning", "متابعة التعلم")} {arrow}</Link> : <Link className="public-button" href={signup}>{t("Start learning", "ابدأ التعلم")} {arrow}</Link>}<a className="public-button ghost" href="#curriculum">{t("Explore the curriculum", "استكشف المسار الدراسي")}</a></div>
+ <div className="journey-hero-actions"><Link className="journey-button" href={destination}>{t("Explore Semester","استكشف الفصل")} {semester} <FiArrowRight/></Link>{user && <Link href={workspaceHref}>{t("Continue learning","متابعة التعلم")} {arrow}</Link>}</div><small>{!user&&t("Choose a semester. Sign in to open its courses.","اختر فصلك الدراسي، ثم سجّل الدخول لفتح مقرراته.")}</small></div>
         <div className="hero-proof"><span><FiCheckCircle /> {t("Organized by academic year", "منظم حسب السنة الدراسية")}</span><span><FiCheckCircle /> {t("Case-based reasoning", "تفكير قائم على الحالات")}</span><span><FiCheckCircle /> {t("Structured practice", "تدريب منظم")}</span></div>
       </div>
       <figure className="hero-duo" aria-label={t("The Doctor and The Professor", "الطبيب والأستاذ")}>
@@ -122,11 +139,9 @@ const year=Math.ceil(semester/2);
       </figure>
     </section>
 
-    <div className="journey-home legacy-public-sample"> <section className="journey-sample" id="sample"><div><p className="journey-eyebrow">{t("A SMALL PREVIEW","نظرة سريعة")}</p><h2>{t("See how practice feels.","جرّب طريقة التدريب.")}</h2><p>{t("Try an illustrative anatomy question. Your answer here is not recorded.","جرّب سؤالاً توضيحياً في التشريح. لن تُسجّل إجابتك هنا.")}</p><div className="journey-content-types"><span><FiCheckSquare/> MCQs</span><span><FiEdit3/> {t("Essay cases","الحالات المقالية")}</span><span><FiLayers/> {t("Flashcards","بطاقات المراجعة")}</span></div></div><div className="journey-sample-question"><span className="journey-eyebrow">{t("ANATOMY · SAMPLE","التشريح · مثال")}</span><h3>{t("Which chamber receives oxygenated blood from the lungs?","أي حجرة تستقبل الدم المؤكسج من الرئتين؟")}</h3><div className="journey-answer-options">{[t("Right atrium","الأذين الأيمن"),t("Left atrium","الأذين الأيسر"),t("Right ventricle","البطين الأيمن"),t("Left ventricle","البطين الأيسر")].map((answer,index)=><button key={answer} aria-pressed={sample===String(index)} onClick={()=>setSample(String(index))}><b>{String.fromCharCode(65+index)}</b>{answer}{sample===String(index)&&<FiCheck/>}</button>)}</div>{sample!==null&&<p className="journey-answer-feedback" role="status">{sample==="1"?t("Correct. ","إجابة صحيحة. "):t("Take another look. ","راجع إجابتك. ")}{t("Pulmonary veins carry oxygenated blood into the left atrium.","تنقل الأوردة الرئوية الدم المؤكسج إلى الأذين الأيسر.")}</p>}</div></section>
-</div>
     <section className="public-section story-section" id="about">
       <div className="section-heading"><span>{t("ABOUT US", "من نحن")}</span><h2>{t("Created from the same challenges you face.", "نشأت المنصة من التحديات نفسها التي تواجهها.")}</h2></div>
-      <div className="story-copy"><p>{t("We are a group of doctors who were once exactly in your place. We understand how challenging it can be to find reliable, high-quality study materials—especially when it comes to high-yield questions and the tricky details that professors love to test.", "نحن مجموعة من الأطباء كنا يومًا في المكان نفسه الذي أنت فيه. ندرك صعوبة العثور على مواد دراسية موثوقة وعالية الجودة، خصوصًا الأسئلة عالية الأهمية والتفاصيل الدقيقة التي يركز عليها الأساتذة في الاختبارات.")}</p><p>{t("That struggle is what drove us to make a change. Five years ago, we launched My Doctor. Two years ago, we took a giant leap forward by releasing a completely redesigned version of our platform, alongside the very first weekly structured essay booklets that filled a huge gap for students.", "هذه الصعوبة هي ما دفعنا إلى التغيير. أطلقنا My Doctor قبل خمس سنوات، ثم قدمنا قبل عامين نسخة معاد تصميمها بالكامل من المنصة إلى جانب أول كتيبات مقالية أسبوعية منظمة لسد فجوة كبيرة لدى الطلاب.")}</p><p>{t("And becoming a trusted primary source for both MCQs and essays.", "واليوم نواصل هذا العمل من خلال My Doctor & The Professor لنكون مصدرًا موثوقًا لأسئلة الاختيار من متعدد والأسئلة المقالية معًا.")}</p></div>
+      <div className="story-copy"><p>{t("We are a group of doctors who were once exactly in your place. We understand how challenging it can be to find reliable, high-quality study materials—especially when it comes to high-yield questions and the tricky details that professors love to test.", "نحن مجموعة من الأطباء كنا يومًا في المكان نفسه الذي أنت فيه. ندرك صعوبة العثور على مواد دراسية موثوقة وعالية الجودة، خصوصًا الأسئلة عالية الأهمية والتفاصيل الدقيقة التي يركز عليها الأساتذة في الاختبارات.")}</p><p>{t("That struggle is what drove us to make a change. Five years ago, we launched My Doctor. Two years ago, we took a giant leap forward by releasing a completely redesigned version of our platform, alongside the very first weekly structured essay booklets that filled a huge gap for students.", "هذه الصعوبة هي ما دفعنا إلى التغيير. أطلقنا My Doctor قبل خمس سنوات، ثم قدمنا قبل عامين نسخة معاد تصميمها بالكامل من المنصة إلى جانب أول كتيبات مقالية أسبوعية منظمة لسد فجوة كبيرة لدى الطلاب.")}</p><p>{t("Today, we bring MCQs and essay practice together in one place.", "واليوم نواصل هذا العمل من خلال My Doctor & The Professor لنكون مصدرًا موثوقًا لأسئلة الاختيار من متعدد والأسئلة المقالية معًا.")}</p></div>
     </section>
 
     <section className="public-goal" id="goal"><span><FiTarget /></span><div><small>{t("OUR GOAL", "هدفنا")}</small><h2>{t("Make studying medicine clearer, smarter, and more reliable.", "نجعل دراسة الطب أوضح وأذكى وأكثر موثوقية.")}</h2><p>{t("Our goal has always been to make your life easier, helping you study smarter, master your courses, and excel in your exams. We continuously work on improving our content, listening to your feedback, and providing the reliable academic support you deserve.", "هدفنا دائمًا أن نجعل رحلتك أسهل، فنساعدك على المذاكرة بذكاء وإتقان مقرراتك والتفوق في اختباراتك. نطور المحتوى باستمرار، ونستمع إلى ملاحظاتك، ونقدم دعمًا أكاديميًا يمكنك الاعتماد عليه.")}</p></div></section>

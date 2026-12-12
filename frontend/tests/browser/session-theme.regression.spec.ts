@@ -274,3 +274,18 @@ test('navigation feedback waits for the destination instead of a short timer',as
   await expect(page.getByRole('heading',{name:'Build your study space'})).toBeVisible();
   await expect(page.locator('.global-progress')).toHaveAttribute('data-active','false');
 });
+
+test('Home keeps account and language controls separate at narrow and intermediate widths',async({page})=>{
+  await signedOutJourney(page);
+  await page.goto('/');
+  await expect(page.getByRole('link',{name:'Create account',exact:true})).toBeVisible();
+  for (const width of [320,360,768,1024,1361,1450]) {
+    await page.setViewportSize({width,height:800});
+    const collisions=await page.locator('.public-nav').evaluate(nav=>{
+      const controls=Array.from(nav.querySelectorAll('a,button')).map(el=>el.getBoundingClientRect()).filter(r=>r.width);
+      return controls.filter((r,i)=>r.left<0 || r.right>innerWidth+1 || controls.slice(i+1).some(b=>
+        Math.min(r.right,b.right)-Math.max(r.left,b.left)>1 && Math.min(r.bottom,b.bottom)-Math.max(r.top,b.top)>1)).length;
+    });
+    expect(collisions,`header at ${width}px`).toBe(0);
+  }
+});
