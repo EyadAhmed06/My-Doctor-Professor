@@ -100,9 +100,9 @@ export function LoginPage(){
     </section>
     <section className="form-side auth-motion-form">
       <div className="login-card panel">
-        <h2>Welcome back</h2>
+        <div className="login-heading"><h2>Welcome back</h2><AuthAppearance/></div>
         <p className="subhead">{authLoading?"Restoring your session…":"Log in to continue your learning journey."}</p>
-        <AuthAppearance/><AuthJourneyContext/><SubmitForm className="login-form" buttonText="Log in" pendingText="Signing in…" onSubmit={submit} loading={loading||authLoading||googleLoading} error={error}>
+        <AuthJourneyContext/><SubmitForm className="login-form" buttonText="Log in" pendingText="Signing in…" onSubmit={submit} loading={loading||authLoading||googleLoading} error={error}>
           <Field label="Email address" icon={icons.Mail} placeholder="your@email.com" type="email" value={email} onChange={e=>setEmail(e.target.value)} required autoComplete="email"/>
           <Field label="Password" icon={icons.Lock} placeholder="Enter your password" type="password" value={password} onChange={e=>setPassword(e.target.value)} required autoComplete="current-password"/>
           <div className="form-row"><label className="checkline"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/> <span>Keep me signed in</span></label><Link prefetch={false} href={forgotHref}>Forgot password?</Link></div>
@@ -111,7 +111,7 @@ export function LoginPage(){
         <GoogleSignInButton onCredential={handleGoogleCredential} disabled={authLoading||loading||googleLoading}/>
         {googleLoading&&<p className="google-auth-status" role="status">Verifying your Google account…</p>}
         <p className="switch-copy">New here? <Link prefetch={false} href={registerHref}>Create an account</Link></p>
-        <p className="switch-copy"><Link prefetch={false} href="/support?topic=LOGIN">Need help signing in or approving a device?</Link></p><p className="content-protection-notice">{locale === "ar" ? "المحتوى التعليمي مخصص لصاحب الحساب المشترك فقط. يُمنع تصويره أو تسجيله أو مشاركته. قد تُعلّق الإدارة الوصول بعد مراجعة أي بلاغ موثّق، ويمكن التواصل معها لإعادة التفعيل." : "Course content is for the enrolled account holder only. Do not screenshot, record, or share it. Administrators may deactivate access after reviewing a documented misuse report; you can contact them to request reactivation."}</p>
+        <p className="switch-copy"><Link prefetch={false} href="/support?topic=LOGIN">Need help signing in or approving a device?</Link></p><p className="content-protection-notice">{locale==="ar"?"المحتوى للدراسة الشخصية فقط.":"Course content is for personal study only."} <Link prefetch={false} href="/terms">{locale==="ar"?"شروط الاستخدام":"View content-use terms"}</Link></p>
       </div>
     </section>
     <footer className="auth-proof-strip auth-motion-footer">

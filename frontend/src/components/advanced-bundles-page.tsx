@@ -394,9 +394,11 @@ export function AdvancedBundlesPage() {
 
   const scopedCourses = useMemo(() => {
     const courses = selected?.courses || [];
-    if (requestedSemester === null) return courses;
+    // Student bundle selection already uses the enrolled semester. A stale
+    // landing-page filter must not hide content returned for that bundle.
+    if (requestedSemester === null || studentSemester !== null) return courses;
     return courses.filter((course) => course.semester?.semesterNumber === requestedSemester);
-  }, [requestedSemester, selected]);
+  }, [requestedSemester, selected, studentSemester]);
   const lectures = useMemo(() => scopedCourses.flatMap((course) => course.weeks.flatMap((week) => week.lectures.map((lecture) => ({ course, week, lecture })))), [scopedCourses]);
   const showFilter = manager || ["curriculum", "questions", "flashcards", "resources"].includes(tab);
 
@@ -497,7 +499,7 @@ export function AdvancedBundlesPage() {
                 <button type="button" className="student-outline-open" onClick={() => { setQuery(course.courseName); changeTab("curriculum"); }}>{ar ? "فتح المقرر" : "Open course"} <FiArrowRight /></button>
               </article>) : <EmptyState title={ar ? "لا توجد مقررات" : "No curriculum available"} description={ar ? "ستظهر المقررات المنشورة هنا." : "Published courses and lectures will appear here when they are available."} />}
             </section>
-          </div> : <BundleWorkspaceTab content={selected} tab={tab} courses={visibleCourses} lectures={lectures.filter(({ course, week, lecture }) => !needle || `${course.courseName} ${week.title || ""} ${lecture.title}`.toLowerCase().includes(needle))} openWeeks={openWeeks} setOpenWeeks={setOpenWeeks} setUrl={setUrl} />}
+          </div> : needle && !visibleCourses.length && (tab==="questions" || tab==="curriculum") ? <div className="bundle-no-results"><p>{ar?"لا توجد نتائج مطابقة":"No courses or lectures match this search."}</p><button className="pp-button secondary" onClick={()=>setQuery("")}>{ar?"مسح البحث":"Clear search"}</button></div> : <BundleWorkspaceTab content={selected} tab={tab} courses={visibleCourses} lectures={lectures.filter(({ course, week, lecture }) => !needle || `${course.courseName} ${week.title || ""} ${lecture.title}`.toLowerCase().includes(needle))} openWeeks={openWeeks} setOpenWeeks={setOpenWeeks} setUrl={setUrl} />}
           </div>
         </> : bundleLoading ? <PageSkeleton variant="cards" label="Loading selected bundle" /> : <EmptyState title="Choose a bundle" description="Select a bundle to open its workspace." />}
       </section>
@@ -639,7 +641,7 @@ function BundleQuestionBank({ content, courses }: { content: Content; courses: C
     }
   }
 
-  if (!courses.length) return <EmptyState title="No curriculum available" description="This bundle has no accessible courses or lectures." />;
+  if (!courses.length) return <div className="bundle-no-results"><EmptyState title="No courses available for practice" description="If you expected questions in this bundle, contact support to check your access." /><Link className="pp-button secondary" href="/support">Contact support</Link></div>;
 
   return <section className="bundle-question-builder">
     <Panel title={questionTarget === "final" ? "Build a final exam" : "Create your MCQ practice"}>

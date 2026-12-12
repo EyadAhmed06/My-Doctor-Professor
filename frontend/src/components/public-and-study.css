@@ -1,0 +1,112 @@
+/* Allow the navigation to collapse before labels compete with account controls. */
+.public-home .public-nav {height:auto;min-height:80px;gap:clamp(14px,1.6vw,28px);padding:12px clamp(18px,3vw,48px)}
+.public-home .public-nav :is(nav,.public-actions) {gap:clamp(12px,1.25vw,22px);white-space:nowrap}
+.public-home .public-nav .public-brand {flex:none}
+.public-home .public-nav-language {display:flex;direction:ltr;align-items:center;gap:2px;border:1px solid var(--pub-line);border-radius:10px;padding:2px}
+.public-home .public-nav-language button {min-width:40px;min-height:40px;border:0;border-radius:7px;color:inherit;font-size:16px;background:transparent}
+.public-home .public-nav-language button[aria-pressed=true] {background:var(--pub-soft);color:var(--pub-teal);font-weight:700}
+.public-nav .global-theme-toggle {width:44px;height:44px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--pub-line)}
+.public-home .public-actions .public-session-copy {max-width:13ch;overflow:hidden;text-overflow:ellipsis}
+.public-home .public-actions a {min-height:44px;display:inline-flex;align-items:center}
+@media(max-width:1360px){
+ .public-home .public-nav .public-menu {display:grid;place-items:center;order:5;background:transparent;border:0;color:inherit;font-size:24px;width:44px;height:44px;flex:none;margin:0}
+ .public-home .public-nav nav {display:none;position:absolute;inset:100% 12px auto auto;background:var(--pub-panel);border:1px solid var(--pub-line);padding:10px;border-radius:14px;width:min(340px,calc(100% - 24px));max-height:70dvh;overflow:auto;box-shadow:0 12px 32px #0002}
+ .public-home .public-nav nav.open {display:grid;gap:0}
+ .public-home .public-nav nav a {padding:10px 14px;min-height:44px;font-size:16px}
+ .public-home .public-session-copy {display:none}
+}
+@media(max-width:800px){
+ .public-home .public-nav {display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center}
+ .public-home .public-nav .public-brand {margin:0;min-width:0}
+ .public-home .public-nav .public-actions {grid-row:2;grid-column:1/-1;justify-content:flex-end;gap:16px!important}
+ .public-home .public-actions .global-theme-toggle {margin-inline-end:auto}
+ .public-home .public-nav .public-menu {grid-row:1;grid-column:3}
+ .public-home .public-nav .brand-words strong {font-size:14px}
+ .public-home .public-nav .brand-emblem {width:38px;height:38px}
+ .public-home .public-nav .public-brand {gap:6px}
+ .public-home .public-nav-language button {min-width:36px;padding:0 4px}
+}
+@media(max-width:359px){.public-home .public-nav .brand-words {display:none}}
+.public-home .public-hero {padding-block:clamp(36px,5vw,76px);gap:clamp(28px,4vw,64px)}
+.public-home .hero-copy {min-width:0;container-type:inline-size}
+.public-home .hero-copy h1 {font-size:clamp(30px,9.35cqi,70px)!important;line-height:1.1!important;letter-spacing:-.04em!important}
+.public-home .hero-copy h1 span {display:block;text-wrap:balance}
+.public-home .hero-proof {margin-top:24px;gap:14px}
+.public-home .public-hero .hero-duo img {object-fit:contain;aspect-ratio:auto;mask-image:none;transform:none}
+.public-home .public-section {padding-block:clamp(32px,4vw,64px)}
+.public-home .public-goal,.public-home .public-cta {margin-block:0 clamp(32px,4vw,64px)}
+.public-home .feature-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+.public-home .why-grid article.why-card-featured {grid-column:auto}
+.public-home :is(.public-section,.public-goal,.public-cta,.public-footer) :is(p,li,li span,a) {font-size:1rem;line-height:1.6}
+.public-home :is(.why-grid,.feature-grid) article h3 {color:var(--pub-text)!important;font-size:1.35rem}
+html[data-theme=light] .public-home :is(.public-goal,.public-cta,.feature-grid article,.why-grid article,.year-card) {background:#fff!important;box-shadow:none!important}
+html[data-theme=light] .public-home .hero-copy h1 em {text-shadow:none!important}
+html[data-theme] :is(.public-home .legacy-public-controls,.reference-register .legacy-register-controls) {background:transparent!important;min-height:0;padding:0}
+.public-home .legacy-public-controls .journey-discovery {margin:24px 0 16px;box-shadow:none}
+.public-home .legacy-public-controls small {font-size:15px;line-height:1.6;display:inline-block;margin-block:8px}
+.public-home .legacy-public-controls .journey-button {color:var(--j-bg)}
+@media(max-width:720px){
+ .public-home .feature-grid {grid-template-columns:1fr}
+ .public-home .public-hero {grid-template-columns:minmax(0,1fr)}
+ .public-home .public-hero .hero-duo {width:min(82%,340px);margin:auto}
+ .public-home .hero-copy h1 {font-size:clamp(30px,9.2cqi,45px)!important}
+ .public-home .journey-discovery .journey-discovery-heading {flex-wrap:wrap;gap:6px}
+ .public-home .journey-discovery .journey-segments button {padding-inline:2px;min-width:0}
+}
+.reference-login .login-heading,.reference-register .registration-top {display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.reference-login .login-card .subhead {margin:10px 0 20px}
+.reference-login .login-card .login-form {gap:18px}
+.reference-login .login-card .auth-destination-note {margin:0 0 18px;padding:12px;border:1px solid var(--line);border-radius:10px}
+.reference-register .registration-form-side .registration-card {width:100%;max-width:720px;min-height:0;margin:auto}
+.reference-register .registration-card .registration-content {padding:16px clamp(16px,3vw,40px) 24px}
+.reference-register .registration-card .registration-top {height:auto;padding:16px clamp(16px,3vw,40px);margin:0}
+.reference-register .registration-card .registration-proof-strip {height:auto;gap:12px;padding-block:14px}
+.reference-register .legacy-register-controls h1 {font-weight:400;line-height:1.16}
+.reference-register .legacy-register-controls .journey-form {gap:16px}
+.reference-login .login-card input,.reference-register .registration-card input {font-size:16px}
+@media(max-width:950px){
+ .reference-login .story-side,.reference-register .registration-story {min-height:0;height:clamp(130px,25vh,220px);padding:16px}
+ .reference-register .registration-card .registration-proof-strip {grid-template-columns:1fr 1fr}
+}
+.student-bundles .bundle-switcher span {white-space:nowrap}
+.student-bundles .bundle-content {padding:clamp(12px,2vw,28px);border-radius:16px}
+.student-bundles .bundle-content-search input {background:transparent!important;border:0!important;box-shadow:none!important;min-width:0}
+.student-bundles .bundle-content-search:focus-within {outline:2px solid var(--p-accent,currentColor)}
+.bundle-no-results {text-align:center;padding-block:24px}
+.student-questions .question-bank-layout .quiz-builder {padding:clamp(16px,2vw,28px);border:1px solid var(--p-line);border-radius:16px;display:grid;gap:16px}
+.student-questions .quiz-builder :is(label,.student-practice-context,.mode-help,p) {margin:0;line-height:1.5;font-size:1rem}
+.student-questions .quiz-builder .student-practice-context {display:flex;align-items:center;gap:12px}
+.student-questions .quiz-builder label {display:grid;gap:8px}
+.student-questions .quiz-builder :is(input,select,.pp-button) {width:100%;min-height:48px;font-size:16px}
+.student-questions .quiz-builder .pp-button {justify-content:center}
+.student-questions .quiz-builder .practice-name-field {margin:0}
+@media(prefers-reduced-motion:no-preference){
+ html:has(.public-home) {scroll-behavior:smooth}
+ .public-home .hero-copy h1 span,.public-home .home-entered,.public-home .public-nav nav.open,.reference-register .journey-form,.student-questions .academic-week[open] .academic-lectures {animation:mdp-arrive .42s ease-out backwards}
+ .public-home .hero-copy h1 span:nth-child(2) {animation-delay:.13s}
+ .public-home .hero-duo,.reference-login .heart-story-image img,.reference-register .lungs-story-image img {animation:mdp-art .75s ease-out backwards}
+ .global-theme-toggle svg {animation:mdp-turn .32s ease-out}
+ .public-home .journey-segments button,.public-home .public-button,.pp-page .pp-button,.student-bundles [data-section] {transition:transform .18s ease,background-color .2s ease,border-color .2s ease,color .2s ease}
+ .public-home .journey-segments button:active,.pp-page .pp-button:active,.public-home .public-button:active {transform:scale(.98)}
+ @keyframes mdp-arrive {from {opacity:.25;transform:translateY(12px)}}
+ @keyframes mdp-art {from {opacity:.65;transform:translateY(12px)}}
+ @keyframes mdp-turn {from {opacity:.4;transform:rotate(-65deg) scale(.75)}}
+}
+
+/* Keep the wordmark legible where the anatomy artwork fills the header. */
+@media(max-width:1050px){
+ :is(.reference-login .story-side,.reference-register .registration-story)>.brand {
+   width:fit-content;background:#081426;padding:8px 12px;border-radius:12px
+ }
+ html[data-theme=light] :is(.reference-login .story-side,.reference-register .registration-story)>.brand {background:#fff}
+}
+@media(min-width:1051px){
+ .reference-login .login-card.panel {padding:clamp(28px,3vw,48px);min-height:0}
+ .reference-login .form-side.auth-motion-form {padding:32px clamp(24px,3vw,56px)}
+}
+@media(prefers-reduced-motion:no-preference){
+ .global-theme-toggle {transition:background-color .22s ease,border-color .22s ease}
+ .global-theme-toggle:hover svg {transform:rotate(18deg)}
+ .global-theme-toggle svg {transition:transform .22s ease}
+ .student-bundles .bundle-question-builder,.student-bundles .bundle-no-results {animation:mdp-arrive .26s ease-out backwards}
+}
