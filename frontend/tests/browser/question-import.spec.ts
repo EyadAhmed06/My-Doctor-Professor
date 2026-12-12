@@ -113,9 +113,12 @@ function inspectionBody() {
   };
 }
 
-async function openInspection(page: Page, inspection = inspectionBody(), upload: 'pdf' | 'json' | 'txt' = 'pdf') {
+async function openInspection(page: Page, inspection = inspectionBody(), upload: 'pdf' | 'json' | 'txt' | 'library' = 'pdf') {
   const user = await authenticatedInstructor(page);
   await routeApi(page, async (path, method) => {
+    if(path==='/sheet-library')return {body:[{id:'sheet-1',courseId:course.id,name:'heart.pdf',kind:'MCQ',size:1234,created:'2026-12-11'}]};
+    if(path==='/sheet-library/sheet-1/file')return {body:'%PDF-1.4'};
+    if(path==='/sheet-library/sheet-1/text')return {body:{text:'Heart questions',pages:2,empty:0}};
     if (path === '/auth/refresh') return { body: { access_token: 'question-import-test-access', user } };
     if (path === '/auth/me') return { body: user };
     if (path === '/notifications/unread/count') return { body: { count: 0 } };
@@ -127,11 +130,17 @@ async function openInspection(page: Page, inspection = inspectionBody(), upload:
     return null;
   });
 
-  await page.goto('/instructor/questions/import');
+  await page.goto('/instructor/questions/import'+(upload==='library'?'?library=1':''));
   await expect(page.getByRole('heading', { name: 'Import questions' })).toBeVisible();
-  await page.getByLabel('Course').selectOption(course.id);
+  if(upload==='library'){
+    await page.getByRole('button',{name:'Extract text'}).click();
+    await expect(page.getByLabel('Extracted text')).toHaveValue('Heart questions');
+    await page.getByRole('button',{name:'Use for MCQ review'}).click();
+    await expect(page.locator('.sheet-library fieldset')).toHaveCount(0);
+    await expect(page.locator('.question-import-fields').getByLabel('Course')).toHaveValue(course.id);
+  } else await page.getByLabel('Course').selectOption(course.id);
   await page.getByLabel('Destination topic').selectOption('60000000-0000-4000-8000-000000000001');
-  await page.locator('input[type="file"]').setInputFiles({
+  if(upload!=='library')await page.locator('input[type="file"]').setInputFiles({
     name: `cardiac-questions.${upload}`,
     mimeType: upload === 'txt' ? 'text/plain' : upload === 'json' ? 'application/json' : 'application/pdf',
     buffer: upload !== 'pdf' ? Buffer.from(JSON.stringify({ questions: [{
@@ -688,4 +697,11 @@ test('editing generated source exposes the explanation recovery action before ap
  await expect(page.getByLabel('Approve for publication')).toBeDisabled();await expect(page.getByRole('button',{name:'Approve & next',exact:true})).toBeDisabled();
  await page.getByRole('button',{name:'Review explanations',exact:true}).click();await expect(page.getByRole('button',{name:'Explanations',exact:true})).toHaveAttribute('aria-pressed','true');
  await expect(page.getByRole('button',{name:'Regenerate explanation',exact:true})).toBeVisible();
+});
+
+test('a saved PDF can be inspected without a second local upload and exported before publishing',async({page})=>{
+  await openInspection(page,inspectionBody(),'library');
+  const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Download question JSON'}).click()]);
+  const data=JSON.parse(await (await import('node:fs/promises')).readFile(await download.path(),'utf8'));
+  expect(data.questions[0].options.filter((o:{is_correct:boolean})=>o.is_correct).map((o:{label:string})=>o.label)).toEqual(['B']);
 });

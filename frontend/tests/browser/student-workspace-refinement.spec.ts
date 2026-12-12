@@ -88,6 +88,8 @@ test('practice scope retains topic selection and generation request',async({page
  await page.goto('/assessments');await expect(page.getByRole('heading',{name:'2 · Set up your practice'})).toBeVisible();
  await page.locator('.academic-week').getByText('Week 1',{exact:true}).click();
  await page.locator('.academic-choice').filter({hasText:'Cardiac output'}).getByRole('checkbox').check();
+ await page.getByRole('link',{name:'Review setup'}).click();
+ await expect(page).toHaveURL(/#practice-settings$/);
  await page.getByRole('button',{name:'Generate practice quiz'}).click();
  await expect.poll(()=>body?.topic_ids).toEqual(['topic-1']);expect(body?.bundle_id).toBe('bundle-1');expect(body?.test_mode).toBe('TUTOR');await noOverflow(page);await capture(page,'student-practice-light');
 });
@@ -126,4 +128,19 @@ test('enrolled bundle keeps its question bank after a different Home semester wa
   await page.getByLabel('Filter courses, weeks, or lectures').fill('missing topic');
   await page.getByRole('button',{name:'Clear search',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Create your MCQ practice'})).toBeVisible();
+});
+
+test('long bundle names leave the label and refresh control clear',async({page})=>{
+ await install(page,'dark');
+ await page.goto('/bundles');
+ const picker=page.locator('.bundle-switcher select');
+ await expect(picker).toBeVisible();
+ await picker.evaluate((select:HTMLSelectElement)=>{select.options[0].text='Elite Doctor ( Neurology & psychiatry ) · Semester 7'});
+ for(const width of [360,650,820,1440]){
+   await page.setViewportSize({width,height:880});
+   await expect.poll(()=>picker.evaluate(select=>{
+     const a=select.previousElementSibling!.getBoundingClientRect(),b=select.getBoundingClientRect(),c=document.querySelector('.student-refresh')!.getBoundingClientRect();
+     return (a.right<=b.left||a.bottom<=b.top)&&(b.right<=c.left||b.top>=c.bottom||b.bottom<=c.top)&&b.right<=innerWidth;
+   })).toBe(true);
+ }
 });

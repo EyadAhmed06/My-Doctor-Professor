@@ -1,0 +1,113 @@
+.sheet-library,
+.sheet-export {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid var(--p-line);
+  border-radius: 14px;
+  color: var(--p-text);
+  background: var(--p-panel);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  scroll-margin-top: 110px;
+}
+.sheet-library fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 1rem 0 0;
+  margin: 1rem 0 0;
+}
+.sheet-library legend,
+.sheet-library strong {
+  font-weight: 650;
+  font-size: 1.05rem;
+}
+.sheet-library :is(form, .sheet-filters) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  align-items: end;
+  gap: 1rem;
+  margin: 1rem 0;
+  padding: 1rem;
+  background: var(--p-panel2);
+  border-radius: 12px;
+}
+.sheet-library :is(select, input:not([type="checkbox"]), textarea) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--p-line);
+  background: var(--p-panel);
+  color: inherit;
+  font: inherit;
+}
+.sheet-library label {
+  min-width: 0;
+}
+.sheet-library p,
+.sheet-library nav {
+  margin: 0.65rem 0;
+  line-height: 1.6;
+}
+.sheet-library article {
+  border-top: 1px solid var(--p-line);
+  padding: 1rem 0;
+}
+.sheet-library nav a {
+  display: inline-block;
+  margin-inline-end: 1rem;
+  color: var(--p-teal);
+  text-decoration: underline;
+}
+.sheet-library button,
+.sheet-export button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  min-height: 44px;
+  padding: 0.6rem 0.85rem;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--p-line);
+  border-radius: 9px;
+  font: inherit;
+  cursor: pointer;
+  margin: 0.25rem 0.5rem 0.25rem 0;
+}
+.sheet-library > button {
+  width: 100%;
+  justify-content: flex-start;
+  font-weight: 650;
+  margin: 0;
+}
+.sheet-library > button span {
+  margin-inline-start: auto;
+  font-weight: 400;
+}
+.sheet-library button:hover,
+.sheet-export button:hover {
+  border-color: var(--p-teal);
+}
+.sheet-library button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.sheet-library [role="status"]:not(:empty) {
+  padding-top: 1rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sheet-library fieldset,
+  .sheet-preview {
+    animation: sheet-open 0.2s ease-out;
+  }
+  @keyframes sheet-open {
+    from {
+      opacity: 0.4;
+      translate: 0 5px;
+    }
+  }
+}

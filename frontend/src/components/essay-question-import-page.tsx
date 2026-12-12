@@ -1,4 +1,5 @@
 "use client";
+import { importCourses, SheetLibrary, QuestionExport, essaySections } from "./sheet-library";
 import { useTeachingScope } from "./teaching-scope";
 
 import Link from "next/link";
@@ -18,7 +19,7 @@ import { useUx } from "./ux-provider";
 import "./question-import.css";
 import "./essay-practice.css";
 
-type PageResponse<T> = { data: T[] };
+
 type Topic = { id: string; topicName: string };
 type Lecture = { id: string; title: string; topics?: Topic[] };
 type Week = { id: string; weekNumber: number; title: string | null; lectures?: Lecture[] };
@@ -184,8 +185,7 @@ export function EssayQuestionImportPage() {
 
   const load = useCallback(async()=>{ if(!user||user.role==="STUDENT")return; setLoading(true);
     try {
-      const response=await request<PageResponse<Course>>("/academic/courses?limit=100");
-      const available=Array.isArray(response?.data)?response.data:[];
+      const available=await importCourses<Course>(request);
       setCourses(available);
       if(!available.length)setError("No destination courses were returned for this account. Course selection is unavailable; please reload after the instructor access update is deployed.");
     }
@@ -447,6 +447,7 @@ export function EssayQuestionImportPage() {
         <button type="button" key={value} className={stage===value?"active":""} aria-current={stage===value?"step":undefined} disabled={value!=="UPLOAD"&&!inspection} onClick={()=>setStage(value)}>{label}</button>)}
     </nav>
     {inspection&&stage!=="UPLOAD"&&<div className="question-import-bulk-actions"><button className="pp-button secondary" type="button" onClick={()=>setStage("UPLOAD")}>Change source file</button><small>{inspection.original_filename} · {inspection.summary.extracted} questions found</small></div>}
+    {stage==="UPLOAD"&&<SheetLibrary mode="Essay" courses={courses} disabled={inspecting} onUse={async(source,id)=>{await chooseCourse(id);setFile(source);setRights(false);}}/>}
     {stage==="UPLOAD"&&<EssayV3Upload courses={courses} courseId={courseId} onCourse={id=>void chooseCourse(id)} fileName={file?.name??null} onFile={setFile} standaloneType={standaloneType} onType={setStandaloneType} rights={rights} onRights={setRights} inspecting={inspecting} onInspect={inspect}/>}
     {stage==="UPLOAD"&&savedSessions.length>0&&<Panel title="Resume a saved essay review">
       <p>Your recent imports are saved securely for seven days. Open one to continue reviewing on this device or another device.</p>
@@ -465,6 +466,7 @@ export function EssayQuestionImportPage() {
     {error&&<p className="form-error" role="alert">{error}</p>}
     {inspection&&stage!=="UPLOAD"&&<><section className="essay-v31-summary" aria-label="Import overview"><span><b>{inspection.summary.cases}</b> cases</span><span><b>{inspection.summary.lectures??0}</b> lectures</span><span><b>{inspection.summary.extracted}</b> questions</span><span><b>{inspection.page_count}</b> pages</span><span><b>{candidates.filter(item=>item.approved).length}</b> selected</span><span className="essay-v31-ready" title={readinessExplanation}><b>{publishable}</b> publishable</span><span className="essay-v31-reason" role="status">{readinessExplanation}</span><details><summary>Source details</summary><p>{inspection.original_filename}</p><p>{statusCounts.VALID} valid · {statusCounts.NEEDS_REVIEW} need review · {statusCounts.INVALID} invalid</p></details></section>
       {inspection.issues.length>0&&<Panel title="Batch checks">{inspection.issues.map((issue)=><p key={issue.code}>{issue.severity}: {issue.message}</p>)}</Panel>}
+      {stage==="REVIEW"&&candidates.length>0&&<QuestionExport name={file?.name||"essays.pdf"} build={()=>essaySections(candidates)}/>}
       {stage==="REVIEW"&&<EssayHybridWorkspace items={candidates} publishedIds={publishedQuestionIds} onUpdate={update} onGroupStem={updateStem} onGroupApproval={setGroupApproved} position={reviewPosition} onPositionChange={setReviewPosition}/>}
 
       {stage==="ORGANIZE"&&<EssayV3Organize
