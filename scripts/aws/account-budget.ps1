@@ -17,7 +17,13 @@ $identity = Invoke-AwsJson -Arguments @('sts','get-caller-identity')
 if ($identity.Account -ne $ExpectedAccount) { throw 'AWS account mismatch. No changes made.' }
 $name = 'MDP-Account-Monthly-Guardrail'
 $existing = Invoke-AwsJson -Arguments @('budgets','describe-budgets','--account-id',$ExpectedAccount)
-if (@($existing.Budgets | Where-Object { $_.BudgetName -eq $name }).Count -gt 0) {
+if ($null -eq $existing) { throw 'AWS returned no budget discovery response.' }
+$budgetProperty = $existing.PSObject.Properties['Budgets']
+$existingBudgets = @()
+if ($null -ne $budgetProperty -and $null -ne $budgetProperty.Value) {
+    $existingBudgets = @($budgetProperty.Value)
+}
+if (@($existingBudgets | Where-Object { $_.BudgetName -eq $name }).Count -gt 0) {
     Write-Output 'Budget already exists. No changes made; review its thresholds in the AWS console.'
     return
 }
