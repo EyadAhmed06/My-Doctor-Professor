@@ -1,6 +1,6 @@
 /* Public entry and account access share one visual and reading hierarchy. */
 :is(.journey-home,.journey-auth){--j-bg:#0b1220;--j-panel:#142033;--j-line:#2b3c50;--j-muted:#b0c0d1;--j-text:#f1f5fa;--j-teal:#69deca;background:radial-gradient(ellipse at 85% 12%,#224b4626,transparent 48%),var(--j-bg)}
-html[data-theme=light] :is(.journey-home,.journey-auth){--j-bg:#f5f8f8;--j-panel:#fff;--j-line:#d0dddd;--j-muted:#506575;--j-text:#152e3c;--j-teal:#147c70;background:radial-gradient(ellipse at 85% 12%,#bce9df60,transparent 48%),var(--j-bg)}
+html[data-theme=light] :is(.journey-home,.journey-auth){--j-bg:#f4f6ff;--j-panel:#fff;--j-line:#d9dff1;--j-muted:#485577;--j-text:#16234c;--j-teal:#4054c8;background:var(--j-bg)}
 .journey-home .journey-public-nav,.journey-auth .journey-auth-header{max-width:1360px;min-height:92px;padding:20px 32px;border-bottom:1px solid var(--j-line)}
 .journey-home .journey-hero{max-width:1360px;padding:56px 32px 64px;min-height:660px;gap:56px;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
 .journey-home .journey-hero h1{font-family:Arial,sans-serif;font-size:clamp(40px,4.5vw,68px);font-weight:650;line-height:1.08;letter-spacing:-.045em;margin:18px 0 24px}

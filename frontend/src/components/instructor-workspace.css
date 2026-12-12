@@ -98,7 +98,7 @@
 @media(max-width:760px){.teaching-workspace{padding:24px 20px 100px!important}.teaching-workspace-heading,.teaching-section-heading,.teaching-focus>header{align-items:flex-start;flex-direction:column;gap:16px}.teaching-workspace-toolbar{gap:12px;align-items:stretch;flex-direction:column}.teaching-view-toggle{align-self:flex-start}.teaching-course-directory{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.teaching-course-object strong{font-size:18px}.teaching-course-object>svg{width:46px;height:46px}.teaching-course-index .teaching-course-object{grid-template-columns:36px 1fr}.teaching-course-index .teaching-course-object small,.teaching-course-index .teaching-course-object>span{grid-column:2}.teaching-context-bar{gap:10px;padding:8px 16px}.teaching-context-bar .teaching-return span,.teaching-context-bar>button span{display:none}.teaching-content-identities{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.teaching-identity{padding:12px 4px}.teaching-identity strong{font-size:14px}.teaching-topic-row{flex-wrap:wrap}.teaching-topic-row>div{min-width:70%!important}.teaching-object-menu summary span{display:none}.teaching-actions{flex-wrap:wrap}.teaching-bundle-toolbar{align-items:flex-start;flex-direction:column}}
 @media(prefers-reduced-motion:reduce){.teaching-workspace *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
-html[data-theme=light] .instructor-teaching-shell{--teaching-accent:#087b79}
+html[data-theme=light] .instructor-teaching-shell{--teaching-accent:#3651c1}
 .instructor-teaching-shell .pp-topbar nav a{gap:7px;font-size:14px}.instructor-teaching-shell .pp-topbar nav a svg{width:18px;height:18px;flex:none}
 
 /* Keep the selected lecture's working surface within reach on a desktop. */

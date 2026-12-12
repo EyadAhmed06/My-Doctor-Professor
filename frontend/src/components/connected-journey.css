@@ -1,6 +1,6 @@
 /* Approved connected journey: scoped to avoid changing unrelated product surfaces. */
 :is(.journey-home,.journey-auth){--j-bg:#080d1d;--j-panel:#10192c;--j-text:#f2f1ed;--j-muted:#b2c0d3;--j-line:#34425c;--j-teal:#58d5c7;--j-on-teal:#082c2b;background:var(--j-bg);color:var(--j-text);font:400 16px/1.6 Arial,sans-serif;min-height:100dvh;box-sizing:border-box}
-html[data-theme=light] :is(.journey-home,.journey-auth){--j-bg:#f6f8fa;--j-panel:#fff;--j-text:#17243c;--j-muted:#52637a;--j-line:#cbd4e0;--j-teal:#127d75;--j-on-teal:#fff}
+html[data-theme=light] :is(.journey-home,.journey-auth){--j-bg:#f6f8fa;--j-panel:#fff;--j-text:#17243c;--j-muted:#52637a;--j-line:#cbd4e0;--j-teal:#4054c8;--j-on-teal:#fff}
 :is(.journey-home,.journey-auth) *{box-sizing:border-box}
 :is(.journey-home,.journey-auth) :is(h1,h2,h3,p,figure){margin:0}
 :is(.journey-home,.journey-auth) a{color:inherit;text-decoration:none}
