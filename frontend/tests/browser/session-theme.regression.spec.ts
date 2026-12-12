@@ -289,3 +289,14 @@ test('Home keeps account and language controls separate at narrow and intermedia
     expect(collisions,`header at ${width}px`).toBe(0);
   }
 });
+
+test('public light accents stay blue across semester selection and registration', async ({page}) => {
+  await signedOutJourney(page);
+  await page.addInitScript(() => localStorage.setItem('mdp-theme', 'light'));
+  await page.goto('/');
+  await expect(page.locator('.journey-segments button[aria-pressed=true]').first()).toHaveCSS('color', 'rgb(50, 73, 179)');
+  await expect(page.locator('.why-grid article:nth-child(3) h3')).toHaveCSS('color', 'rgb(35, 50, 105)');
+  await page.goto('/register?semester=3');
+  await expect(page.locator('.auth-destination-note')).toHaveCSS('color', 'rgb(64, 84, 200)');
+  await expect(page.locator('.journey-stepper [aria-current=step] span')).toHaveCSS('background-color', 'rgb(64, 84, 200)');
+});

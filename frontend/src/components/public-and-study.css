@@ -110,3 +110,90 @@ html[data-theme] :is(.public-home .legacy-public-controls,.reference-register .l
  .global-theme-toggle svg {transition:transform .22s ease}
  .student-bundles .bundle-question-builder,.student-bundles .bundle-no-results {animation:mdp-arrive .26s ease-out backwards}
 }
+
+/* Public light surfaces. Keep the original dark artwork and controls. */
+html[data-theme=light] :is(.public-home,.reference-login,.reference-register) {
+  --entry-action:linear-gradient(112deg,#3159cf,#6343d4);
+  --pub-soft:#eef2ff;
+  background:#fbfcff!important;
+}
+html[data-theme=light] .public-home .public-hero::before,
+html[data-theme=light] .public-home .public-hero .hero-duo::before,
+html[data-theme=light] .auth-motion-page .auth-organ-visual::before,
+html[data-theme=light] .reference-register .registration-story::after {
+  background:radial-gradient(ellipse,#596df310,transparent 68%)!important;
+  filter:none!important;
+}
+html[data-theme=light] .public-home .public-hero img.hero-duo-light {
+  filter:hue-rotate(38deg) saturate(.87)!important;
+}
+html[data-theme=light] .public-home :is(.why-icon,.feature-grid article>span,.public-goal>span) {
+  background:#eff3ff!important;
+  border-color:transparent!important;
+  color:#4054c8!important;
+}
+html[data-theme=light] .public-home :is(.why-grid,.feature-grid) article h3 {color:#233269!important}
+html[data-theme=light] .public-home .why-grid article::before {background:none!important}
+html[data-theme=light] .public-home :is(.why-grid,.feature-grid) article {border-color:#e7eafa!important}
+html[data-theme=light] :is(.public-home,.reference-login,.reference-register) :is(.journey-button,.public-button.primary,.primary-button) {
+  background:var(--entry-action)!important;
+  color:white!important;
+  box-shadow:0 4px 12px #423eb51a!important;
+}
+html[data-theme=light] .public-home .journey-segments button[aria-pressed=true] {
+  color:#3249b3;
+  background:#fff;
+  box-shadow:0 1px 5px #273c841c;
+}
+html[data-theme=light] :is(.reference-register,.reference-login) :is(input,.login-card.panel,.registration-panel) {
+  box-shadow:none!important;
+}
+html[data-theme=light] :is(.reference-register,.reference-login) input:focus-visible {
+  outline:2px solid #4054c8;
+  outline-offset:2px;
+}
+
+/* Stagger the visible content once. Avoid scroll handlers or looping effects. */
+@media(prefers-reduced-motion:no-preference) {
+  html[data-theme=light] .public-home .hero-copy h1 em {
+    background:linear-gradient(100deg,#5945ca 28%,#3467dc 48%,#6448d6 68%);
+    background-size:300% 100%;
+    background-clip:text;
+    color:transparent!important;
+    animation:entry-ink 1.6s .3s ease-out backwards;
+  }
+  html[data-theme=light] .public-home .hero-copy :is(.journey-discovery,.journey-hero-actions,.hero-proof),
+  html[data-theme=light] .public-home .home-entered :is(.why-grid,.feature-grid,.year-grid)>article,
+  html[data-theme=light] .auth-motion-page :is(.auth-destination-note,.journey-stepper li[aria-current],.journey-form>label) {
+    animation:mdp-arrive .38s ease-out backwards;
+  }
+  html[data-theme=light] .public-home .hero-copy .journey-discovery {animation-delay:.15s}
+  html[data-theme=light] .public-home .hero-copy .journey-hero-actions {animation-delay:.22s}
+  html[data-theme=light] .public-home .hero-copy .hero-proof {animation-delay:.3s}
+  html[data-theme=light] .public-home .home-entered article:nth-child(3n+2) {animation-delay:.07s}
+  html[data-theme=light] .public-home .home-entered article:nth-child(3n) {animation-delay:.14s}
+  html[data-theme=light] .public-home .journey-segments button[aria-pressed=true] svg {animation:entry-check .26s ease-out}
+  html[data-theme=light] :is(.public-home,.auth-motion-page) :is(.journey-button,.primary-button,.public-button) svg:last-child,
+  html[data-theme=light] .public-home :is(.why-icon,.feature-grid article>span) {transition:translate .2s ease,rotate .2s ease}
+  @media(hover:hover) {
+    html[data-theme=light] .public-home article:hover :is(.why-icon,.feature-grid article>span) {translate:0 -3px;rotate:-5deg}
+    html[data-theme=light] :is(.public-home,.auth-motion-page) :is(.journey-button,.primary-button,.public-button):hover svg:last-child {translate:4px 0}
+  }
+  @keyframes entry-ink {from {background-position:100% 0} to {background-position:0 0}}
+  @keyframes entry-check {from {opacity:0;scale:.6} 70% {scale:1.15}}
+}
+html[data-theme=light] .public-home .year-number {color:#4258ca18}
+@media(forced-colors:active) {
+  html[data-theme=light] .public-home .hero-copy h1 em {color:CanvasText!important;background:none}
+}
+@media(prefers-reduced-motion:no-preference) {
+  html[data-theme=light] .auth-motion-page :is(.login-form,.journey-form) label {
+    transition:color .18s ease;
+  }
+  html[data-theme=light] .auth-motion-page :is(.login-form,.journey-form) label:focus-within {
+    color:#354fc0!important;
+  }
+  html[data-theme=light] .auth-motion-page :is(.login-form,.journey-form) label:focus-within svg:first-child {
+    animation:entry-check .24s ease-out;
+  }
+}
