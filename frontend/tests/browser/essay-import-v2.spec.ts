@@ -79,6 +79,10 @@ test('essay importer reviews mixed cases and lectures without requiring course b
   await page.getByRole('button', { name: /Inspect essay file/i }).click();
   await expect(page.getByRole('heading',{name:'Review imported questions'})).toBeVisible();
   await expect(page.getByText(/45 extracted/)).toBeVisible();
+  const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Download question JSON'}).click()]);
+  const exported=JSON.parse(await (await import('node:fs/promises')).readFile(await download.path(),'utf8'));
+  expect(exported.sections.map((s:{type:string})=>s.type)).toEqual(expect.arrayContaining(['CASE','LECTURE']));
+  expect(exported.sections.flatMap((s:{questions:unknown[]})=>s.questions)).toHaveLength(45);
   await page.getByRole('button',{name:'Edit question'}).click();
   const firstQuestion=page.getByRole('textbox',{name:'Essay question Q1'});
   await firstQuestion.fill('Edited essay prompt for Q1.');

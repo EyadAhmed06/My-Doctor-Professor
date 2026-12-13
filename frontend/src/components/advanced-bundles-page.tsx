@@ -569,6 +569,10 @@ function BundleQuestionBank({ content, courses }: { content: Content; courses: C
   const selectedCourses = content.courses.filter(course => coursePool(course) > 0);
   const pool = content.courses.reduce((sum, course) => sum + coursePool(course), 0);
   const required = questionTarget === "final" ? 200 : Math.min(pool, 200);
+  const completeCourses = selectedCourses.filter(course=>coursePool(course)>=40).length;
+  const guidance = content.bundle.read_only ? "This bundle is read-only." : questionTarget==="practice"
+    ? pool ? `${required} MCQs · ${selectedCourses[0]?.courseName}. Choosing another course replaces this selection.` : "Open a week and choose a lecture or individual topics."
+    : selectedCourses.length>5 ? "Remove extra courses until five remain." : `${completeCourses} of 5 courses ready · Choose at least 40 MCQs in each course.`;
   const ready = required > 0 && pool >= required && (questionTarget !== "final" || selectedCourses.length === 5 && selectedCourses.every(course => coursePool(course) >= 40)) && !content.bundle.read_only;
   const suggestedName = `${selectedLectures.length === 1 ? selectedLectures[0].title : selectedCourses.map(course => course.courseName).join(" + ") || "My practice"} · ${questionTarget === "final" ? "Final" : "Practice"}`;
 
@@ -651,9 +655,13 @@ function BundleQuestionBank({ content, courses }: { content: Content; courses: C
       </div>
       <div className="practice-builder-steps"><b>1 · Choose your content</b><span>2 · Name your practice</span><span>3 · Start in Tutor or Timed</span></div>
       <label className="practice-content-search"><FiSearch aria-hidden="true"/><span className="sr-only">Find a week, lecture or topic</span><input placeholder="Find a week, lecture or topic" value={topicQuery} onChange={event => setTopicQuery(event.target.value)} /></label>
+      <div className="bundle-selection-status" role="status"><span>{guidance}</span>
+        {ready&&<a href="#bundle-setup">Review &amp; start</a>}
+        {pool>0&&<button type="button" onClick={()=>{setSelectedCourseId("");setSelectedIds([])}}>Clear selection</button>}
+      </div>
       <div className="question-curriculum">
         {courses.map(course => <section className="question-course" key={course.id}>
-          <header className="practice-course-heading"><TeachingIdentity name={course.courseName} compact/><h3>{course.courseName}</h3></header>
+          <header className="practice-course-heading"><TeachingIdentity name={course.courseName} compact/><h3>{course.courseName}</h3>{questionTarget==="final"&&<small>{Math.min(coursePool(course),40)} / 40 MCQs</small>}</header>
           {course.weeks.filter(week => !topicQuery || `${week.title} Week ${week.weekNumber} ${week.lectures.map(lecture => `${lecture.title} ${(lecture.topics || []).map(topic => topic.topicName).join(" ")}`).join(" ")}`.toLowerCase().includes(topicQuery.toLowerCase())).map(week => {
             const ids = week.isLocked ? [] : week.lectures.flatMap(selectionIds);
             const selectedCount = ids.filter(id => selectedIds.includes(id)).length;
@@ -674,11 +682,11 @@ function BundleQuestionBank({ content, courses }: { content: Content; courses: C
         </section>)}
       </div>
       <details className="practice-bank-links" open={undefined}><summary>Browse lecture question banks</summary><div className="question-bank-lecture-links" aria-label="Question bank lectures">{courses.flatMap(course => course.weeks.filter(week => !week.isLocked).flatMap(week => week.lectures.filter(lecture => !lecture.isLocked && Number(lecture.mcq_count ?? lecture.question_count ?? 0) > 0).map(lecture => <Link key={lecture.id} href={`/learn?course=${encodeURIComponent(course.id)}&lecture=${encodeURIComponent(lecture.id)}`}>{lecture.title}<FiArrowRight/></Link>)))}</div></details>
-      <PracticeNameField value={practiceName} onChange={setPracticeName} suggestion={suggestedName}/>
+      <div id="bundle-setup" tabIndex={-1}><PracticeNameField value={practiceName} onChange={setPracticeName} suggestion={suggestedName}/></div>
       <div className={`question-quiz-launch ${ready ? "ready" : ""}`}>
         <div>
-          <b>{ready ? `Your ${required}-question ${questionTarget === "final" ? "final" : "practice quiz"} is ready` : questionTarget === "final" ? `Select topics containing ${Math.max(0, required - pool)} more MCQs across five courses` : "Select a topic with eligible MCQs"}</b>
-          <small>{selectedIds.length} topics across {selectedLectures.length} lectures selected. Questions will not be duplicated.</small>
+          <b>{ready ? `Your ${required}-question ${questionTarget === "final" ? "final" : "practice quiz"} is ready` : guidance}</b>
+          <small>Tutor explains each answer. Timed shows results after submission.</small>
         </div>
         <span>
           <button className="pp-button secondary" type="button" disabled={!ready || Boolean(startingMode)} onClick={() => void start("TUTOR")}><FiPlayCircle />{startingMode === "TUTOR" ? "Building…" : "Start Tutor"}</button>

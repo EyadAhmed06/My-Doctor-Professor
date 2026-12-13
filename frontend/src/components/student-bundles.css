@@ -195,3 +195,21 @@
 @media (hover: hover) {
   .student-bundles :is(.bundle-row,.advanced-bundle-week > button):hover b { text-decoration: underline; text-underline-offset: .2em; }
 }
+
+/* Give translated labels their own track even when the selected title is long. */
+.student-bundles .student-bundles-bar .bundle-switcher {
+ display:grid;grid-template-columns:max-content minmax(0,1fr);width:min(100%,38rem);gap:.85rem;align-items:center;
+}
+.student-bundles .student-bundles-bar .bundle-switcher select {min-width:0;width:100%;max-width:100%;text-overflow:ellipsis}
+@media(max-width:800px){
+ .student-bundles .student-bundles-bar .bundle-switcher {grid-template-columns:minmax(0,1fr);gap:.45rem;width:100%}
+}
+.student-bundles .bundle-selection-status{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;padding:1rem;background:var(--p-panel);border:1px solid var(--p-line);border-radius:12px;margin-block:1rem;line-height:1.5}
+.bundle-selection-status span{flex:1 1 16rem;overflow-wrap:anywhere}
+.bundle-selection-status :is(a,button){display:inline-flex;align-items:center;color:var(--p-teal);font:inherit;min-height:44px}
+.student-bundles #bundle-setup{scroll-margin-top:8rem}
+@media(prefers-reduced-motion:no-preference){
+ .student-bundles .practice-week-card[open] .practice-week-content,.bundle-selection-status a{animation:bundle-reveal .22s ease-out}
+ .student-bundles .question-quiz-launch{transition:background-color .2s,border-color .2s}
+ @keyframes bundle-reveal{from{opacity:.5;translate:0 5px}}
+}

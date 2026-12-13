@@ -1,3 +1,4 @@
+import { SheetLibraryController } from './sheet-library.controller';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { EssayConfiguration } from '../../common/entities/essay-configuration.entity';
@@ -38,7 +39,7 @@ import { UnicodeQuestionImportService } from './unicode-question-import.service'
       Topic,
     ]),
   ],
-  controllers: [QuestionsController, EssayQuestionImportController],
+  controllers: [SheetLibraryController, QuestionsController, EssayQuestionImportController],
   providers: [
     QuestionsService,
     StudentQuestionAccessService,

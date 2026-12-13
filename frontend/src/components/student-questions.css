@@ -10,3 +10,15 @@
 .student-questions .academic-week[open] {border-inline-start:2px solid var(--accent)}
 .student-questions .assessment-tabs button {min-height:44px;font-size:1rem}
 @media(max-width:760px){.student-questions .question-bank-layout {grid-template-columns:minmax(0,1fr)}.student-questions .academic-filter,.student-questions .quiz-builder {padding:.8rem .25rem}.student-questions .assessment-tabs {flex-wrap:wrap}}
+.student-questions :is(#practice-material,#practice-settings){scroll-margin-top:8rem}
+.student-questions .practice-guide{position:sticky;top:5rem;z-index:2;display:flex;gap:.6rem;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:.75rem 1rem;margin-block:.85rem;background:var(--p-panel);border:1px solid var(--p-line);border-radius:12px;font-size:1rem}
+.student-questions :is(.practice-guide a,.practice-back){display:inline-flex;align-items:center;gap:.5rem;min-height:44px;color:var(--p-teal);font-weight:650}
+.student-questions .academic-choice:has(input:checked){background:color-mix(in srgb,var(--p-teal) 10%,transparent);border-radius:8px}
+.student-questions .academic-week summary {flex-wrap:wrap;gap:.5rem}
+.student-questions .academic-week summary em{white-space:normal}
+@media(prefers-reduced-motion:no-preference){
+ .student-questions .academic-choice{transition:background-color .16s ease}
+ .student-questions :is(.selected-scope article,.practice-guide a){animation:practice-reveal .22s ease-out}
+ @keyframes practice-reveal{from{opacity:.5;translate:0 5px}}
+}
+@media(max-height:540px){.student-questions .practice-guide{position:static}}
