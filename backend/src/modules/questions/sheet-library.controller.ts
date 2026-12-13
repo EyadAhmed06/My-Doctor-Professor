@@ -1,3 +1,5 @@
+import { parseCanonicalMcqDocument } from './canonical-mcq-parser';
+import { EssayQuestionImportService } from './essay-question-import.service';
 import {
   BadRequestException,
   ConflictException,
@@ -30,6 +32,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import {
   mkdir,
   readdir,
+  rm,
   readFile,
   rename,
   unlink,
@@ -60,7 +63,20 @@ class SaveSheet {
 class RenameSheet {
   @IsString() @Length(1, 150) @Matches(/\S/) name!: string;
 }
+class ConvertSheet {
+  @IsIn(['MCQ', 'Essay', 'Document']) format!: 'MCQ' | 'Essay' | 'Document';
+  @Equals(true) rights!: boolean;
+}
+type Output = {
+  id: string;
+  format: 'TXT' | 'MCQ' | 'Essay' | 'Document';
+  source: 'conversion' | 'upload';
+  size: number;
+  created: string;
+  warning?: string;
+};
 type Sheet = {
+  outputs?: Output[];
   id: string;
   courseId: string;
   kind: string;
@@ -81,6 +97,7 @@ export class SheetLibraryController {
     private files: ResourceStorageService,
     private access: AcademicAccessService,
     private pdf: PdfTextExtractionService,
+    private essays: EssayQuestionImportService,
   ) {}
   // One writer per instructor on the API instance, so simultaneous uploads
   // cannot both spend the same free space or race a rename against deletion.
@@ -151,11 +168,7 @@ export class SheetLibraryController {
     if (!file?.buffer.length || file.size > limit)
       throw new BadRequestException('Choose a PDF up to 50 MB.');
     return this.mutate(actor, async () => {
-      const existing = await this.list(actor);
-      if (existing.reduce((n, s) => n + s.size, file.size) > 5 * 1024 ** 3)
-        throw new BadRequestException(
-          'Your 5 GB library is full. Remove an unused sheet first.',
-        );
+      await this.checkSpace(actor, file.size);
       const id = randomUUID();
       const stored = await this.files.store(id, ResourceType.PDF, file);
       // Multer receives browser multipart filenames as Latin-1. Recover UTF-8
@@ -195,6 +208,253 @@ export class SheetLibraryController {
       disposition: 'attachment; filename="sheet.pdf"',
     });
   }
+  private async checkSpace(actor: AuthenticatedUser, bytes: number) {
+    const existing = await this.list(actor);
+    const used = existing.reduce(
+      (sum, s) =>
+        sum + s.size + (s.outputs ?? []).reduce((n, o) => n + o.size, 0),
+      0,
+    );
+    if (used + bytes > 5 * 1024 ** 3)
+      throw new BadRequestException(
+        'Your 5 GB library is full. Remove an unused file first.',
+      );
+  }
+
+  private async attach(
+    actor: AuthenticatedUser,
+    id: string,
+    format: Output['format'],
+    source: Output['source'],
+    content: string,
+    warning?: string,
+  ) {
+    return this.mutate(actor, async () => {
+      const sheet = await this.lookup(actor, id);
+      const size = Buffer.byteLength(content);
+      await this.checkSpace(actor, size);
+      const output: Output = {
+        id: randomUUID(),
+        format,
+        source,
+        size,
+        created: new Date().toISOString(),
+        warning,
+      };
+      const path = join(this.folder(actor), output.id + '.data');
+      await writeFile(path, content, { flag: 'wx', mode: 0o600 });
+      try {
+        await this.save(actor, {
+          ...sheet,
+          outputs: [output, ...(sheet.outputs ?? [])],
+        });
+      } catch (e) {
+        await unlink(path);
+        throw e;
+      }
+      return output;
+    });
+  }
+
+  @Post(':id/convert')
+  @RateLimit({ key: 'sheet-json', maximum: 10, windowSeconds: 3600 })
+  @Header('Cache-Control', 'private, no-store')
+  async convert(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ConvertSheet,
+  ) {
+    const sheet = await this.lookup(actor, id);
+    const bytes = await buffer(await this.files.open(id + '.pdf'));
+    if (dto.format === 'Essay') {
+      const parsed = await this.essays.inspectPdf(true, {
+        originalname: sheet.name,
+        mimetype: 'application/pdf',
+        size: bytes.length,
+        buffer: bytes,
+      });
+      if (!parsed.candidates.length)
+        throw new BadRequestException(
+          'No essay questions detected. Try extracting text or reviewing the original PDF.',
+        );
+      const sections = new Map<
+        string,
+        {
+          type: string;
+          number: number;
+          title: string;
+          stem: string;
+          questions: object[];
+        }
+      >();
+      for (const item of parsed.candidates) {
+        const key = JSON.stringify([
+          item.block_type,
+          item.case_number,
+          item.section,
+          item.case_stem,
+        ]);
+        if (!sections.has(key))
+          sections.set(key, {
+            type: item.block_type || 'LECTURE',
+            number: item.case_number,
+            title: item.section.replace(/^Lecture \d+: /, ''),
+            stem: item.case_stem,
+            questions: [],
+          });
+        sections
+          .get(key)!
+          .questions.push({
+            question_number: item.question_number,
+            question_text: item.question_text,
+            model_answer: item.model_answer,
+          });
+      }
+      return this.attach(
+        actor,
+        id,
+        'Essay',
+        'conversion',
+        JSON.stringify({ sections: [...sections.values()] }, null, 2),
+        parsed.candidates.some((c) => !c.model_answer)
+          ? 'Some model answers are missing. Review the original.'
+          : undefined,
+      );
+    }
+    const pdf = await this.pdf.extract(bytes);
+    if (!pdf.text.trim())
+      throw new BadRequestException(
+        'No readable text found. Try a clearer scan.',
+      );
+    if (dto.format === 'Document') {
+      return this.attach(
+        actor,
+        id,
+        'Document',
+        'conversion',
+        JSON.stringify(
+          { pages: pdf.pages.map(({ page, text }) => ({ page, text })) },
+          null,
+          2,
+        ),
+      );
+    }
+    const parsed = parseCanonicalMcqDocument(pdf);
+    if (!parsed.questions.length)
+      throw new BadRequestException(
+        'No MCQs detected. Try document JSON or review the original PDF.',
+      );
+    const questions = parsed.questions.map((q) => ({
+      question_text: q.questionText,
+      source_section: q.sourceSection,
+      source_page: q.sourcePage,
+      explanation: q.explanation,
+      options: q.options.map((o) => ({
+        label: o.label,
+        option_text: o.text,
+        is_correct: o.label === q.correctLabel,
+      })),
+    }));
+    const incomplete =
+      !parsed.isStructurallyComplete ||
+      questions.some(
+        (q) =>
+          q.options.length < 4 ||
+          q.options.length > 5 ||
+          q.options.filter((o) => o.is_correct).length !== 1,
+      );
+    return this.attach(
+      actor,
+      id,
+      'MCQ',
+      'conversion',
+      JSON.stringify({ questions }, null, 2),
+      incomplete
+        ? 'Check missing questions, choices and answer keys against the PDF before importing.'
+        : undefined,
+    );
+  }
+
+  @Post(':id/outputs')
+  @RateLimit({ key: 'sheet-output-save', maximum: 60, windowSeconds: 3600 })
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+    }),
+  )
+  async uploadOutput(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFile() file: UploadedResourceFile,
+  ) {
+    await this.lookup(actor, id);
+    if (!file?.buffer.length || !/\.(json|txt)$/i.test(file.originalname))
+      throw new BadRequestException('Choose a JSON or TXT file.');
+    let content: string;
+    try {
+      content = new TextDecoder('utf-8', { fatal: true }).decode(file.buffer);
+    } catch {
+      throw new BadRequestException('Use UTF-8 text.');
+    }
+    if (!content.trim() || content.includes('\0'))
+      throw new BadRequestException('Choose a non-empty text file.');
+    if (/\.txt$/i.test(file.originalname))
+      return this.attach(actor, id, 'TXT', 'upload', content);
+    let value: unknown;
+    try {
+      value = JSON.parse(content);
+    } catch {
+      throw new BadRequestException(
+        'Invalid JSON. Check the file and try again.',
+      );
+    }
+    if (!value || typeof value !== 'object')
+      throw new BadRequestException('Expected a JSON object or array.');
+    const format =
+      'questions' in value ? 'MCQ' : 'sections' in value ? 'Essay' : 'Document';
+    return this.attach(actor, id, format, 'upload', content);
+  }
+
+  @Get(':id/outputs/:outputId')
+  @Header('Cache-Control', 'private, no-store')
+  async readOutput(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('outputId', ParseUUIDPipe) outputId: string,
+  ) {
+    const sheet = await this.lookup(actor, id);
+    const output = sheet.outputs?.find((item) => item.id === outputId);
+    if (!output) throw new NotFoundException('File not found');
+    const txt = output.format === 'TXT';
+    return new StreamableFile(
+      await readFile(join(this.folder(actor), output.id + '.data')),
+      {
+        type: txt ? 'text/plain; charset=utf-8' : 'application/json',
+        disposition: txt
+          ? 'attachment; filename="sheet.txt"'
+          : 'attachment; filename="sheet.json"',
+      },
+    );
+  }
+
+  @Delete(':id/outputs/:outputId')
+  async removeOutput(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('outputId', ParseUUIDPipe) outputId: string,
+  ) {
+    return this.mutate(actor, async () => {
+      const sheet = await this.lookup(actor, id);
+      const output = sheet.outputs?.find((item) => item.id === outputId);
+      if (!output) throw new NotFoundException('File not found');
+      await this.save(actor, {
+        ...sheet,
+        outputs: sheet.outputs?.filter((o) => o.id !== outputId),
+      });
+      await rm(join(this.folder(actor), output.id + '.data'), { force: true });
+    });
+  }
+
   @Post(':id/text')
   @RateLimit({ key: 'sheet-extract', maximum: 10, windowSeconds: 3600 })
   @Header('Cache-Control', 'private, no-store')
@@ -211,6 +471,7 @@ export class SheetLibraryController {
         'No readable text found. Try a clearer scan.',
       );
     return {
+      output: await this.attach(actor, id, 'TXT', 'conversion', result.text),
       text: result.text,
       pages: result.pageCount,
       empty: result.emptyPageCount ?? 0,
@@ -239,7 +500,9 @@ export class SheetLibraryController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.mutate(actor, async () => {
-      await this.lookup(actor, id);
+      const sheet = await this.lookup(actor, id);
+      for (const item of sheet.outputs ?? [])
+        await rm(join(this.folder(actor), item.id + '.data'), { force: true });
       await this.files.remove(id + '.pdf');
       await unlink(join(this.folder(actor), id + '.json'));
     });

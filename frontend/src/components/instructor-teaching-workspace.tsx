@@ -166,7 +166,7 @@ export function InstructorTeachingWorkspace({ bundlesMode = false }: { bundlesMo
   return <ProductShell search="Find teaching content"><main className={lecture ? "pp-page teaching-workspace is-focused" : "pp-page teaching-workspace"}>
     <header className="teaching-workspace-heading"><div><p className="teaching-eyebrow">{bundlesMode ? "BUNDLE WORKSPACE" : "INSTRUCTOR WORKSPACE"}</p><h1>{contextName}</h1><p className="teaching-heading-description">{course ? "Follow the curriculum. Keep every teaching tool connected to its lecture." : bundlesMode ? "Package your curriculum and manage access." : "Your curriculum, connected. Choose a course to see its weeks and lectures."}</p></div>
       <div className="teaching-actions">
-        {!bundlesMode && <Link className="teaching-quiet-button" href="/instructor/questions/import?library=1"><FiFileText/> My PDF library</Link>}
+        {!bundlesMode && <Link className="teaching-quiet-button" href="/instructor/library"><FiFileText/> My PDF library</Link>}
         <button className="teaching-quiet-button" onClick={() => { refresh(); void loadBundles(); }}><FiRefreshCw /><span>Refresh</span></button>
         {course && !bundlesMode ? <button className="pp-button" onClick={() => setAction({ kind: "week", parentId: course.id, parentName: course.courseName, number: Math.max(0, ...(course.weeks || []).map(item => item.weekNumber)) + 1 })}><FiPlus /> Add week</button>
           : !bundlesMode && <button className="pp-button" onClick={() => setAction({ kind: "course", parentId: term?.id, parentName: term ? `Semester ${term.semesterNumber}` : undefined })}><FiPlus /> New course</button>}

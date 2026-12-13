@@ -539,6 +539,7 @@ export function QuestionImportPage() {
   const [courseId, setCourseId] = useState("");
   const [course, setCourse] = useState<Course | null>(null);
   const [topicId, setTopicId] = useState("");
+  const [sheetId,setSheetId]=useState<string>();
   const [file, setFile] = useState<File | null>(null);
   const [copyrightConfirmed, setCopyrightConfirmed] = useState(false);
   const [stage, setStage] = useState<'upload' | 'review' | 'publish'>('upload');
@@ -1197,7 +1198,7 @@ export function QuestionImportPage() {
 
         {publicationResult && <section className="import-result" role="status"><FiCheckCircle/><div><h2>Question bank updated</h2><p>{publicationResult.created} created · {publicationResult.reused} reused · {publicationResult.skipped} skipped</p><Link href={user.role === 'SYSTEM_ADMIN' ? '/admin/questions' : '/instructor/questions'}>Open question bank →</Link></div></section>}
         {stage==='upload' && inspection && <section className="import-current-source"><h2>Current import</h2><p>{inspection.original_filename}</p><p>{candidates.length} questions · {inspection.topic.name}</p><p>Extraction {percent(inspection.extraction_confidence)} · {inspection.extraction_method.replaceAll("_"," ")}. {aiCounts.generated} explanations · {aiCounts.stale} stale · {aiCounts.failed} failed.</p><div><button className="pp-button" onClick={()=>setStage('review')}>Return to review</button><button className="pp-button secondary" disabled={enrichingIds.size>0||publishing} onClick={startNewImport}>Start new import</button></div></section>}
-        {stage==='upload' && !inspection && <SheetLibrary mode="MCQ" courses={courses} disabled={inspecting} onUse={async (source,id)=>{await chooseCourse(id);setFile(source);setCopyrightConfirmed(false);}}/>}
+        {stage==='upload' && !inspection && <SheetLibrary mode="MCQ" courses={courses} disabled={inspecting} onUse={async (source,id,origin)=>{await chooseCourse(id);setSheetId(origin);setFile(source);setCopyrightConfirmed(false);}}/>}
         {stage==='upload' && !inspection && <Panel className="question-import-upload-panel">
           <header className="import-section-heading"><div><h2>Choose a file and its destination</h2><p>PDF, JSON or TXT. Inspect first; publish only when you are ready.</p></div></header>
 
@@ -1205,7 +1206,7 @@ export function QuestionImportPage() {
             <fieldset className="question-import-fields" disabled={inspecting}><legend className="sr-only">Import source</legend>
               <label><span>Course</span><select required value={courseId} onChange={(event) => void chooseCourse(event.target.value)}><option value="">Select course…</option>{courses.map((item) => <option value={item.id} key={item.id}>{item.courseCode} · {item.courseName}</option>)}</select></label>
               <label><span>Destination topic</span><select required value={topicId} disabled={!course} onChange={(event) => { setTopicId(event.target.value); setInspection(null); setCandidates([]); }}><option value="">Select exact topic…</option>{topics.map((topic) => <option value={topic.id} key={`${topic.id}-${topic.path}`}>{topic.path} · {topic.topicName}</option>)}</select></label>
-              <label className="question-import-file"><FiUploadCloud aria-hidden="true"/><span>Question PDF, JSON, or TXT</span><b>{file ? file.name : "Choose a file or drop it here"}</b><input required={!file} type="file" accept="application/pdf,.pdf,application/json,.json,text/plain,.txt" onChange={(event) => { setFile(event.target.files?.[0] || null); setInspection(null); setCandidates([]); }} /><small>PDF · max 50 MB. JSON or TXT containing valid JSON · max 2 MB; 1–500 MCQs with four or five choices and exactly one correct answer.</small></label>
+              <label className="question-import-file"><FiUploadCloud aria-hidden="true"/><span>Question PDF, JSON, or TXT</span><b>{file ? file.name : "Choose a file or drop it here"}</b><input required={!file} type="file" accept="application/pdf,.pdf,application/json,.json,text/plain,.txt" onChange={(event) => { setSheetId(undefined);setFile(event.target.files?.[0] || null); setInspection(null); setCandidates([]); }} /><small>PDF · max 50 MB. JSON or TXT containing valid JSON · max 2 MB; 1–500 MCQs with four or five choices and exactly one correct answer.</small></label>
             </fieldset>
             <details className="import-format-help"><summary>JSON format example</summary><pre>{JSON.stringify({ questions: [{ question_text: "Which chamber receives blood from the pulmonary veins?", source_section: "Cardiac anatomy", options: [
               { label: "A", option_text: "Right atrium", is_correct: false },
@@ -1295,7 +1296,7 @@ export function QuestionImportPage() {
 
             {candidates.length > 0 && (
               <section className="question-import-review">
-                <QuestionExport name={inspection.original_filename} build={()=>({questions:candidates.map(row=>({
+                <QuestionExport sheetId={sheetId} name={inspection.original_filename} build={()=>({questions:candidates.map(row=>({
                   question_text:row.question_text,source_section:row.source_section,explanation:row.explanation,
                   options:row.options.map((option,index)=>({label:"ABCDE"[index],option_text:option.option_text,is_correct:option.is_correct,explanation:option.explanation}))
                 }))})}/>

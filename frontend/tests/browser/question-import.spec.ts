@@ -705,3 +705,31 @@ test('a saved PDF can be inspected without a second local upload and exported be
   const data=JSON.parse(await (await import('node:fs/promises')).readFile(await download.path(),'utf8'));
   expect(data.questions[0].options.filter((o:{is_correct:boolean})=>o.is_correct).map((o:{label:string})=>o.label)).toEqual(['B']);
 });
+
+test('instructor library keeps converted files with their PDF across reloads',async({page})=>{
+  const user=await authenticatedInstructor(page);
+  const outputs:{id:string;format:string;size:number;created:string;source:string}[]=[];
+  await routeApi(page,(path,method)=>{
+    if(path==='/auth/refresh')return {body:{access_token:'question-import-test-access',user}};
+    if(path==='/auth/me')return {body:user};
+    if(path==='/academic/courses')return {body:{data:[course]}};
+    if(path==='/academic/semesters')return {body:[]};
+    if(path==='/sheet-library')return {body:[{id:'sheet-1',courseId:course.id,name:'heart.pdf',kind:'MCQ',size:1234,created:'2026-12-11',outputs}]};
+    if(path==='/sheet-library/sheet-1/convert'&&method==='POST'){
+      outputs.push({id:'out-1',format:'MCQ',source:'conversion',created:'2026-12-12',size:123});
+      return {body:outputs[0]};
+    }
+    if(path==='/sheet-library/sheet-1/outputs/out-1')return {body:{questions:[{question_text:'Heart question'}]}};
+    return null;
+  });
+  await page.goto('/instructor/library');
+  await page.getByRole('button',{name:/Cardiovascular Medicine/}).click();
+  page.once('dialog',dialog=>void dialog.accept());
+  await page.getByRole('button',{name:'Convert to JSON'}).click();
+  await expect(page.getByText('Saved with this PDF · 1')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button',{name:'Preview',exact:true}).click();
+  await expect(page.getByLabel('Saved file preview')).toHaveValue(/Heart question/);
+  await expect(page.getByRole('link',{name:'Review MCQs'})).toHaveAttribute('href',/source=sheet-1/);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});

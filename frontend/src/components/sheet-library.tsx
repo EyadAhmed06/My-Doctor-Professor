@@ -20,7 +20,218 @@ export async function importCourses<T>(
   return courses;
 }
 
+type Output = {
+  id: string;
+  format: "TXT" | "MCQ" | "Essay" | "Document";
+  created: string;
+  size: number;
+  source: "conversion" | "upload";
+  warning?: string;
+};
+async function attachFile(
+  request: ReturnType<typeof useAuth>["request"],
+  sheetId: string,
+  file: File,
+) {
+  const body = new FormData();
+  body.set("file", file);
+  return request<Output>("/sheet-library/" + sheetId + "/outputs", {
+    method: "POST",
+    body,
+  });
+}
+function SheetFiles({
+  sheet,
+  mode,
+  run,
+  refresh,
+  review,
+}: {
+  sheet: Sheet;
+  mode: "MCQ" | "Essay" | "Library";
+  run: (status: string, act: () => Promise<void>) => Promise<void>;
+  refresh: () => Promise<void>;
+  review: (file: File) => Promise<void>;
+}) {
+  const { request } = useAuth();
+  const [format, setFormat] = useState(
+    sheet.kind === "Notes" || sheet.kind === "Other" ? "Document" : sheet.kind,
+  );
+  const [preview, setPreview] = useState<{ id: string; text: string } | null>(
+    null,
+  );
+  const [notice, setNotice] = useState("");
+  const base = "/sheet-library/" + sheet.id;
+  const picker = useRef<HTMLInputElement>(null);
+  return (
+    <div className="sheet-files">
+      <div className="sheet-convert">
+        <select
+          aria-label={"JSON format for " + sheet.name}
+          value={format}
+          onChange={(e) => setFormat(e.target.value)}
+        >
+          <option value="MCQ">MCQ questions</option>
+          <option value="Essay">Essay questions</option>
+          <option value="Document">Page text</option>
+        </select>
+        <button
+          type="button"
+          onClick={() => {
+            if (
+              !window.confirm(
+                "Confirm you have permission to convert " +
+                  sheet.name +
+                  ". A private JSON draft will be saved for review.",
+              )
+            )
+              return;
+            void run("Converting PDF…", async () => {
+              const output = await request<Output>(base + "/convert", {
+                method: "POST",
+                body: { format, rights: true },
+                signal: AbortSignal.timeout(300000),
+              });
+              await refresh();
+              setNotice(
+                output.format + " JSON saved. Review it against the PDF.",
+              );
+            });
+          }}
+        >
+          Convert to JSON
+        </button>
+        <input
+          ref={picker}
+          hidden
+          type="file"
+          accept=".txt,.json"
+          aria-label="Choose an existing equivalent"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file)
+              void run("Saving file…", async () => {
+                await attachFile(request, sheet.id, file);
+                await refresh();
+                setNotice("File saved with " + sheet.name);
+              });
+          }}
+        />
+        <button type="button" onClick={() => picker.current?.click()}>
+          Attach JSON or TXT
+        </button>
+      </div>
+      <div role="status">{notice}</div>
+      {sheet.outputs?.length ? (
+        <div className="sheet-versions">
+          <strong>Saved with this PDF · {sheet.outputs.length}</strong>
+          {sheet.outputs.map((o) => {
+            const ext = o.format === "TXT" ? "txt" : "json";
+            const name =
+              sheet.name.replace(/\.pdf$/i, "") +
+              "-" +
+              o.format +
+              "-" +
+              o.id.slice(0, 8) +
+              "." +
+              ext;
+            const url = base + "/outputs/" + o.id;
+            const get = () => request<Blob>(url, { responseType: "blob" });
+            return (
+              <div className="sheet-version" key={o.id}>
+                <div>
+                  <b>{o.format === "TXT" ? "TXT" : o.format + " JSON"}</b> ·{" "}
+                  {o.source === "upload" ? "Saved copy" : "Converted draft"} ·{" "}
+                  {new Date(o.created).toLocaleString()} ·{" "}
+                  {Math.ceil(o.size / 1024)} KB
+                </div>
+                {o.warning && <p>{o.warning}</p>}
+                {ext === "json" && o.size > 2097152 && (
+                  <p>
+                    Split this JSON before importing. The importer accepts up to
+                    2 MB.
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (preview?.id === o.id) setPreview(null);
+                    else
+                      void run("Opening…", async () => {
+                        const text = await (await get()).text();
+                        setPreview({ id: o.id, text });
+                      });
+                  }}
+                >
+                  {preview?.id === o.id ? "Close file" : "Preview"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void run("Downloading…", async () =>
+                      download(await get(), name),
+                    )
+                  }
+                >
+                  Download {ext.toUpperCase()}
+                </button>
+                {o.format === mode && o.size <= 2097152 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void run("Selecting JSON…", async () =>
+                        review(
+                          new File([await get()], name, {
+                            type: "application/json",
+                          }),
+                        ),
+                      )
+                    }
+                  >
+                    Use JSON for review
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        "Delete this saved copy? The original PDF will stay in the library.",
+                      )
+                    )
+                      void run("Deleting copy…", async () => {
+                        await request(url, { method: "DELETE" });
+                        setNotice("Copy deleted.");
+                        await refresh();
+                      });
+                  }}
+                >
+                  Delete copy
+                </button>
+                {preview?.id === o.id && (
+                  <textarea
+                    aria-label="Saved file preview"
+                    readOnly
+                    rows={9}
+                    value={preview.text}
+                  />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <p>
+          No saved copies yet. Convert this PDF or attach your existing files.
+        </p>
+      )}
+    </div>
+  );
+}
+
 type Sheet = {
+  outputs?: Output[];
   id: string;
   courseId: string;
   name: string;
@@ -38,11 +249,15 @@ function download(blob: Blob, name: string) {
 }
 export function QuestionExport({
   name,
+  sheetId,
   build,
 }: {
   name: string;
+  sheetId?: string;
   build: () => unknown;
 }) {
+  const { request } = useAuth();
+  const [saving, setSaving] = useState(false);
   const [warning, setWarning] = useState("");
   return (
     <div className="sheet-export">
@@ -62,6 +277,33 @@ export function QuestionExport({
       >
         Download question JSON
       </button>
+      {sheetId && (
+        <button
+          type="button"
+          disabled={saving}
+          onClick={async () => {
+            setSaving(true);
+            try {
+              await attachFile(
+                request,
+                sheetId,
+                new File([JSON.stringify(build(), null, 2)], "review.json", {
+                  type: "application/json",
+                }),
+              );
+              setWarning("Saved a new JSON copy with the original PDF.");
+            } catch (e) {
+              setWarning(
+                e instanceof Error ? e.message : "Could not save this copy.",
+              );
+            } finally {
+              setSaving(false);
+            }
+          }}
+        >
+          {saving ? "Saving…" : "Save JSON with PDF"}
+        </button>
+      )}
       <small>
         Includes all review rows, even incomplete ones. Check answers before
         importing.
@@ -112,11 +354,13 @@ export function SheetLibrary({
   disabled,
 }: {
   courses: { id: string; courseName: string }[];
-  mode: "MCQ" | "Essay";
-  onUse: (file: File, course: string) => Promise<void>;
+  mode: "MCQ" | "Essay" | "Library";
+  onUse?: (file: File, course: string, sheetId: string) => Promise<void>;
   disabled: boolean;
 }) {
   const { request } = useAuth();
+  const standalone = mode === "Library";
+  const [focusId, setFocusId] = useState("");
   const [open, setOpen] = useState(false),
     [sheets, setSheets] = useState<Sheet[]>([]),
     [course, setCourse] = useState(""),
@@ -136,6 +380,7 @@ export function SheetLibrary({
   const names = new Map(courses.map((c) => [c.id, c.courseName]));
   const filtered = sheets.filter(
     (s) =>
+      (!focusId || s.id === focusId) &&
       (!course || s.courseId === course) &&
       (!kind || s.kind === kind) &&
       (s.name + " " + (names.get(s.courseId) || ""))
@@ -169,9 +414,15 @@ export function SheetLibrary({
     void run("Loading sheets…", load);
   }
   useEffect(() => {
-    if (new URLSearchParams(location.search).get("library") === "1")
-      trigger.current?.click();
-  }, []);
+    const params = new URLSearchParams(location.search);
+    if (standalone || params.get("library") === "1") {
+      const timer = setTimeout(() => {
+        setFocusId(params.get("source") || "");
+        trigger.current?.click();
+      }, 0);
+      return () => clearTimeout(timer);
+    }
+  }, [standalone]);
   async function retrieveSheet(s: Sheet, use: boolean) {
     const pdf = await request<Blob>("/sheet-library/" + s.id + "/file", {
       responseType: "blob",
@@ -180,14 +431,15 @@ export function SheetLibrary({
       download(pdf, s.name);
       return;
     }
-    await onUse(
-      new File([pdf], s.name, { type: "application/pdf" }),
-      names.has(s.courseId) ? s.courseId : "",
-    );
+    await selectSource(s, new File([pdf], s.name, { type: "application/pdf" }));
+  }
+  async function selectSource(s: Sheet, file: File) {
+    if (!onUse) return;
+    await onUse(file, names.has(s.courseId) ? s.courseId : "", s.id);
     setOpen(false);
     setPreview(null);
     setMessage(
-      s.name +
+      file.name +
         " selected. Check the destination and confirm permission below to inspect it.",
     );
     requestAnimationFrame(() => trigger.current?.focus());
@@ -196,6 +448,7 @@ export function SheetLibrary({
     <section className="sheet-library" id="sheet-library">
       <button
         type="button"
+        hidden={standalone}
         ref={trigger}
         aria-expanded={open}
         disabled={disabled || !!busy}
@@ -210,11 +463,14 @@ export function SheetLibrary({
         <fieldset disabled={disabled || !!busy}>
           <legend>Private to your account</legend>
           <p>
-            Save originals here. Use a PDF in {mode} review to export question
-            JSON, or extract plain text for reading. Nothing is published
-            automatically.
+            Save a PDF once. Each conversion or attachment stays with the
+            original. Check draft answers before importing. Only publishing
+            makes questions visible to students.
           </p>
           <nav>
+            {!standalone && (
+              <Link href="/instructor/library">Open full library</Link>
+            )}
             <Link href="/instructor/questions/import?library=1">
               MCQ importer
             </Link>
@@ -222,61 +478,95 @@ export function SheetLibrary({
               Essay importer
             </Link>
           </nav>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const form = e.currentTarget;
-              const body = new FormData(form);
-              void run("Saving PDF…", async () => {
-                const added = await request<Sheet>("/sheet-library", {
-                  method: "POST",
-                  body,
+          <details className="sheet-upload">
+            <summary>+ Save a PDF</summary>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const form = e.currentTarget;
+                const body = new FormData(form);
+                void run("Saving PDF…", async () => {
+                  const added = await request<Sheet>("/sheet-library", {
+                    method: "POST",
+                    body,
+                  });
+                  setSheets((prev) => [added, ...prev]);
+                  setQuery("");
+                  setFocusId("");
+                  setCourse(added.courseId);
+                  setKind("");
+                  form.reset();
+                  setMessage("Saved " + added.name);
                 });
-                setSheets((prev) => [added, ...prev]);
-                setQuery("");
-                setCourse(added.courseId);
-                setKind("");
-                form.reset();
-                setMessage("Saved " + added.name);
-              });
-            }}
-          >
-            <label>
-              Save under
-              <select name="courseId" required defaultValue="">
-                <option disabled value="">
-                  Choose course
-                </option>
-                {courses.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.courseName}
+              }}
+            >
+              <label>
+                Save under
+                <select name="courseId" required defaultValue="">
+                  <option disabled value="">
+                    Choose course
                   </option>
+                  {courses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.courseName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Sheet type
+                <select name="kind" defaultValue={standalone ? "MCQ" : mode}>
+                  {kinds.map((k) => (
+                    <option key={k}>{k}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                PDF · 50 MB max
+                <input
+                  type="file"
+                  name="file"
+                  accept="application/pdf,.pdf"
+                  required
+                />
+              </label>
+              <label>
+                <input type="checkbox" name="rights" value="yes" required /> I
+                have permission to store this PDF.
+              </label>
+              <button type="submit">Save PDF</button>
+            </form>
+          </details>
+          {focusId && (
+            <button type="button" onClick={() => setFocusId("")}>
+              Show all sheets
+            </button>
+          )}
+          {standalone && (
+            <nav className="sheet-folders" aria-label="Course folders">
+              <button
+                type="button"
+                aria-pressed={!course}
+                onClick={() => setCourse("")}
+              >
+                <FiFolder /> All courses
+              </button>
+              {courses
+                .filter((c) => sheets.some((s) => s.courseId === c.id))
+                .map((c) => (
+                  <button
+                    type="button"
+                    key={c.id}
+                    aria-pressed={course === c.id}
+                    onClick={() => setCourse(c.id)}
+                  >
+                    <FiFolder />
+                    {c.courseName} ·{" "}
+                    {sheets.filter((s) => s.courseId === c.id).length}
+                  </button>
                 ))}
-              </select>
-            </label>
-            <label>
-              Sheet type
-              <select name="kind" defaultValue={mode}>
-                {kinds.map((k) => (
-                  <option key={k}>{k}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              PDF · 50 MB max
-              <input
-                type="file"
-                name="file"
-                accept="application/pdf,.pdf"
-                required
-              />
-            </label>
-            <label>
-              <input type="checkbox" name="rights" value="yes" required /> I
-              have permission to store this PDF.
-            </label>
-            <button type="submit">Save PDF</button>
-          </form>
+            </nav>
+          )}
           <div className="sheet-filters">
             <input
               type="search"
@@ -344,7 +634,15 @@ export function SheetLibrary({
           )}
           <p>
             {filtered.length} sheets ·{" "}
-            {(sheets.reduce((sum, s) => sum + s.size, 0) / 1048576).toFixed(1)}{" "}
+            {(
+              sheets.reduce(
+                (sum, s) =>
+                  sum +
+                  s.size +
+                  (s.outputs ?? []).reduce((n, o) => n + o.size, 0),
+                0,
+              ) / 1048576
+            ).toFixed(1)}{" "}
             MB of 5 GB used
           </p>
           {!busy && !filtered.length && (
@@ -356,96 +654,130 @@ export function SheetLibrary({
           )}
           {filtered.map((s) => (
             <article key={s.id}>
-              <strong>
-                <FiFileText /> {s.name}
-              </strong>
-              <p>
-                {names.get(s.courseId) || "Archived course"} · {s.kind} ·{" "}
-                {new Date(s.created).toLocaleDateString()}
-              </p>
-              <button
-                type="button"
-                onClick={() =>
-                  void run("Selecting PDF…", () => retrieveSheet(s, true))
-                }
-              >
-                Use for {mode} review
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  void run("Extracting text…", async () => {
-                    setPreview(null);
-                    const result = await request<{
-                      text: string;
-                      pages: number;
-                      empty: number;
-                    }>("/sheet-library/" + s.id + "/text", {
-                      method: "POST",
-                      signal: AbortSignal.timeout(300000),
-                    });
-                    setPreview({ ...result, name: s.name });
-                    requestAnimationFrame(() =>
-                      document
-                        .querySelector<HTMLTextAreaElement>(
-                          ".sheet-preview textarea",
-                        )
-                        ?.focus(),
-                    );
-                  })
-                }
-              >
-                Extract text
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  void run("Downloading…", () => retrieveSheet(s, false))
-                }
-              >
-                Download PDF
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const name = window.prompt(
-                    "Sheet name",
-                    s.name.replace(/\.pdf$/i, ""),
-                  );
-                  if (name?.trim())
-                    void run("Renaming…", async () => {
-                      await request("/sheet-library/" + s.id, {
-                        method: "PATCH",
-                        body: { name },
-                      });
+              <details open={focusId === s.id || filtered.length === 1}>
+                <summary>
+                  <strong>
+                    <FiFileText /> {s.name}
+                  </strong>
+                  <p>
+                    {names.get(s.courseId) || "Archived course"} · {s.kind} ·{" "}
+                    {new Date(s.created).toLocaleDateString()} ·{" "}
+                    {s.outputs?.length || 0} saved copies
+                  </p>
+                </summary>
+                {standalone ? (
+                  <nav>
+                    <Link
+                      href={
+                        "/instructor/questions/import?library=1&source=" + s.id
+                      }
+                    >
+                      Review MCQs
+                    </Link>
+                    <Link
+                      href={
+                        "/instructor/questions/import-essay?library=1&source=" +
+                        s.id
+                      }
+                    >
+                      Review essays
+                    </Link>
+                  </nav>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void run("Selecting PDF…", () => retrieveSheet(s, true))
+                    }
+                  >
+                    Use for {mode} review
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    void run("Extracting text…", async () => {
                       setPreview(null);
+                      const result = await request<{
+                        text: string;
+                        pages: number;
+                        empty: number;
+                      }>("/sheet-library/" + s.id + "/text", {
+                        method: "POST",
+                        signal: AbortSignal.timeout(300000),
+                      });
                       await load();
-                    });
-                }}
-              >
-                Rename
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      "Delete " +
-                        s.name +
-                        " from your private library? Published questions will stay unchanged.",
-                    )
-                  )
-                    void run("Deleting…", async () => {
-                      await request("/sheet-library/" + s.id, {
-                        method: "DELETE",
+                      setMessage("TXT saved with " + s.name);
+                      setPreview({ ...result, name: s.name });
+                      requestAnimationFrame(() =>
+                        document
+                          .querySelector<HTMLTextAreaElement>(
+                            ".sheet-preview textarea",
+                          )
+                          ?.focus(),
+                      );
+                    })
+                  }
+                >
+                  Extract text
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void run("Downloading…", () => retrieveSheet(s, false))
+                  }
+                >
+                  Download PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const name = window.prompt(
+                      "Sheet name",
+                      s.name.replace(/\.pdf$/i, ""),
+                    );
+                    if (name?.trim())
+                      void run("Renaming…", async () => {
+                        await request("/sheet-library/" + s.id, {
+                          method: "PATCH",
+                          body: { name },
+                        });
+                        setPreview(null);
+                        await load();
                       });
-                      setPreview(null);
-                      setSheets((prev) => prev.filter((x) => x.id !== s.id));
-                    });
-                }}
-              >
-                Delete
-              </button>
+                  }}
+                >
+                  Rename
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        "Delete " +
+                          s.name +
+                          " and all its saved TXT and JSON copies? Published questions will stay unchanged.",
+                      )
+                    )
+                      void run("Deleting…", async () => {
+                        await request("/sheet-library/" + s.id, {
+                          method: "DELETE",
+                        });
+                        setPreview(null);
+                        setSheets((prev) => prev.filter((x) => x.id !== s.id));
+                      });
+                  }}
+                >
+                  Delete
+                </button>
+                <SheetFiles
+                  sheet={s}
+                  mode={mode}
+                  run={run}
+                  refresh={load}
+                  review={(file) => selectSource(s, file)}
+                />
+              </details>
             </article>
           ))}
         </fieldset>
