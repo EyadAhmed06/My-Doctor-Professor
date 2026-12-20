@@ -1,0 +1,76 @@
+/* Theme switch motion: a circular reveal from the toggle, plus a lively toggle. */
+
+/* The reveal itself is driven from app-theme.tsx; keep the default cross-fade off. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) { z-index: 2; }
+
+/* Colour transitions would fight the reveal, so pause them while it runs. */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .global-theme-toggle {
+    position: relative;
+    isolation: isolate;
+    transition: transform .18s ease, background-color .22s ease, border-color .22s ease, box-shadow .3s ease;
+  }
+  .global-theme-toggle:hover {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--p-violet, #8b5cf6) 16%, transparent),
+                0 0 18px color-mix(in srgb, var(--p-teal, #49d2c6) 30%, transparent);
+  }
+  .global-theme-toggle:active { transform: scale(.9); }
+
+  /* Ripple ring on every switch (re-keyed by data-theme-state). */
+  .global-theme-toggle::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border-radius: inherit;
+    pointer-events: none;
+    border: 2px solid var(--p-teal, #49d2c6);
+    opacity: 0;
+  }
+  html.theme-switching .global-theme-toggle::after { animation: mdp-theme-ring .7s ease-out; }
+
+  /* Icon-only: the new icon spins in with a little overshoot. */
+  .global-theme-toggle svg.theme-icon-in {
+    animation: mdp-theme-icon .6s cubic-bezier(.34, 1.56, .64, 1) both;
+  }
+  html[data-theme=dark] .global-theme-toggle svg.theme-icon-in { color: #ffd56b; }
+  html[data-theme=light] .global-theme-toggle svg.theme-icon-in { color: #7353df; }
+  .global-theme-toggle:hover svg.theme-icon-in { transform: rotate(22deg) scale(1.08); transition: transform .3s cubic-bezier(.34, 1.56, .64, 1); }
+
+  /* Switch style: the knob springs across, the active side's icon lights up. */
+  .global-theme-toggle span i {
+    transition: transform .5s cubic-bezier(.5, 1.7, .4, 1), background-color .3s ease, box-shadow .3s ease !important;
+    box-shadow: 0 0 8px color-mix(in srgb, var(--p-violet, #8b5cf6) 70%, transparent);
+  }
+  html[data-theme=light] .global-theme-toggle span i {
+    background: #f6b443;
+    box-shadow: 0 0 8px #f6b44399;
+  }
+  .global-theme-toggle .theme-sun,
+  .global-theme-toggle .theme-moon {
+    transition: transform .5s cubic-bezier(.34, 1.56, .64, 1), opacity .3s ease, color .3s ease;
+  }
+  html[data-theme=dark] .global-theme-toggle .theme-sun { opacity: .45; transform: rotate(-90deg) scale(.8); }
+  html[data-theme=dark] .global-theme-toggle .theme-moon { color: #b9a2ff; transform: rotate(-15deg) scale(1.1); }
+  html[data-theme=light] .global-theme-toggle .theme-moon { opacity: .45; transform: rotate(40deg) scale(.8); }
+  html[data-theme=light] .global-theme-toggle .theme-sun { color: #e8891d; transform: rotate(90deg) scale(1.1); }
+}
+
+@keyframes mdp-theme-icon {
+  0% { opacity: 0; transform: rotate(-120deg) scale(.3); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes mdp-theme-ring {
+  0% { opacity: .9; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.9); }
+}

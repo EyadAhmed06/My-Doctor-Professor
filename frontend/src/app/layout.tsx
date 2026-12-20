@@ -56,6 +56,7 @@ import "@/components/assessment-authoring-mobile-fix.css";
 
 import "@/components/readable-ui.css";
 import "@/components/public-and-study.css";
+import "@/components/theme-motion.css";
 
 export const metadata: Metadata = {
   title: BRAND_NAME,
