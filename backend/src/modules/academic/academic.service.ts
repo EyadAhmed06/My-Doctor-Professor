@@ -10,9 +10,13 @@ import { InjectRepository } from '@nestjs/typeorm';
 import {
   Brackets,
   DataSource,
+  In,
   QueryFailedError,
   Repository,
 } from 'typeorm';
+import { Bundle } from '../../common/entities/bundle.entity';
+import { BundleCourse } from '../../common/entities/bundle-course.entity';
+import { BundleInstructor } from '../../common/entities/bundle-instructor.entity';
 import { CourseInstructor } from '../../common/entities/course-instructor.entity';
 import { Course } from '../../common/entities/course.entity';
 import { Lecture } from '../../common/entities/lecture.entity';
@@ -136,21 +140,39 @@ export class AcademicService {
     await this.requireSemester(semesterId);
     return this.saveUnique(
       () => this.dataSource.transaction(async (manager) => {
+        const bundleIds = dto.bundle_ids ?? [];
+        if (bundleIds.length) {
+          // The directory includes read-only bundles. Lock the assignments until commit.
+          const eligible = actor.role === UserRole.SYSTEM_ADMIN
+            ? await manager.find(Bundle, {
+                where: { id: In(bundleIds) }, select: { id: true }, lock: { mode: 'pessimistic_read' },
+              })
+            : await manager.find(BundleInstructor, {
+                where: { instructorId: actor.userId, bundleId: In(bundleIds) },
+                lock: { mode: 'pessimistic_read' },
+              });
+          if (eligible.length !== bundleIds.length) {
+            throw new ForbiddenException('A selected bundle is no longer available to you. Refresh and select your bundles again.');
+          }
+        }
         const course = await manager.save(Course, manager.create(Course, {
-        semesterId,
-        courseCode: dto.course_code.trim().toUpperCase(),
-        courseName: dto.course_name.trim(),
-        slug: this.normalizeSlug(dto.slug),
-        description: dto.description?.trim() || null,
-        creditHours: dto.credit_hours ?? null,
-        displayOrder: dto.display_order ?? 1,
-        isActive: true,
-      }));
+          semesterId,
+          courseCode: dto.course_code.trim().toUpperCase(),
+          courseName: dto.course_name.trim(),
+          slug: this.normalizeSlug(dto.slug),
+          description: dto.description?.trim() || null,
+          creditHours: dto.credit_hours ?? null,
+          displayOrder: dto.display_order ?? 1,
+          isActive: true,
+        }));
         if (actor.role === UserRole.INSTRUCTOR) {
           await manager.save(CourseInstructor, manager.create(CourseInstructor, {
             courseId: course.id,
             instructorId: actor.userId,
           }));
+        }
+        if (bundleIds.length) {
+          await manager.insert(BundleCourse, bundleIds.map(bundleId => ({ bundleId, courseId: course.id })));
         }
         return course;
       }),
@@ -293,10 +315,16 @@ export class AcademicService {
     );
     await this.dataSource.query(`
       INSERT INTO bundle_weeks(bundle_id,week_id)
-      SELECT bundle_course.bundle_id,$1
+      SELECT bundle_course.bundle_id,w.id
       FROM bundle_courses bundle_course
+      JOIN weeks w ON w.course_id=bundle_course.course_id AND w.archived_at IS NULL
       JOIN bundles bundle ON bundle.id=bundle_course.bundle_id
       WHERE bundle_course.course_id=$2 AND bundle.status='PUBLISHED'
+        -- The first explicit week must not hide earlier weeks created while in draft.
+        AND (w.id=$1 OR (bundle_course.planned_week_count IS NULL AND NOT EXISTS (
+          SELECT 1 FROM bundle_weeks bw JOIN weeks prior ON prior.id=bw.week_id
+          WHERE bw.bundle_id=bundle_course.bundle_id AND prior.course_id=$2
+        )))
       ON CONFLICT(bundle_id,week_id) DO NOTHING
     `,[week.id,courseId]);
     await this.notifications.notifyWeekStudents(week.id,{

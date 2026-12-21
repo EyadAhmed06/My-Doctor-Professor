@@ -1,5 +1,7 @@
 import { Transform } from 'class-transformer';
 import {
+  ArrayUnique,
+  IsArray,
   IsBoolean,
   IsEnum,
   IsInt,
@@ -34,6 +36,9 @@ export class UpdateSemesterDto {
 }
 
 export class CreateCourseDto {
+  @IsOptional() @IsArray() @ArrayUnique() @IsUUID('all', { each: true })
+  bundle_ids?: string[];
+
   @IsString() @IsNotEmpty() @MaxLength(20)
   course_code: string;
 

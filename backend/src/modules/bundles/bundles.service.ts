@@ -236,10 +236,16 @@ export class BundlesService {
     }
     const bundlesList = await this.bundles.find({ order: { createdAt: 'DESC' } });
     const semesterMap = await this.resolveBundleSemesters(bundlesList.map((b) => b.id), bundlesList);
+    const assigned = actor.role === UserRole.SYSTEM_ADMIN ? null : new Set(
+      (await this.bundleInstructors.find({
+        where: { instructorId: actor.userId }, select: { bundleId: true },
+      })).map(link => link.bundleId),
+    );
     return bundlesList.map((bundle) => {
       const semesterNumber = semesterMap.get(bundle.id) ?? (bundle.academicYear ? (bundle.academicYear * 2) - 1 : 1);
       return {
         ...bundle,
+        can_add_course: assigned === null || assigned.has(bundle.id),
         semesterNumber,
         semester_number: semesterNumber,
       };

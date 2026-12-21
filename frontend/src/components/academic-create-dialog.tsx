@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import styles from "./course-bundles.module.css";
 import { Modal } from "./content-modal";
 import { useAuth } from "./auth-provider";
 import { useTeachingScope } from "./teaching-scope";
@@ -14,7 +15,13 @@ const fields = {
   topic: [{ name: "topic_name", label: "Topic name", type: "text", required: true }],
 } satisfies Record<AcademicCreation["kind"], Array<{ name: string; label: string; type: string; required?: boolean }>>;
 
-export function AcademicCreateDialog({ action, onClose, onCreated }: {
+type BundleChoice = { id: string; title: string; status: string; semesterNumber?: number; can_add_course?: boolean };
+
+export function AcademicCreateDialog({ action, onClose, onCreated, bundles, bundleLoading, bundleError, retryBundles }: {
+  bundles: BundleChoice[];
+  bundleLoading: boolean;
+  bundleError: string;
+  retryBundles: () => void;
   action: AcademicCreation | null; onClose: () => void;
   onCreated: (kind: AcademicCreation["kind"], id: string) => void;
 }) {
@@ -22,8 +29,12 @@ export function AcademicCreateDialog({ action, onClose, onCreated }: {
   const { semesters } = useTeachingScope();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
   if (!action) return null;
   const current = action;
+  const choices = bundles.filter(bundle => bundle.can_add_course && bundle.status !== "ARCHIVED");
+  const matches = choices.filter(bundle => bundle.title.toLowerCase().includes(search.trim().toLowerCase()));
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -31,7 +42,8 @@ export function AcademicCreateDialog({ action, onClose, onCreated }: {
     setBusy(true);
     setError("");
     const data = new FormData(event.currentTarget);
-    const body: Record<string, string | number> = {};
+    const body: Record<string, string | number | string[]> = {};
+    if (current.kind === "course" && selected.length) body.bundle_ids = selected;
     for (const field of fields[current.kind]) {
       const value = String(data.get(field.name) || "").trim();
       if (value) body[field.name] = field.type === "number" ? Number(value) : value;
@@ -62,6 +74,24 @@ export function AcademicCreateDialog({ action, onClose, onCreated }: {
       </select></label>}
       {fields[action.kind].map(field => <label key={field.name}>{field.label}<input name={field.name} type={field.type} required={"required" in field && field.required} min={field.type === "number" ? 1 : undefined} defaultValue={field.name.endsWith("_number") ? action.number : undefined} pattern={field.name === "slug" ? "[a-z0-9]+(-[a-z0-9]+)*" : undefined} placeholder={field.name === "slug" ? "e.g. clinical-anatomy" : undefined} /></label>)}
       <label>Description<textarea name="description" rows={3} /></label>
+      {action.kind === "course" && <fieldset className={styles.picker} disabled={busy}>
+        <legend>Add to bundles {selected.length ? `(${selected.length} selected)` : "(optional)"}</legend>
+        {bundleLoading ? <p role="status">Loading bundles…</p> : bundleError ?
+          <p role="alert">Couldn’t load bundles. <button type="button" onClick={retryBundles}>Try again</button></p>
+          : !choices.length ? <p>No editable bundles yet. You can link this course later from Bundles.</p> : <>
+            <p>Edit this course once. Every selected bundle will show the changes.</p>
+            {choices.length > 5 && <input type="search" aria-label="Find a bundle" placeholder="Find a bundle" value={search}
+              onChange={event => setSearch(event.target.value)} onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }} />}
+            <div className={styles.list}>
+              {matches.map(bundle => <label className={styles.option} key={bundle.id}>
+                <input type="checkbox" checked={selected.includes(bundle.id)}
+                  onChange={event => setSelected(event.target.checked ? [...selected, bundle.id] : selected.filter(id => id !== bundle.id))} />
+                <span>{bundle.title}<small>{bundle.semesterNumber && `Semester ${bundle.semesterNumber} · `}{bundle.status === "PUBLISHED" ? "Published" : "Draft"}</small></span>
+              </label>)}
+              {!matches.length && <p>No matching bundles. Try another name.</p>}
+            </div>
+          </>}
+      </fieldset>}
       {error && <p role="alert" className="form-error">{error}</p>}
       <footer><button type="button" className="pp-button secondary" disabled={busy} onClick={onClose}>Cancel</button><button className="pp-button" disabled={busy}>{busy ? "Saving…" : `Create ${action.kind}`}</button></footer>
     </form>

@@ -746,3 +746,29 @@ test('eight semesters remain selectable on a narrow phone without overlapping la
   await expect(semester).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
+
+test('new course keeps bundle choices across searches and submits them together', async ({page}) => {
+  await installApi(page, 'INSTRUCTOR', 'light');
+  await page.route('**/bundles/managed', route => route.fulfill({json: [
+    ...Array.from({length: 6}, (_, i) => ({id: 'b'+i, title: 'Bundle '+i, semesterNumber: 1, status: 'DRAFT', can_add_course: true})),
+    {id: 'other', title: 'Read only', status: 'PUBLISHED', can_add_course: false},
+  ]}));
+  await page.route('**/academic/semesters/semester-1/courses', route => route.fulfill({json: {id: 'course-1'}}));
+  await page.goto('/instructor/courses?teaching_context=1');
+  await page.getByRole('button', {name:'New course', exact:true}).click();
+  const dialog = page.getByRole('dialog', {name:'New course'});
+  await dialog.getByRole('combobox', {name:'Semester', exact:true}).selectOption('semester-1');
+  await dialog.getByLabel('Course name').fill('Anatomy');
+  await dialog.getByLabel('Course code').fill('ANA');
+  await dialog.getByLabel('URL name').fill('anatomy');
+  await expect(dialog.getByRole('checkbox')).toHaveCount(6);
+  await dialog.getByRole('checkbox', {name:/Bundle 0/}).check();
+  await dialog.getByRole('searchbox').fill('Bundle 5');
+  await dialog.getByRole('checkbox').check();
+  await expect(dialog.getByText('Add to bundles (2 selected)')).toBeVisible();
+  expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  const creation = page.waitForRequest('**/academic/semesters/semester-1/courses');
+  await dialog.getByRole('button', {name:'Create course'}).click();
+  expect((await creation).postDataJSON()).toMatchObject({course_name:'Anatomy', bundle_ids:['b0','b5']});
+  await expect(dialog).toHaveCount(0);
+});

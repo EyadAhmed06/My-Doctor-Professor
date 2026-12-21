@@ -1,0 +1,42 @@
+.picker {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 1rem;
+}
+.picker legend { font-weight: 700; padding: 0; }
+.picker p { margin: .35rem 0 .65rem; line-height: 1.45; }
+.list {
+  margin-top: .5rem;
+  max-height: 13rem;
+  overflow: auto;
+  border: 1px solid var(--p-line);
+  border-radius: .75rem;
+}
+.picker .list .option {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  padding: .65rem .85rem;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 500;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.option + .option { border-top: 1px solid var(--p-line); }
+.option small { display: block; font-size: .9rem; margin-top: .15rem; }
+.picker .option input[type="checkbox"] {
+  appearance: auto;
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--p-accent);
+}
+.option:has(:checked), .option:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+.option:focus-within { outline: 2px solid currentColor; outline-offset: -3px; }
+.list p { padding: .5rem; }
