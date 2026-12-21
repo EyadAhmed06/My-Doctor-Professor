@@ -150,6 +150,45 @@ describe('Backend integration', () => {
     expect(deleted).toHaveLength(0);
   });
 
+  it('links one course atomically and keeps both bundles current through publication', async () => {
+    const api = request(app.getHttpServer());
+    const login = await api.post('/api/v1/auth/login')
+      .send({ email: bootstrappedInstructorEmail, password: 'StrongPassword123' }).expect(200);
+    const auth = { Authorization: `Bearer ${login.body.access_token}` };
+    const suffix = Date.now().toString();
+    const [term] = await dataSource.query(
+      'INSERT INTO semesters(semester_number) VALUES (1) ON CONFLICT(semester_number) DO UPDATE SET semester_number=1 RETURNING id',
+    ) as {id:string}[];
+    const ids: string[] = [];
+    for (const name of ['first', 'second']) {
+      const bundle = await api.post('/api/v1/bundles').set(auth)
+        .send({title: name, slug: `${name}-${suffix}`, semester: 1, is_free: true}).expect(201);
+      ids.push(bundle.body.id as string);
+    }
+    const directory = await api.get('/api/v1/bundles/managed').set(auth).expect(200);
+    for (const id of ids) expect(directory.body).toContainEqual(expect.objectContaining({id, can_add_course:true}));
+    const path = `/api/v1/academic/semesters/${term.id}/courses`;
+    const course = { course_name:'Anatomy', course_code:`A${suffix}`, slug:`anatomy-${suffix}` };
+    await api.post(path).set(auth).send({...course,bundle_ids:[ids[0],ids[0]]}).expect(400);
+    await api.post(path).set(auth).send({...course,bundle_ids:[ids[0],randomUUID()]}).expect(403);
+    const created = await api.post(path).set(auth).send({...course,bundle_ids:ids}).expect(201);
+    const coursePath = `/api/v1/academic/courses/${created.body.id}`;
+    await api.put(coursePath).set(auth).send({course_name:'Updated anatomy'}).expect(200);
+    await api.post(coursePath+'/weeks').set(auth).send({week_number:1}).expect(201);
+    await api.put(`/api/v1/bundles/${ids[0]}/status`).set(auth).send({status:'PUBLISHED'}).expect(200);
+    await api.post(coursePath+'/weeks').set(auth).send({week_number:2}).expect(201);
+    for (const id of ids) {
+      const view = await api.get(`/api/v1/bundles/${id}/management`).set(auth).expect(200);
+      const linked = view.body.courses.find((item:{id:string}) => item.id === created.body.id);
+      expect(linked).toMatchObject({courseName:'Updated anatomy',linked:true});
+      expect(linked.weeks).toHaveLength(2);
+    }
+    const links = await dataSource.query('SELECT week_id FROM bundle_weeks WHERE bundle_id=$1',[ids[0]]);
+    expect(links).toHaveLength(2);
+    for (const id of ids) await api.delete(`/api/v1/bundles/${id}`).set(auth).expect(204);
+    await api.post(path).set(auth).send({...course,course_code:`B${suffix}`,slug:`other-${suffix}`}).expect(201);
+  });
+
   it('serializes duplicate student signup', async () => {
     const suffix = Date.now().toString();
     const body = {

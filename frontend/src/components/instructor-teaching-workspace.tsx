@@ -25,7 +25,7 @@ import {
   type TeachingCourse, type TeachingLecture, type TeachingScope, type TeachingWeek,
 } from "./teaching-scope";
 
-type Bundle = { id: string; title: string; slug?: string; description?: string | null; status: string; semesterNumber?: number; semester_number?: number };
+type Bundle = { can_add_course?: boolean; id: string; title: string; slug?: string; description?: string | null; status: string; semesterNumber?: number; semester_number?: number };
 type BundleContent = { courses: TeachingCourse[]; past_exams?: Array<{ id: string; title: string }> };
 type WorkspaceView = "explore" | "index";
 
@@ -246,7 +246,7 @@ export function InstructorTeachingWorkspace({ bundlesMode = false }: { bundlesMo
         </div></div>}
       {!visibleWeeks.length && <EmptyState title={needle ? "No matching curriculum" : "No weeks yet"} description={needle ? "Try a lecture or topic name, or clear your search." : "Add a week to organize this course."} />}
     </> : !error && <EmptyState title="Course unavailable" description="Clear the teaching context or try refreshing." />}
-    <AcademicCreateDialog key={action ? action.kind + (action.parentId || "") : "closed"} action={action} onClose={() => setAction(null)} onCreated={afterCreated} />
+    <AcademicCreateDialog key={action ? action.kind + (action.parentId || "") : "closed"} action={action} bundles={bundles} bundleLoading={bundleLoading} bundleError={bundleError} retryBundles={loadBundles} onClose={() => setAction(null)} onCreated={afterCreated} />
   </main></ProductShell>;
 }
 
