@@ -40,12 +40,12 @@ html.theme-switching *::after {
   html.theme-switching .global-theme-toggle::after { animation: mdp-theme-ring .7s ease-out; }
 
   /* Icon-only: the new icon spins in with a little overshoot. */
-  .global-theme-toggle svg.theme-icon-in {
+  .global-theme-toggle .theme-icon-in {
     animation: mdp-theme-icon .6s cubic-bezier(.34, 1.56, .64, 1) both;
   }
-  html[data-theme=dark] .global-theme-toggle svg.theme-icon-in { color: #ffd56b; }
-  html[data-theme=light] .global-theme-toggle svg.theme-icon-in { color: #7353df; }
-  .global-theme-toggle:hover svg.theme-icon-in { transform: rotate(22deg) scale(1.08); transition: transform .3s cubic-bezier(.34, 1.56, .64, 1); }
+  html[data-theme=dark] .global-theme-toggle .theme-icon-in { color: #ffd56b; }
+  html[data-theme=light] .global-theme-toggle .theme-icon-in { color: #7353df; }
+  .global-theme-toggle:hover .theme-icon-in { transform: rotate(22deg) scale(1.08); transition: transform .3s cubic-bezier(.34, 1.56, .64, 1); }
 
   /* Switch style: the knob springs across, the active side's icon lights up. */
   .global-theme-toggle span i {
@@ -66,39 +66,46 @@ html.theme-switching *::after {
   html[data-theme=light] .global-theme-toggle .theme-sun { color: #e8891d; transform: rotate(90deg) scale(1.1); }
 }
 
-/* Resting sun and moon: slow, small movement with a faint halo. */
-.global-theme-toggle .theme-orb { overflow: visible; }
-.theme-orb * { transform-box: view-box; transform-origin: 12px 12px; }
-.theme-halo { opacity: .45; }
-.theme-star { opacity: .7; }
+/* Resting sun and moon: slow, small movement with a faint halo. Only transform
+   and opacity of whole elements move, so nothing repaints while they rest. */
+.global-theme-toggle .theme-orb {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+}
+.global-theme-toggle .theme-orb > * { grid-area: 1 / 1; }
+.global-theme-toggle .theme-halo {
+  position: absolute;
+  inset: -42%;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, currentColor, transparent);
+  opacity: .22;
+  pointer-events: none;
+}
+.global-theme-toggle .theme-stars { opacity: .7; }
 
 @media (prefers-reduced-motion: no-preference) {
-  html:not([data-reduced-motion=true]) {
+  html:not([data-reduced-motion=true]) .global-theme-toggle {
     .theme-halo { animation: mdp-halo 4.5s ease-in-out infinite; }
-    .theme-sun-rays { animation: mdp-sun-turn 26s linear infinite; }
-    .theme-sun-core { animation: mdp-sun-breathe 4.5s ease-in-out infinite; }
+    .theme-sun-body { animation: mdp-sun-turn 26s linear infinite; }
     .theme-moon-body { animation: mdp-moon-sway 7s ease-in-out infinite; }
-    .theme-star { transform-box: fill-box; transform-origin: center; animation: mdp-star 3.6s ease-in-out infinite; }
-    .theme-star.late { animation-delay: -1.7s; }
+    .theme-stars { animation: mdp-star 3.6s ease-in-out infinite; }
   }
+  html.theme-switching .theme-orb > * { animation-play-state: paused !important; }
 }
 
 @keyframes mdp-halo {
-  0%, 100% { opacity: .3; transform: scale(.88); }
-  50% { opacity: .75; transform: scale(1.08); }
+  0%, 100% { opacity: .1; transform: scale(.88); }
+  50% { opacity: .34; transform: scale(1.08); }
 }
 @keyframes mdp-sun-turn { to { transform: rotate(360deg); } }
-@keyframes mdp-sun-breathe {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.09); }
-}
 @keyframes mdp-moon-sway {
-  0%, 100% { transform: rotate(-8deg) translateY(.5px); }
-  50% { transform: rotate(9deg) translateY(-.7px); }
+  0%, 100% { transform: rotate(-8deg) translateY(2%); }
+  50% { transform: rotate(9deg) translateY(-3%); }
 }
 @keyframes mdp-star {
-  0%, 100% { opacity: .25; transform: scale(.7); }
-  50% { opacity: .95; transform: scale(1.1); }
+  0%, 100% { opacity: .25; }
+  50% { opacity: .95; }
 }
 
 @keyframes mdp-theme-icon {

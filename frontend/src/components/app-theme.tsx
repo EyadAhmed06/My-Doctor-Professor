@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 export type Theme = "light" | "dark";
@@ -110,32 +110,31 @@ export function useAppTheme() {
   return value;
 }
 
-function Halo({ id }: { id: string }) {
-  return <>
-    <defs><radialGradient id={id}><stop offset="0" stopColor="currentColor" stopOpacity=".5" /><stop offset=".45" stopColor="currentColor" stopOpacity=".2" /><stop offset="1" stopColor="currentColor" stopOpacity="0" /></radialGradient></defs>
-    <circle className="theme-halo" cx="12" cy="12" r="17" fill={`url(#${id})`} stroke="none" />
-  </>;
-}
+const orbProps = { viewBox: "0 0 24 24", width: "1em", height: "1em", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
-const orbProps = { viewBox: "0 0 24 24", width: "1em", height: "1em", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const;
-
+// Every moving part is its own element, so the browser can move it on the
+// compositor. Animating shapes inside one SVG repaints every frame in Safari.
 function SunIcon({ className = "" }: { className?: string }) {
-  const id = useId();
-  return <svg {...orbProps} className={`theme-orb ${className}`}>
-    <Halo id={id} />
-    <circle className="theme-sun-core" cx="12" cy="12" r="4.6" fill="currentColor" fillOpacity=".22" />
-    <path className="theme-sun-rays" d="M12 1.5v2M12 20.5v2M1.5 12h2M20.5 12h2M4.6 4.6 6 6M18 18l1.4 1.4M4.6 19.4 6 18M18 6l1.4-1.4" />
-  </svg>;
+  return <b aria-hidden="true" className={`theme-orb ${className}`}>
+    <i className="theme-halo" />
+    <svg {...orbProps} className="theme-sun-body">
+      <circle cx="12" cy="12" r="4.6" fill="currentColor" fillOpacity=".22" />
+      <path d="M12 1.5v2M12 20.5v2M1.5 12h2M20.5 12h2M4.6 4.6 6 6M18 18l1.4 1.4M4.6 19.4 6 18M18 6l1.4-1.4" />
+    </svg>
+  </b>;
 }
 
 function MoonIcon({ className = "" }: { className?: string }) {
-  const id = useId();
-  return <svg {...orbProps} className={`theme-orb ${className}`}>
-    <Halo id={id} />
-    <path className="theme-moon-body" d="M20.5 13.2A8.6 8.6 0 1 1 10.8 3.5a6.7 6.7 0 0 0 9.7 9.7z" fill="currentColor" fillOpacity=".16" />
-    <circle className="theme-star" cx="17.6" cy="5.4" r="1" fill="currentColor" stroke="none" />
-    <circle className="theme-star late" cx="21" cy="8.8" r=".7" fill="currentColor" stroke="none" />
-  </svg>;
+  return <b aria-hidden="true" className={`theme-orb ${className}`}>
+    <i className="theme-halo" />
+    <svg {...orbProps} className="theme-moon-body">
+      <path d="M20.5 13.2A8.6 8.6 0 1 1 10.8 3.5a6.7 6.7 0 0 0 9.7 9.7z" fill="currentColor" fillOpacity=".16" />
+    </svg>
+    <svg {...orbProps} className="theme-stars">
+      <circle cx="17.6" cy="5.4" r="1" fill="currentColor" stroke="none" />
+      <circle cx="21" cy="8.8" r=".7" fill="currentColor" stroke="none" />
+    </svg>
+  </b>;
 }
 
 export function ThemeToggle({ compact = false, iconOnly = false }: { compact?: boolean; iconOnly?: boolean }) {
