@@ -1,4 +1,4 @@
-/* Theme switch motion: a circular reveal from the toggle, plus a lively toggle. */
+/* Theme switch motion: a circular reveal from the toggle, plus a living sun and moon. */
 
 /* The reveal itself is driven from app-theme.tsx; keep the default cross-fade off. */
 ::view-transition-old(root),
@@ -64,6 +64,41 @@ html.theme-switching *::after {
   html[data-theme=dark] .global-theme-toggle .theme-moon { color: #b9a2ff; transform: rotate(-15deg) scale(1.1); }
   html[data-theme=light] .global-theme-toggle .theme-moon { opacity: .45; transform: rotate(40deg) scale(.8); }
   html[data-theme=light] .global-theme-toggle .theme-sun { color: #e8891d; transform: rotate(90deg) scale(1.1); }
+}
+
+/* Resting sun and moon: slow, small movement with a faint halo. */
+.global-theme-toggle .theme-orb { overflow: visible; }
+.theme-orb * { transform-box: view-box; transform-origin: 12px 12px; }
+.theme-halo { opacity: .45; }
+.theme-star { opacity: .7; }
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduced-motion=true]) {
+    .theme-halo { animation: mdp-halo 4.5s ease-in-out infinite; }
+    .theme-sun-rays { animation: mdp-sun-turn 26s linear infinite; }
+    .theme-sun-core { animation: mdp-sun-breathe 4.5s ease-in-out infinite; }
+    .theme-moon-body { animation: mdp-moon-sway 7s ease-in-out infinite; }
+    .theme-star { transform-box: fill-box; transform-origin: center; animation: mdp-star 3.6s ease-in-out infinite; }
+    .theme-star.late { animation-delay: -1.7s; }
+  }
+}
+
+@keyframes mdp-halo {
+  0%, 100% { opacity: .3; transform: scale(.88); }
+  50% { opacity: .75; transform: scale(1.08); }
+}
+@keyframes mdp-sun-turn { to { transform: rotate(360deg); } }
+@keyframes mdp-sun-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.09); }
+}
+@keyframes mdp-moon-sway {
+  0%, 100% { transform: rotate(-8deg) translateY(.5px); }
+  50% { transform: rotate(9deg) translateY(-.7px); }
+}
+@keyframes mdp-star {
+  0%, 100% { opacity: .25; transform: scale(.7); }
+  50% { opacity: .95; transform: scale(1.1); }
 }
 
 @keyframes mdp-theme-icon {

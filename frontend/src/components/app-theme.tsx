@@ -1,8 +1,7 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { FiMoon, FiSun } from "react-icons/fi";
 
 export type Theme = "light" | "dark";
 export type ThemePreference = Theme | "system";
@@ -29,28 +28,41 @@ function initialTheme(): Theme {
   return "dark";
 }
 
+function resolveTheme(preference: ThemePreference): Theme {
+  if (preference !== "system") return preference;
+  return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
 export function AppThemeProvider({ children }: { children: React.ReactNode }) {
   const [preference, setPreference] = useState<ThemePreference>(initialPreference);
   const [theme, setResolvedTheme] = useState<Theme>(initialTheme);
+  // Until the saved preference is read, nothing may write to the page or to
+  // storage: doing so would overwrite the visitor's choice with the defaults.
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     const saved = localStorage.getItem("mdp-theme");
-    setPreference(saved === "dark" || saved === "light" || saved === "system" ? saved : initialPreference());
+    const next = saved === "dark" || saved === "light" || saved === "system" ? saved : initialPreference();
+    setPreference(next);
+    setResolvedTheme(resolveTheme(next));
+    setReady(true);
   }, []);
 
   useEffect(() => {
+    if (!ready) return;
     const media = matchMedia("(prefers-color-scheme: dark)");
-    const apply = () => setResolvedTheme(preference === "system" ? (media.matches ? "dark" : "light") : preference);
+    const apply = () => setResolvedTheme(resolveTheme(preference));
     apply();
     media.addEventListener("change", apply);
     return () => media.removeEventListener("change", apply);
-  }, [preference]);
+  }, [preference, ready]);
 
   useEffect(() => {
+    if (!ready) return;
     document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.themePreference = preference;
     localStorage.setItem("mdp-theme", preference);
-  }, [preference, theme]);
+  }, [preference, ready, theme]);
 
   const switching = useRef(false);
 
@@ -82,8 +94,7 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
   };
 
   const setTheme = (value: ThemePreference) => {
-    const next: Theme = value === "system" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : value;
-    switchTo(value, next);
+    switchTo(value, resolveTheme(value));
   };
   const toggleTheme = (origin?: { x: number; y: number }) => {
     const next: Theme = theme === "dark" ? "light" : "dark";
@@ -99,6 +110,34 @@ export function useAppTheme() {
   return value;
 }
 
+function Halo({ id }: { id: string }) {
+  return <>
+    <defs><radialGradient id={id}><stop offset="0" stopColor="currentColor" stopOpacity=".5" /><stop offset=".45" stopColor="currentColor" stopOpacity=".2" /><stop offset="1" stopColor="currentColor" stopOpacity="0" /></radialGradient></defs>
+    <circle className="theme-halo" cx="12" cy="12" r="17" fill={`url(#${id})`} stroke="none" />
+  </>;
+}
+
+const orbProps = { viewBox: "0 0 24 24", width: "1em", height: "1em", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const;
+
+function SunIcon({ className = "" }: { className?: string }) {
+  const id = useId();
+  return <svg {...orbProps} className={`theme-orb ${className}`}>
+    <Halo id={id} />
+    <circle className="theme-sun-core" cx="12" cy="12" r="4.6" fill="currentColor" fillOpacity=".22" />
+    <path className="theme-sun-rays" d="M12 1.5v2M12 20.5v2M1.5 12h2M20.5 12h2M4.6 4.6 6 6M18 18l1.4 1.4M4.6 19.4 6 18M18 6l1.4-1.4" />
+  </svg>;
+}
+
+function MoonIcon({ className = "" }: { className?: string }) {
+  const id = useId();
+  return <svg {...orbProps} className={`theme-orb ${className}`}>
+    <Halo id={id} />
+    <path className="theme-moon-body" d="M20.5 13.2A8.6 8.6 0 1 1 10.8 3.5a6.7 6.7 0 0 0 9.7 9.7z" fill="currentColor" fillOpacity=".16" />
+    <circle className="theme-star" cx="17.6" cy="5.4" r="1" fill="currentColor" stroke="none" />
+    <circle className="theme-star late" cx="21" cy="8.8" r=".7" fill="currentColor" stroke="none" />
+  </svg>;
+}
+
 export function ThemeToggle({ compact = false, iconOnly = false }: { compact?: boolean; iconOnly?: boolean }) {
   const { theme, toggleTheme } = useAppTheme();
   const onClick = (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -106,6 +145,6 @@ export function ThemeToggle({ compact = false, iconOnly = false }: { compact?: b
     toggleTheme({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
   };
   return <button type="button" data-theme-state={theme} className={`global-theme-toggle ${compact ? "compact" : ""} ${iconOnly ? "icon-only" : ""}`} onClick={onClick} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} title={`Use ${theme === "dark" ? "light" : "dark"} theme`}>
-    {iconOnly ? (theme === "dark" ? <FiSun key="sun" className="theme-icon-in" /> : <FiMoon key="moon" className="theme-icon-in" />) : <><FiSun className="theme-sun" /><span><i /></span><FiMoon className="theme-moon" /></>}
+    {iconOnly ? (theme === "dark" ? <SunIcon key="sun" className="theme-icon-in" /> : <MoonIcon key="moon" className="theme-icon-in" />) : <><SunIcon className="theme-sun" /><span><i /></span><MoonIcon className="theme-moon" /></>}
   </button>;
 }
