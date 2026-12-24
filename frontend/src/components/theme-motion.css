@@ -66,8 +66,7 @@ html.theme-switching *::after {
   html[data-theme=light] .global-theme-toggle .theme-sun { color: #e8891d; transform: rotate(90deg) scale(1.1); }
 }
 
-/* Resting sun and moon: slow, small movement with a faint halo. Only transform
-   and opacity of whole elements move, so nothing repaints while they rest. */
+/* Resting sun and moon: slow, small movement with a faint halo. */
 .global-theme-toggle .theme-orb {
   position: relative;
   display: inline-grid;
@@ -84,29 +83,8 @@ html.theme-switching *::after {
 }
 .global-theme-toggle .theme-stars { opacity: .7; }
 
-@media (prefers-reduced-motion: no-preference) {
-  html:not([data-reduced-motion=true]) .global-theme-toggle {
-    .theme-halo { animation: mdp-halo 4.5s ease-in-out infinite; }
-    .theme-sun-body { animation: mdp-sun-turn 26s linear infinite; }
-    .theme-moon-body { animation: mdp-moon-sway 7s ease-in-out infinite; }
-    .theme-stars { animation: mdp-star 3.6s ease-in-out infinite; }
-  }
-  html.theme-switching .theme-orb > * { animation-play-state: paused !important; }
-}
-
-@keyframes mdp-halo {
-  0%, 100% { opacity: .1; transform: scale(.88); }
-  50% { opacity: .34; transform: scale(1.08); }
-}
-@keyframes mdp-sun-turn { to { transform: rotate(360deg); } }
-@keyframes mdp-moon-sway {
-  0%, 100% { transform: rotate(-8deg) translateY(2%); }
-  50% { transform: rotate(9deg) translateY(-3%); }
-}
-@keyframes mdp-star {
-  0%, 100% { opacity: .25; }
-  50% { opacity: .95; }
-}
+/* The movement itself is stepped by useRestingMotion in app-theme.tsx. */
+.global-theme-toggle .theme-orb > * { animation: none; transition: none; }
 
 @keyframes mdp-theme-icon {
   0% { opacity: 0; transform: rotate(-120deg) scale(.3); }

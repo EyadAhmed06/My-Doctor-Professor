@@ -112,8 +112,38 @@ export function useAppTheme() {
 
 const orbProps = { viewBox: "0 0 24 24", width: "1em", height: "1em", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
-// Every moving part is its own element, so the browser can move it on the
-// compositor. Animating shapes inside one SVG repaints every frame in Safari.
+const TICK = 125;
+const wave = (time: number, period: number) => Math.sin((time / period) * Math.PI * 2);
+
+/**
+ * Moves the resting sun or moon in tiny steps, eight times a second. At icon
+ * size each step is under a quarter of a pixel, so it looks continuous, while
+ * an endless CSS animation made Safari redraw the page on every frame.
+ */
+function useRestingMotion(button: React.RefObject<HTMLButtonElement | null>) {
+  useEffect(() => {
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const move = () => {
+      const root = document.documentElement;
+      const element = button.current;
+      if (!element || document.hidden || root.classList.contains("theme-switching") || !element.offsetParent) return;
+      const still = reduced.matches || root.dataset.reducedMotion === "true";
+      const time = performance.now();
+      const set = (selector: string, style: { transform?: string; opacity?: string }) =>
+        element.querySelectorAll<HTMLElement | SVGElement>(selector).forEach((part) => {
+          if (still) part.removeAttribute("style"); else Object.assign(part.style, style);
+        });
+      const glow = wave(time, 4500);
+      set(".theme-halo", { opacity: (.22 + glow * .12).toFixed(3), transform: `scale(${(.98 + glow * .1).toFixed(3)})` });
+      set(".theme-sun-body", { transform: `rotate(${((time / 26000) * 360 % 360).toFixed(2)}deg)` });
+      set(".theme-moon-body", { transform: `rotate(${(wave(time, 7000) * 8.5).toFixed(2)}deg)` });
+      set(".theme-stars", { opacity: (.6 + wave(time, 3600) * .35).toFixed(3) });
+    };
+    const timer = setInterval(move, TICK);
+    return () => clearInterval(timer);
+  }, [button]);
+}
+
 function SunIcon({ className = "" }: { className?: string }) {
   return <b aria-hidden="true" className={`theme-orb ${className}`}>
     <i className="theme-halo" />
@@ -139,11 +169,13 @@ function MoonIcon({ className = "" }: { className?: string }) {
 
 export function ThemeToggle({ compact = false, iconOnly = false }: { compact?: boolean; iconOnly?: boolean }) {
   const { theme, toggleTheme } = useAppTheme();
+  const button = useRef<HTMLButtonElement>(null);
+  useRestingMotion(button);
   const onClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     toggleTheme({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
   };
-  return <button type="button" data-theme-state={theme} className={`global-theme-toggle ${compact ? "compact" : ""} ${iconOnly ? "icon-only" : ""}`} onClick={onClick} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} title={`Use ${theme === "dark" ? "light" : "dark"} theme`}>
+  return <button ref={button} type="button" data-theme-state={theme} className={`global-theme-toggle ${compact ? "compact" : ""} ${iconOnly ? "icon-only" : ""}`} onClick={onClick} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} title={`Use ${theme === "dark" ? "light" : "dark"} theme`}>
     {iconOnly ? (theme === "dark" ? <SunIcon key="sun" className="theme-icon-in" /> : <MoonIcon key="moon" className="theme-icon-in" />) : <><SunIcon className="theme-sun" /><span><i /></span><MoonIcon className="theme-moon" /></>}
   </button>;
 }
