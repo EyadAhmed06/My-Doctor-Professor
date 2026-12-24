@@ -1,3 +1,5 @@
+> **Historical document.** It does not describe the current project. See [AI handoff](AI_HANDOFF.md) for current status.
+
 # Full Backend Audit and Release Gate
 
 **Audit date:** 2026-07-29  

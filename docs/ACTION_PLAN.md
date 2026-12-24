@@ -1,3 +1,5 @@
+> **Historical document.** It does not describe the current project. See [AI handoff](AI_HANDOFF.md) for current status.
+
 # COMPREHENSIVE ACTION PLAN & SUMMARY
 
 **Project:** My Doctor Professor - Medical Learning Platform  
