@@ -2,19 +2,33 @@
    answer feedback, the result ring and the study flame. Every animation runs a
    limited number of times, so nothing keeps repainting while someone reads. */
 
-/* Sample question */
+/* Sample question. It sits on a dark stage in both themes, so it uses the dark
+   theme's own colours whatever the page around it is wearing. */
 .live-question {
-  --right: #1f9d72;
-  --wrong: #d2553f;
-  display: grid;
-  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
-  gap: clamp(28px, 5vw, 72px);
-  align-items: center;
+  --right: #49d2a0;
+  --wrong: #ff8f78;
+  --stage-light: #49d2c6;
 }
-html[data-theme=dark] .live-question { --right: #49d2a0; --wrong: #ff8f78; }
-.public-home .live-question-copy h2 { margin: 12px 0 16px; font-size: clamp(30px, 3.4vw, 50px); line-height: 1.12; text-wrap: balance; }
-.live-question-copy > p { max-width: 44ch; color: var(--pub-muted); }
-.live-question-copy ol { display: flex; flex-wrap: wrap; gap: 10px; margin: 26px 0 0; padding: 0; list-style: none; }
+html[data-theme] .public-home .live-question {
+  --pub-panel: #111a35;
+  --pub-line: #2b3658;
+  --pub-text: #f7f7fb;
+  --pub-muted: #a9b3cf;
+  --pub-teal: var(--stage-light);
+  position: relative;
+  max-width: none;
+  width: auto;
+  margin-inline: 0;
+  padding: clamp(44px, 6vw, 84px) max(20px, calc((100% - 1240px) / 2), 4vw);
+  background: radial-gradient(90% 70% at 50% 108%, rgb(73 210 198 / .1), transparent 70%), #0a1026;
+  color: var(--pub-text);
+}
+.live-question-copy { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 32px; align-items: end; margin-bottom: clamp(24px, 3vw, 40px); }
+.live-question-copy > :is(.section-kicker, h2) { grid-column: 1 / -1; }
+html[data-theme] .public-home .live-question .section-kicker { color: var(--stage-light) !important; }
+html[data-theme] .public-home .live-question-copy h2 { margin: 8px 0 6px; font-size: clamp(30px, 4vw, 54px); line-height: 1.1; color: var(--pub-text) !important; text-wrap: balance; }
+html[data-theme] .public-home .live-question-copy > p { max-width: 52ch; margin: 0; color: var(--pub-muted) !important; }
+.live-question-copy ol { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .live-question-copy ol button,
 .live-question-why button {
   min-height: 44px;
@@ -28,18 +42,30 @@ html[data-theme=dark] .live-question { --right: #49d2a0; --wrong: #ff8f78; }
   cursor: pointer;
 }
 .live-question-copy ol button[aria-pressed=true] { border-color: var(--pub-teal); color: var(--pub-teal); }
-.live-question-card {
-  padding: clamp(18px, 2.6vw, 32px);
-  border: 1px solid var(--pub-line);
-  border-radius: 22px;
-  background: var(--pub-panel);
-  color: var(--pub-text);
-}
-.live-question-facts { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 34px; margin-bottom: 14px; }
-.live-question-facts svg { flex: 1 1 180px; min-width: 0; height: 56px; }
-.live-question-facts path { fill: none; stroke: var(--pub-teal); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-.live-question-facts span { padding: 6px 11px; border-radius: 8px; background: var(--pub-soft); color: var(--pub-text); font-size: 14px; font-weight: 600; }
-.public-home .live-question .live-question-stem { margin: 0 0 18px; font-size: clamp(16px, 1.35vw, 19px); line-height: 1.6; color: var(--pub-text); }
+.live-question-card { color: var(--pub-text); }
+.live-question-ask { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px clamp(24px, 4vw, 56px); align-items: center; }
+.public-home .live-question .live-question-stem { margin: 0; font-size: clamp(17px, 1.6vw, 22px); line-height: 1.55; color: var(--pub-text) !important; }
+
+/* The steps light up as the line below reaches them. */
+.live-question-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: clamp(24px, 3vw, 38px); }
+.live-question-steps div { display: grid; align-content: start; gap: 2px; padding: 12px 16px; border: 1px solid var(--pub-line); border-radius: 14px; font-size: 16px; line-height: 1.45; }
+.live-question-steps b { font-size: 14px; font-weight: 600; color: var(--stage-light); }
+.live-question-steps div:last-child { color: var(--pub-muted); }
+.live-question-steps div:last-child b { color: var(--pub-muted); }
+.is-answered .live-question-steps div:last-child { border-color: var(--right); color: var(--pub-text); box-shadow: 0 20px 44px -22px var(--right); }
+.is-answered .live-question-steps div:last-child b { color: var(--right); }
+.live-question-trace { --at: 62%; position: relative; height: 96px; margin-top: 12px; }
+.is-answered .live-question-trace { --at: 100%; }
+.live-question-trace svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.live-question-trace path { fill: none; stroke: #39456a; stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.live-question-trace svg + svg { clip-path: inset(0 calc(100% - var(--at)) 0 0); }
+.live-question-trace svg + svg path { stroke: var(--stage-light); }
+/* The reading line: a full-width box moved by transform, drawn on its left edge. */
+.live-question-trace i { position: absolute; inset: -4px 0; transform: translateX(var(--at)); pointer-events: none; }
+.live-question-trace i::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 2px; background: var(--stage-light); box-shadow: 0 0 12px rgb(73 210 198 / .8); }
+.live-question-trace i::after { content: ""; position: absolute; left: -80px; top: -32px; width: 160px; bottom: -32px; background: radial-gradient(closest-side, rgb(73 210 198 / .2), transparent); }
+.live-question-trace { overflow-x: clip; overflow-y: visible; }
+
 .live-question-options { display: grid; gap: 9px; }
 .live-question-options button {
   display: flex;
@@ -68,14 +94,18 @@ html[data-theme=dark] .live-question { --right: #49d2a0; --wrong: #ff8f78; }
 .live-question-options .answer-correct :is(b, svg) { color: var(--right); }
 .live-question-options .answer-incorrect :is(b, svg) { color: var(--wrong); }
 /* Room for the explanation is reserved, so the page never jumps while reading. */
-.live-question-why { min-height: 190px; padding-top: 20px; }
+.live-question-why { min-height: 176px; padding-top: 14px; }
 .live-question-why strong { color: var(--right); font-size: 16px; }
 .is-wrong .live-question-why strong { color: var(--wrong); }
-.public-home .live-question-why p { margin: 6px 0 16px; font-size: 16px; line-height: 1.7; color: var(--pub-text); }
-.live-question-why button { display: inline-flex; align-items: center; gap: 8px; border-color: var(--pub-teal); color: var(--pub-teal); }
+.public-home .live-question .live-question-why p { max-width: 60ch; margin: 4px 0 16px; font-size: clamp(17px, 1.7vw, 22px); font-weight: 500; line-height: 1.55; color: var(--pub-text) !important; }
+.live-question-why button { display: inline-flex; align-items: center; gap: 8px; border-color: var(--stage-light); color: var(--stage-light); }
 @media (max-width: 900px) {
-  .live-question { grid-template-columns: minmax(0, 1fr); }
-  .live-question-why { min-height: 240px; }
+  .live-question-copy, .live-question-ask { grid-template-columns: minmax(0, 1fr); }
+  .live-question-copy { gap: 14px; }
+  .live-question-steps { gap: 8px; }
+  .live-question-steps div { padding: 10px; font-size: 14px; }
+  .live-question-trace { height: 76px; }
+  .live-question-why { min-height: 290px; }
 }
 
 /* Result ring */
@@ -111,14 +141,19 @@ html[data-theme=dark] .live-question { --right: #49d2a0; --wrong: #ff8f78; }
 .study-flame small { font-size: 14px; color: var(--p-muted); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .live-question-facts path { stroke-dasharray: 1; stroke-dashoffset: 1; }
-  .live-question.is-seen .live-question-facts path { animation: mdp-trace 2.6s cubic-bezier(.4, .1, .5, 1) forwards; }
+  .live-question:not(.is-seen) .live-question-trace { --at: 0%; }
+  .live-question-trace :is(svg + svg, i) { transition: clip-path 3.2s linear, transform 3.2s linear; }
+  .live-question.is-seen .live-question-card:not(.is-answered) .live-question-trace svg + svg { animation: mdp-trace-clip 4.4s linear backwards; }
+  .live-question.is-seen .live-question-card:not(.is-answered) .live-question-trace i { animation: mdp-trace-head 4.4s linear backwards; }
+  .live-question.is-seen .live-question-steps div { animation: mdp-step-in .7s var(--mdp-spring) backwards; }
+  .live-question.is-seen .live-question-steps div:nth-child(2) { animation-delay: 2.1s; }
+  .live-question.is-seen .live-question-steps div:nth-child(3) { animation-delay: .1s; }
   .live-question.is-seen .live-question-options button { animation: mdp-option-in .45s ease-out backwards; }
   .live-question.is-seen .live-question-options button:nth-child(2) { animation-delay: .08s; }
   .live-question.is-seen .live-question-options button:nth-child(3) { animation-delay: .16s; }
   .live-question.is-seen .live-question-options button:nth-child(4) { animation-delay: .24s; }
-  .live-question-why p span { animation: mdp-word .5s ease-out both; animation-delay: calc(.35s + var(--word) * .085s); }
-  .live-question-why button { animation: mdp-option-in .4s 2.6s ease-out backwards; }
+  .live-question-why p span { animation: mdp-word .5s linear both; animation-delay: calc(var(--word) / var(--words) * 3.1s); }
+  .live-question-why button { animation: mdp-option-in .4s 3.2s ease-out backwards; }
 
   /* A soft light crosses a correct answer once; a wrong one gives a small nudge. */
   .exam-answer-row.answer-correct,
@@ -142,9 +177,11 @@ html[data-theme=dark] .live-question { --right: #49d2a0; --wrong: #ff8f78; }
   .study-flame:not([data-stage="0"]) .flame-core { animation: mdp-flicker .9s ease-in-out 10; }
 }
 
-@keyframes mdp-trace { to { stroke-dashoffset: 0; } }
+@keyframes mdp-trace-clip { from { clip-path: inset(0 100% 0 0); } }
+@keyframes mdp-trace-head { from { transform: translateX(0); } }
+@keyframes mdp-step-in { from { opacity: .3; transform: translateY(10px); } }
 @keyframes mdp-option-in { from { opacity: 0; transform: translateY(8px); } }
-@keyframes mdp-word { from { opacity: .16; } }
+@keyframes mdp-word { 0% { color: #5b678c; } 40% { color: var(--stage-light); } 100% { color: var(--pub-text); } }
 @keyframes mdp-answer-sheen { from { background-position: 130% 0; } to { background-position: -80% 0; } }
 @keyframes mdp-answer-nudge { 25% { transform: translateX(-5px); } 60% { transform: translateX(4px); } }
 @keyframes mdp-check-pop { from { opacity: 0; transform: scale(.3); } }
