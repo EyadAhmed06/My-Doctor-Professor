@@ -7,6 +7,8 @@
 .public-home .public-nav-language button[aria-pressed=true] {background:var(--pub-soft);color:var(--pub-teal);font-weight:700}
 .public-nav .global-theme-toggle {width:44px;height:44px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--pub-line)}
 .public-home .public-actions .public-session-copy {max-width:13ch;overflow:hidden;text-overflow:ellipsis}
+/* As tall as its buttons from the start, so the page does not move when they arrive. */
+.public-home .public-actions {min-height:44px}
 .public-home .public-actions a {min-height:44px;display:inline-flex;align-items:center}
 @media(max-width:1360px){
  .public-home .public-nav .public-menu {display:grid;place-items:center;order:5;background:transparent;border:0;color:inherit;font-size:24px;width:44px;height:44px;flex:none;margin:0}

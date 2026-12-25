@@ -106,6 +106,9 @@ test('returning browser restores access through refresh endpoint without a JS re
 });
 async function signedOutJourney(page: import('@playwright/test').Page) {
   await page.addInitScript(()=>{if(!localStorage.getItem('mdp-theme'))localStorage.setItem('mdp-theme','dark');});
+  // Playwright presses while the home page's smooth scroll is still moving, so WebKit
+  // sees the press and the release on different elements. A finger stops the scroll first.
+  await page.addInitScript(()=>document.addEventListener('DOMContentLoaded',()=>{document.documentElement.style.scrollBehavior='auto';}));
   await page.route('**/api/v1/**', async route => {
     const path=endpointOf(route.request().url());
     const headers={...corsHeaders,'access-control-allow-origin':new URL(page.url()==='about:blank'?'http://127.0.0.1:3001':page.url()).origin};
@@ -299,4 +302,26 @@ test('public light accents stay blue across semester selection and registration'
   await page.goto('/register?semester=3');
   await expect(page.locator('.auth-destination-note')).toHaveCSS('color', 'rgb(64, 84, 200)');
   await expect(page.locator('.journey-stepper [aria-current=step] span')).toHaveCSS('background-color', 'rgb(64, 84, 200)');
+});
+
+test('a tap made before the page is ready still counts',async({page})=>{
+  await signedOutJourney(page);
+  let release!:()=>void;const bundle=new Promise<void>(resolve=>{release=resolve;});
+  await page.route('**/_next/static/chunks/main-app-*.js',async route=>{await bundle;await route.continue();});
+  await page.goto('/',{waitUntil:'commit'});
+  // WebKit keeps the streamed page hidden until its code arrives, so press the button itself.
+  const year=page.locator('.journey-segments button').nth(2);
+  await year.evaluate((button:HTMLButtonElement)=>button.click());
+  await expect(year).toHaveAttribute('aria-pressed','false');
+  release();
+  await expect(year).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('button',{name:'Semester 6',exact:true})).toBeVisible();
+});
+
+for(const theme of ['light','dark'])test(`the saved ${theme} theme is there before the page's code loads`,async({page})=>{
+  await page.addInitScript(theme=>localStorage.setItem('mdp-theme',theme),theme);
+  await page.route('**/_next/static/chunks/**',route=>route.abort());
+  await page.goto('/',{waitUntil:'commit'});
+  await expect(page.locator('.public-hero')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
 });
