@@ -86,7 +86,7 @@ html[data-theme] .public-home .live-question-copy > p { max-width: 52ch; margin:
 .live-question-options button:not(:disabled):hover { border-color: var(--pub-teal); }
 .live-question-options button:disabled { cursor: default; opacity: 1; }
 .live-question-options button.is-quiet { color: var(--pub-muted); }
-.live-question-options b { flex: 0 0 28px; height: 28px; display: grid; place-items: center; border: 1px solid currentColor; border-radius: 50%; font-size: 13px; }
+.live-question-options b { flex: 0 0 28px; height: 28px; display: grid; place-items: center; border: 1px solid currentColor; border-radius: 50%; font-size: 14px; }
 .live-question-options span { flex: 1; }
 .live-question-options svg { flex: none; width: 20px; height: 20px; }
 .live-question-options .answer-correct { border-color: var(--right); background-color: color-mix(in srgb, var(--right) 10%, transparent); }
