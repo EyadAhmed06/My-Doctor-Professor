@@ -124,12 +124,12 @@ const neuronPicture = (page: Page) => page.locator('.neuron-field:visible').eval
   await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
   return canvas.toDataURL();
 });
-const neuronsAreDrawn = (page: Page) => page.locator('.neuron-field:visible').evaluate((canvas: HTMLCanvasElement) =>
+const neuronIsDrawn = (page: Page) => page.locator('.neuron-field:visible').evaluate((canvas: HTMLCanvasElement) =>
   canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.some(value => value > 0));
 
-test('neurons drift behind the home page and never take a tap', async ({ page }) => {
+test('a neuron sways behind the home page and never takes a tap', async ({ page }) => {
   await page.goto('/');
-  await expect.poll(() => neuronsAreDrawn(page)).toBe(true);
+  await expect.poll(() => neuronIsDrawn(page)).toBe(true);
   const before = await neuronPicture(page);
   await expect.poll(async () => await neuronPicture(page) !== before).toBe(true);
   const field = await page.locator('.neuron-field:visible').evaluate(canvas => ({
@@ -140,10 +140,10 @@ test('neurons drift behind the home page and never take a tap', async ({ page })
   expect(field.overflow).toBeLessThanOrEqual(0);
 });
 
-test('with reduced motion the neurons stand still, and follow the theme', async ({ page }) => {
+test('with reduced motion the neuron stands still, and follows the theme', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  await expect.poll(() => neuronsAreDrawn(page)).toBe(true);
+  await expect.poll(() => neuronIsDrawn(page)).toBe(true);
   // The page settles (fonts, pictures) before the comparison.
   await page.waitForLoadState('networkidle');
   await expect.poll(async () => { const first = await neuronPicture(page); await page.waitForTimeout(250); return first === await neuronPicture(page); }).toBe(true);

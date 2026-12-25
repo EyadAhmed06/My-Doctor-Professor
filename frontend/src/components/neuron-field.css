@@ -1,4 +1,4 @@
-/* The neurons lie behind everything on the home page and never take a tap. */
+/* The neuron lies behind everything on the home page and never takes a tap. */
 .public-home { isolation: isolate; }
 .public-home > .neuron-field {
   position: fixed;

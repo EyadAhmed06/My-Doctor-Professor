@@ -2,18 +2,16 @@
 
 import { useEffect, useRef } from "react";
 
-/** Teal, blue and violet, as on the rest of the site. */
+/** From the cell outwards: violet, blue, teal, as on the rest of the site. */
 const COLOURS = {
-  dark: { hues: ["73 210 198", "104 142 255", "150 132 255"], body: .4, axon: .2, light: .8 },
-  light: { hues: ["20 145 155", "70 110 225", "104 92 225"], body: .3, axon: .22, light: .6 },
+  dark: { hues: ["160 140 255", "104 142 255", "73 210 198"], branch: .62, glow: .3, net: .2, light: .9 },
+  light: { hues: ["104 92 225", "70 110 225", "20 145 155"], branch: .5, glow: .2, net: .22, light: .65 },
 };
-/** Window area for each neuron, and the most a large screen gets. */
-const AREA_EACH = 58_000, MOST = 13;
-/** Seconds a point of light takes along an axon, and rests before the next. */
-const TRAVEL = 4.5, REST = 7;
+/** Seconds a point of light takes from the tip of a branch to the cell, and rests before the next. */
+const TRAVEL = 5, REST = 2.5;
 /**
- * Time between pictures. The cells move under half a pixel in 50 ms, so that looks
- * continuous. While the page scrolls the cells rest and only its fading behind the
+ * Time between pictures. The branches move under half a pixel in 50 ms, so that looks
+ * continuous. While the page scrolls they rest and only their fading behind the
  * text is renewed, which costs almost nothing. Devices that cannot hold a smooth
  * page get fewer, coarser pictures.
  */
@@ -27,66 +25,79 @@ const MASK_STRENGTH = .7;
 const TEXT = "h1, h2, h3, p, li, blockquote, .section-kicker, .public-eyebrow, .public-nav a, .public-nav button";
 
 type Area = { left: number; top: number; width: number; height: number };
-type BranchPoint = { x: number; y: number; away: number; half: number };
-type Neuron = { x: number; y: number; size: number; reach: number; hue: number; phase: number; branches: BranchPoint[][] };
-type Axon = { from: number; to: number; bend: number; delay: number };
+type Point = { x: number; y: number; away: number };
+type Branch = { points: Point[]; thickness: number; level: number; parent: Branch | null };
+type Neuron = { x: number; y: number; size: number; reach: number; levels: Branch[][]; routes: Point[][] };
+type Net = { dots: { x: number; y: number; size: number }[]; threads: { from: number; to: number; bend: number }[] };
 
-/** The same cells on every visit: a small repeatable source of variety. */
+/** The same picture on every visit: a small repeatable source of variety. */
 function variety(seed: number) {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 }
 
-/** Places the cells evenly over the window, grows their branches and joins near neighbours. */
-function growNeurons(width: number, height: number) {
+/** One neuron on the right edge of the window, its branches reaching into the page. */
+function growNeuron(width: number, height: number): Neuron {
+  const next = variety(77);
+  const reach = Math.min(width * .72, height * .42, 430);
+  const levels: Branch[][] = [], tips: Branch[] = [];
+  const grow = (x: number, y: number, angle: number, length: number, thickness: number, level: number, last: number, away: number, parent: Branch | null) => {
+    const points = [{ x, y, away }], steps = 6, curl = (next() - .5) * .13;
+    for (let step = 0; step < steps; step++) {
+      angle += curl + (next() - .5) * .16;
+      x += Math.cos(angle) * (length / steps);
+      y += Math.sin(angle) * (length / steps);
+      away += length / steps;
+      points.push({ x, y, away });
+    }
+    const branch = { points, thickness, level, parent };
+    (levels[level] ??= []).push(branch);
+    if (level === last) { tips.push(branch); return; }
+    for (const side of [-.5, .5]) {
+      grow(x, y, angle + side * .62 * (.75 + next() * .6) + (next() - .5) * .2, length * (.74 + next() * .18), thickness * .7, level + 1, last, away, branch);
+    }
+  };
+  for (const [angle, share, last] of [[-2.2, 1, 6], [2.75, .62, 5], [-1.45, .6, 4], [1.85, .6, 4]]) {
+    grow(0, 0, angle, reach * .25 * share, reach * .017 * (.5 + share * .5), 0, last, 0, null);
+  }
+  const routes = tips.map((tip) => {
+    const route: Point[] = [];
+    for (let branch: Branch | null = tip; branch; branch = branch.parent) route.push(...branch.points.slice().reverse());
+    return route;
+  });
+  return { x: width - reach * .03, y: height * .635, size: reach * .042, reach, levels, routes };
+}
+
+/** A few still dots and threads for the rest of the window, clear of the neuron. */
+function spinNet(width: number, height: number, neuron: Neuron): Net {
   const next = variety(4321);
-  const count = Math.max(4, Math.min(MOST, Math.round((width * height) / AREA_EACH)));
-  const neurons: Neuron[] = [];
+  const count = Math.max(7, Math.min(16, Math.round((width * height) / 62_000)));
+  const dots: Net["dots"] = [];
   for (let index = 0; index < count; index++) {
-    // Of many random places, keep the one furthest from every other cell.
+    // Of many random places, keep the one furthest from everything else.
     let place = { x: 0, y: 0 }, room = -1;
     for (let attempt = 0; attempt < 40; attempt++) {
-      const x = width * (.04 + next() * .92), y = height * (.06 + next() * .88);
-      const nearest = Math.min(1e4, ...neurons.map((other) => Math.hypot(other.x - x, other.y - y)));
+      const x = width * next(), y = height * next();
+      const nearest = Math.min(Math.hypot(neuron.x - x, neuron.y - y) - neuron.reach * .7, ...dots.map((dot) => Math.hypot(dot.x - x, dot.y - y)));
       if (nearest > room) { room = nearest; place = { x, y }; }
     }
-    const reach = 66 + next() * 34, size = reach * .1;
-    const branches: BranchPoint[][] = [];
-    const grow = (x: number, y: number, angle: number, length: number, half: number, level: number) => {
-      const steps = 11, curl = (next() - .5) * .16, points: BranchPoint[] = [];
-      const splits = level < 2 ? 5 + Math.floor(next() * 3) : -1;
-      for (let step = 0; step <= steps; step++) {
-        const part = step / steps;
-        points.push({ x, y, away: Math.hypot(x, y), half: Math.max(.35, half * (1 - part) ** 1.3) });
-        if (step === splits) {
-          const turn = (next() < .5 ? -1 : 1) * (.45 + next() * .35);
-          grow(x, y, angle + turn, length * (.5 + next() * .15), Math.max(.6, half * (1 - part) ** 1.3), level + 1);
-        }
-        angle += curl + (next() - .5) * .12;
-        x += Math.cos(angle) * (length / steps);
-        y += Math.sin(angle) * (length / steps);
-      }
-      branches.push(points);
-    };
-    const arms = 5 + Math.floor(next() * 2), turn = next() * 6;
-    for (let arm = 0; arm < arms; arm++) {
-      const angle = turn + (arm / arms) * Math.PI * 2 + (next() - .5) * .4;
-      grow(Math.cos(angle) * size * .5, Math.sin(angle) * size * .5, angle, reach * (.75 + next() * .25), size * .5, 0);
-    }
-    neurons.push({ ...place, size, reach, hue: index % 3, phase: next() * 6, branches });
+    if (room > 0) dots.push({ ...place, size: 1.3 + next() ** 2 * 1.8 });
   }
-  const axons: Axon[] = neurons.map((neuron, from) => {
-    const near = neurons.map((other, to) => ({ to, distance: Math.hypot(other.x - neuron.x, other.y - neuron.y) }))
-      .filter(({ to }) => to !== from).sort((a, b) => a.distance - b.distance);
-    return { from, to: near[from % 2].to, bend: (next() < .5 ? -1 : 1) * (.12 + next() * .12), delay: next() * (TRAVEL + REST) };
+  const threads: Net["threads"] = [];
+  dots.forEach((dot, from) => {
+    const near = dots.map((other, to) => ({ to, distance: Math.hypot(other.x - dot.x, other.y - dot.y) }))
+      .filter(({ to }) => to !== from).sort((a, b) => a.distance - b.distance).slice(0, 2);
+    for (const { to } of near) {
+      if (!threads.some((thread) => thread.from === to && thread.to === from)) threads.push({ from, to, bend: (next() - .5) * .4 });
+    }
   });
-  // Two cells that chose each other need only one axon.
-  return { neurons, axons: axons.filter((axon, index) => !axons.some((other, earlier) => earlier < index && other.from === axon.to && other.to === axon.from)) };
+  return { dots, threads };
 }
 
 /**
- * A few neurons drifting gently behind the home page, passing a point of light
- * from one to the next. They fade out behind text so they never compete with
- * reading, stop while the page is hidden, and stand still when the reader
+ * One neuron at the side of the home page. Its branches sway gently and now and
+ * then a point of light runs along one to the cell; the rest of the page has only
+ * a few still, faint threads. It fades out behind text so it never competes with
+ * reading, stops while the page is hidden, and stands still when the reader
  * prefers reduced motion.
  */
 export function NeuronField() {
@@ -107,7 +118,7 @@ export function NeuronField() {
     const isStill = () => reduced.matches || root.dataset.reducedMotion === "true";
     let width = 0, height = 0;
     let areas: Area[] = [];
-    let neurons: Neuron[] = [], axons: Axon[] = [], grownFor = "";
+    let neuron = growNeuron(1, 1), net: Net = { dots: [], threads: [] }, grownFor = "";
     let pace = PACE.normal;
 
     // Sizes and text positions are read only when the layout changes, never while scrolling.
@@ -126,7 +137,8 @@ export function NeuronField() {
       }
       if (width && height && grownFor !== `${width}x${height}`) {
         grownFor = `${width}x${height}`;
-        ({ neurons, axons } = growNeurons(width, height));
+        neuron = growNeuron(width, height);
+        net = spinNet(width, height, neuron);
       }
       areas = [];
       const range = document.createRange();
@@ -143,8 +155,6 @@ export function NeuronField() {
       ink.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
       ink.clearRect(0, 0, width, height);
       const colours = COLOURS[root.dataset.theme === "light" ? "light" : "dark"];
-      const centres = neurons.map(({ x, y, phase }) => ({ x: x + Math.sin(time * .22 + phase) * 5, y: y + Math.cos(time * .18 + phase) * 6 }));
-      const arrivals = neurons.map(() => 0);
       const glow = (x: number, y: number, radius: number, hue: string, strength: number) => {
         const light = ink.createRadialGradient(x, y, 0, x, y, radius);
         light.addColorStop(0, `rgb(${hue} / ${strength})`);
@@ -154,82 +164,71 @@ export function NeuronField() {
         ink.fillRect(x - radius, y - radius, radius * 2, radius * 2);
       };
 
-      for (const { from, to, bend, delay } of axons) {
-        const start = centres[from], end = centres[to];
-        const dx = end.x - start.x, dy = end.y - start.y, distance = Math.hypot(dx, dy);
-        const sway = bend + Math.sin(time * .25 + delay) * .03;
-        const curve = [
-          start,
-          { x: start.x + dx * .3 - dy * sway, y: start.y + dy * .3 + dx * sway },
-          { x: start.x + dx * .7 + dy * sway * .6, y: start.y + dy * .7 - dx * sway * .6 },
-          // It stops just short of the next cell, as a synapse does.
-          { x: end.x - (dx / distance) * 26, y: end.y - (dy / distance) * 26 },
-        ];
-        const at = (part: number) => {
-          const rest = 1 - part, weights = [rest ** 3, 3 * rest * rest * part, 3 * rest * part * part, part ** 3];
-          return { x: curve.reduce((sum, point, i) => sum + point.x * weights[i], 0), y: curve.reduce((sum, point, i) => sum + point.y * weights[i], 0) };
-        };
-        const hue = colours.hues[neurons[from].hue];
+      ink.beginPath();
+      for (const { from, to, bend } of net.threads) {
+        const a = net.dots[from], b = net.dots[to];
+        ink.moveTo(a.x, a.y);
+        ink.quadraticCurveTo((a.x + b.x) / 2 - (b.y - a.y) * bend, (a.y + b.y) / 2 + (b.x - a.x) * bend, b.x, b.y);
+      }
+      ink.strokeStyle = `rgb(${colours.hues[1]} / ${colours.net})`;
+      ink.lineWidth = .8;
+      ink.stroke();
+      net.dots.forEach(({ x, y, size }, index) => {
+        const hue = colours.hues[index % 3];
+        glow(x, y, size * 6, hue, colours.net);
         ink.beginPath();
-        ink.moveTo(curve[0].x, curve[0].y);
-        ink.bezierCurveTo(curve[1].x, curve[1].y, curve[2].x, curve[2].y, curve[3].x, curve[3].y);
-        ink.strokeStyle = `rgb(${hue} / ${colours.axon})`;
-        ink.lineWidth = 1.3;
-        ink.stroke();
-        ink.beginPath();
-        ink.arc(curve[3].x, curve[3].y, 2.4, 0, Math.PI * 2);
-        ink.fillStyle = `rgb(${hue} / ${colours.axon * 1.6})`;
+        ink.arc(x, y, size, 0, Math.PI * 2);
+        ink.fillStyle = `rgb(${hue} / ${colours.net * 2.4})`;
         ink.fill();
+      });
 
-        const moment = (time + delay) % (TRAVEL + REST);
-        if (moment < TRAVEL) {
-          const eased = moment / TRAVEL, part = eased * eased * (3 - 2 * eased);
-          const strength = Math.sin(eased * Math.PI) * colours.light;
-          for (let tail = 4; tail >= 0; tail--) {
-            const point = at(Math.max(0, part - tail * .022));
-            glow(point.x, point.y, 13 - tail * 1.8, hue, strength * (1 - tail * .2) * .8);
-          }
-        } else if (moment < TRAVEL + 2.4) {
-          arrivals[to] = Math.max(arrivals[to], Math.sin(((moment - TRAVEL) / 2.4) * Math.PI));
+      const { x: cellX, y: cellY, size, reach, levels, routes } = neuron;
+      // The further from the cell, the more a branch sways.
+      const place = ({ x, y, away }: Point) => {
+        const drift = away * .03;
+        return [cellX + x + Math.sin(time * .5 + away * .012) * drift, cellY + y + Math.cos(time * .42 + away * .014) * drift * .8] as const;
+      };
+      const round = Math.floor(time / (TRAVEL + REST)), moment = time - round * (TRAVEL + REST);
+      const lit = moment < TRAVEL ? 0 : Math.sin(((moment - TRAVEL) / REST) * Math.PI);
+
+      glow(cellX, cellY, reach * .75, colours.hues[0], colours.glow * (.55 + lit * .3));
+      const fade = ink.createRadialGradient(cellX, cellY, 0, cellX, cellY, reach);
+      fade.addColorStop(0, `rgb(${colours.hues[0]} / ${colours.branch})`);
+      fade.addColorStop(.5, `rgb(${colours.hues[1]} / ${colours.branch * .75})`);
+      fade.addColorStop(1, `rgb(${colours.hues[2]} / ${colours.branch * .5})`);
+      ink.strokeStyle = fade;
+      ink.lineCap = ink.lineJoin = "round";
+      for (const branches of levels) {
+        // One stroke for each level, so crossing branches do not darken each other.
+        ink.beginPath();
+        for (const { points } of branches) points.forEach((point, index) => { if (index) ink.lineTo(...place(point)); else ink.moveTo(...place(point)); });
+        ink.lineWidth = Math.max(.6, branches[0].thickness);
+        ink.stroke();
+      }
+
+      if (moment < TRAVEL) {
+        const route = routes[(round * 37 + 5) % routes.length];
+        const eased = moment / TRAVEL, part = eased * eased * (3 - 2 * eased);
+        const strength = Math.sin(eased * Math.PI) * colours.light;
+        for (let tail = 4; tail >= 0; tail--) {
+          const spot = Math.max(0, part - tail * .015) * (route.length - 1), index = Math.min(route.length - 2, Math.floor(spot));
+          const from = place(route[index]), to = place(route[index + 1]), share = spot - index;
+          glow(from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share, 15 - tail * 2, colours.hues[2], strength * (1 - tail * .2));
         }
       }
 
-      neurons.forEach((neuron, index) => {
-        const { x, y } = centres[index], hue = colours.hues[neuron.hue], lit = arrivals[index];
-        glow(x, y, neuron.reach * .8, hue, colours.body * (.3 + lit * .5));
-        // One outline for the cell and all its branches, so nothing overlaps.
-        ink.beginPath();
-        ink.moveTo(x + neuron.size, y);
-        ink.arc(x, y, neuron.size, 0, Math.PI * 2);
-        for (const branch of neuron.branches) {
-          const spine = branch.map((point) => {
-            const drift = Math.sin(time * .45 + neuron.phase + point.away * .025) * point.away * .035;
-            return { x: x + point.x - (point.y / (point.away || 1)) * drift, y: y + point.y + (point.x / (point.away || 1)) * drift, half: point.half };
-          });
-          const side = (i: number, direction: number) => {
-            const before = spine[Math.max(0, i - 1)], after = spine[Math.min(spine.length - 1, i + 1)];
-            const length = Math.hypot(after.x - before.x, after.y - before.y) || 1;
-            return [spine[i].x + ((after.y - before.y) / length) * spine[i].half * direction, spine[i].y - ((after.x - before.x) / length) * spine[i].half * direction] as const;
-          };
-          ink.moveTo(...side(0, 1));
-          for (let i = 1; i < spine.length; i++) ink.lineTo(...side(i, 1));
-          for (let i = spine.length - 1; i >= 0; i--) ink.lineTo(...side(i, -1));
-          ink.closePath();
-        }
-        const fill = ink.createRadialGradient(x, y, 0, x, y, neuron.reach);
-        fill.addColorStop(0, `rgb(${hue} / ${Math.min(1, colours.body * (1.25 + lit * .6))})`);
-        fill.addColorStop(.35, `rgb(${hue} / ${colours.body * (.8 + lit * .4)})`);
-        fill.addColorStop(1, `rgb(${hue} / ${colours.body * .22})`);
-        ink.fillStyle = fill;
-        ink.fill();
-        ink.beginPath();
-        ink.arc(x - neuron.size * .15, y - neuron.size * .15, neuron.size * .42, 0, Math.PI * 2);
-        ink.fillStyle = `rgb(255 255 255 / ${.3 + lit * .4})`;
-        ink.fill();
-      });
+      glow(cellX, cellY, size * 3.4, colours.hues[0], .45 + lit * .35);
+      ink.beginPath();
+      ink.ellipse(cellX, cellY, size * .85, size * 1.1, -.4, 0, Math.PI * 2);
+      const body = ink.createRadialGradient(cellX - size * .3, cellY - size * .35, 0, cellX, cellY, size * 1.1);
+      body.addColorStop(0, `rgb(255 255 255 / ${.75 + lit * .25})`);
+      body.addColorStop(.45, `rgb(${colours.hues[0]} / .95)`);
+      body.addColorStop(1, `rgb(${colours.hues[1]} / .85)`);
+      ink.fillStyle = body;
+      ink.fill();
     };
 
-    /** Puts the cells on the page, faded behind the text where it stands now. */
+    /** Puts the picture on the page, faded behind the text where it stands now. */
     const show = () => {
       drawnScroll = scrollY;
       maskContext.setTransform(1 / MASK_SCALE, 0, 0, 1 / MASK_SCALE, 0, 0);
@@ -265,7 +264,7 @@ export function NeuronField() {
       if (scrollY !== drawnScroll) {
         if (waited >= pace.scrolling - 4) { drawnAt = now; show(); }
       } else if (waited >= pace.resting - 4) {
-        // A long pause, such as a hidden tab, must not make the cells jump.
+        // A long pause, such as a hidden tab, must not make the branches jump.
         time += Math.min(120, waited) / 1000;
         drawnAt = now;
         draw();
