@@ -106,6 +106,9 @@ test('returning browser restores access through refresh endpoint without a JS re
 });
 async function signedOutJourney(page: import('@playwright/test').Page) {
   await page.addInitScript(()=>{if(!localStorage.getItem('mdp-theme'))localStorage.setItem('mdp-theme','dark');});
+  // Playwright presses while the home page's smooth scroll is still moving, so WebKit
+  // sees the press and the release on different elements. A finger stops the scroll first.
+  await page.addInitScript(()=>document.addEventListener('DOMContentLoaded',()=>{document.documentElement.style.scrollBehavior='auto';}));
   await page.route('**/api/v1/**', async route => {
     const path=endpointOf(route.request().url());
     const headers={...corsHeaders,'access-control-allow-origin':new URL(page.url()==='about:blank'?'http://127.0.0.1:3001':page.url()).origin};
@@ -299,4 +302,53 @@ test('public light accents stay blue across semester selection and registration'
   await page.goto('/register?semester=3');
   await expect(page.locator('.auth-destination-note')).toHaveCSS('color', 'rgb(64, 84, 200)');
   await expect(page.locator('.journey-stepper [aria-current=step] span')).toHaveCSS('background-color', 'rgb(64, 84, 200)');
+});
+
+test('a tap made before the page is ready still counts',async({page})=>{
+  await signedOutJourney(page);
+  let release!:()=>void;const bundle=new Promise<void>(resolve=>{release=resolve;});
+  await page.route(/\/_next\/static\/.*\.js/,async route=>{await bundle;await route.continue();});
+  await page.goto('/',{waitUntil:'commit'});
+  // WebKit keeps the streamed page hidden until its code arrives, so press the button itself.
+  const year=page.locator('.journey-segments button').nth(2);
+  await year.evaluate((button:HTMLButtonElement)=>button.click());
+  await expect(year).toHaveAttribute('aria-pressed','false');
+  release();
+  await expect(year).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('button',{name:'Semester 6',exact:true})).toBeVisible();
+});
+
+for(const theme of ['light','dark'])test(`the saved ${theme} theme is there before the page's code loads`,async({page})=>{
+  await page.addInitScript(theme=>localStorage.setItem('mdp-theme',theme),theme);
+  await page.route(/\/_next\/static\/.*\.js/,route=>route.abort());
+  await page.goto('/',{waitUntil:'commit'});
+  await expect(page.locator('.public-hero')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
+});
+
+test('text typed before the login page is ready is kept',async({page})=>{
+  await signedOutJourney(page);
+  let release!:()=>void;const bundle=new Promise<void>(resolve=>{release=resolve;});
+  await page.route(/\/_next\/static\/.*\.js/,async route=>{await bundle;await route.continue();});
+  await page.goto('/login',{waitUntil:'commit'});
+  const email=page.locator('.login-form input[type=email]');const remember=page.locator('.login-form input[type=checkbox]');
+  await email.evaluate((field:HTMLInputElement)=>{field.value='learner@example.test';field.dispatchEvent(new Event('input',{bubbles:true}));});
+  await remember.evaluate((box:HTMLInputElement)=>box.click());
+  release();
+  await page.getByLabel('Password',{exact:true}).fill('TestPassword123');
+  await expect(page.locator('.login-form button[type=submit]')).toBeEnabled();
+  await expect(email).toHaveValue('learner@example.test');
+  await expect(remember).not.toBeChecked();
+  const sent=page.waitForRequest(request=>request.url().endsWith('/auth/login')&&request.method()==='POST');
+  await page.getByRole('button',{name:'Log in',exact:true}).click();
+  expect((await sent).postDataJSON()).toMatchObject({email:'learner@example.test',password:'TestPassword123'});
+});
+
+for(const [width,height] of [[390,844],[768,1024],[820,1180],[1180,820]])test(`login fits a ${width}px wide screen`,async({page})=>{
+  await signedOutJourney(page);await page.setViewportSize({width,height});await page.goto('/login');
+  await expect(page.locator('.auth-proof-strip')).toBeVisible();
+  const outside=await page.locator('.auth-proof-strip, .auth-proof-strip *, .login-card').evaluateAll(all=>all.filter(e=>{
+    const strip=(e.closest('.auth-proof-strip')??e).getBoundingClientRect();const box=e.getBoundingClientRect();
+    return box.right>Math.min(innerWidth,strip.right)+1||box.left<Math.max(0,strip.left)-1;}).length);
+  expect(outside).toBe(0);
 });

@@ -71,6 +71,7 @@ async function installAssessmentMock(page: Page, mode: 'TUTOR' | 'TIMED', deadli
   let savedNote = '';
   const flags = new Set<string>();
   let annotationRevision = 0;
+  let dropAnnotationReply = false;
   let annotations: Record<string, unknown> = {};
 
 
@@ -128,6 +129,8 @@ async function installAssessmentMock(page: Page, mode: 'TUTOR' | 'TIMED', deadli
         if (body.revision !== annotationRevision) return respond({ message: 'Revision conflict' }, 409);
         annotations = body.payload;
         annotationRevision += 1;
+        // Stored, but the page never hears back.
+        if (dropAnnotationReply) { dropAnnotationReply = false; return; }
         return respond({ revision: annotationRevision });
       }
     }
@@ -181,6 +184,8 @@ async function installAssessmentMock(page: Page, mode: 'TUTOR' | 'TIMED', deadli
   });
 
   return {
+    getAnnotationRevision: () => annotationRevision,
+    dropNextAnnotationReply: () => { dropAnnotationReply = true; },
     getSavedNote: () => savedNote,
     isFlagged: () => flags.has(q1),
     getSubmissionCount: () => submissionCount,
@@ -499,3 +504,15 @@ for (const mode of ['TUTOR','TIMED'] as const) {
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   });
 }
+
+test('annotations are reported saved when a refresh cut off the reply to the save', async ({ page }) => {
+  const state = await installAssessmentMock(page, 'TUTOR');
+  state.dropNextAnnotationReply();
+  await page.goto(`/mock-exam/session?attempt=${attemptId}&test=${testId}&source=rounds`);
+  await page.getByRole('button', { name: 'Highlighter', exact: true }).click();
+  await highlightFirstWords(page);
+  await expect.poll(state.getAnnotationRevision).toBe(1);
+  await page.reload();
+  await expect(page.locator('.exam-question-stem-text mark')).toHaveCount(1);
+  await expect(page.getByText('Annotations saved')).toBeVisible();
+});

@@ -1290,7 +1290,7 @@ html[data-theme="light"] .microscope-story-image img{filter:hue-rotate(-12deg) s
 html[data-theme="light"] .hero-duo img{filter:saturate(.78) contrast(.96) brightness(1.08)}
 html[data-theme="light"] .auth-organ-visual::before{background:radial-gradient(circle,rgba(23,143,140,.13),rgba(118,82,232,.07) 43%,transparent 70%)}
 html[data-theme="light"] .auth-organ-visual img{filter:saturate(.82) brightness(1.02) drop-shadow(0 20px 30px rgba(20,33,61,.16))}
-@media(max-width:1050px){.hero-duo{width:min(820px,108%);margin-inline:auto}.auth-organ-visual{min-height:380px;max-width:760px}}
+@media(max-width:1050px){.hero-duo{width:min(820px,108%);margin-inline:auto}.auth-organ-visual{min-height:380px;max-width:none}}
 @media(max-width:700px){.hero-duo{width:106%;margin-left:-3%}.hero-duo img{transform:scale(1.035)}.auth-organ-visual,.registration-story .digestive-story-image{min-height:300px;margin-top:24px}.auth-organ-visual img{max-height:390px}}
 
 
@@ -1336,7 +1336,7 @@ html[data-theme="light"] .auth-organ-visual img{filter:saturate(.82) brightness(
 .auth-proof-strip svg{font-size:34px;color:var(--teal);flex:none}
 .auth-proof-strip b,.auth-proof-strip small{display:block}
 .auth-proof-strip b{font-size:15px}
-.auth-proof-strip small{color:var(--muted);font-size:14px;margin-top:8px;white-space:nowrap}
+.auth-proof-strip small{color:var(--muted);font-size:14px;margin-top:8px}
 
 .reference-register{
   min-height:100svh;grid-template-columns:38.8% 61.2%;background:#020d1d;

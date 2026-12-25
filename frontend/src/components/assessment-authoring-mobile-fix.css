@@ -1,5 +1,11 @@
 /* Keep assessment question content and controls in explicit regions on phones. */
 @media (max-width: 600px) {
+  /* Not a grid: Safari kept the old card heights when the phone was turned. */
+  .advanced-assessments-page .assessment-question-stack {
+    display: flex !important;
+    flex-direction: column;
+  }
+
   .advanced-assessments-page .assessment-question-stack .draggable-question {
     display: grid !important;
     grid-template-columns: 44px minmax(0, 1fr) !important;

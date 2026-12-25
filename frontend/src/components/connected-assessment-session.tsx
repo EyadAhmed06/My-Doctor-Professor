@@ -398,7 +398,17 @@ export function ConnectedAssessmentSession({ attemptId, testId, source = "assess
       return;
     }
     annotationLatest.current = snapshot;
-    if (snapshot === annotationCommitted.current) return;
+    if (snapshot === annotationCommitted.current) {
+      // The server already has this version, for example when the page was refreshed
+      // after a save arrived but before its reply did.
+      if (annotationLocalDirty.current && !annotationInFlight.current) {
+        annotationLocalDirty.current = false;
+        try { localStorage.setItem(annotationStorageKey, JSON.stringify({ payload: JSON.parse(snapshot), dirty: false })); }
+        catch { /* best effort */ }
+        setAnnotationSaveStatus("saved");
+      }
+      return;
+    }
     const timer = window.setTimeout(() => {
       if (annotationInFlight.current) return;
       annotationInFlight.current = true;

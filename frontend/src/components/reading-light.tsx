@@ -107,6 +107,8 @@ export function ReadingLight() {
       frame = requestAnimationFrame(draw);
     };
 
+    // Before the first scroll event, which would otherwise find an unmeasured page.
+    measure();
     root.classList.add("is-reading");
     const resized = new ResizeObserver(() => { measure(); wake(); });
     resized.observe(root);

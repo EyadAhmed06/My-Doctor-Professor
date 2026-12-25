@@ -97,7 +97,7 @@
      viewport. Collapse to one readable column and let content determine height. */
   .auth-proof-strip,
   .registration-proof-strip {
-    width: 100% !important;
+    width: auto !important;
     max-width: 100% !important;
     height: auto !important;
     max-height: none !important;

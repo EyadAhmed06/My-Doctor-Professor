@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import Script from "next/script";
 import "./globals.css";
 import "@/components/assessment-reading-polish.css";
 import "@/components/product-pages.css";
@@ -73,7 +72,13 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="en" suppressHydrationWarning>
-    <head><Script src="/preference-bootstrap.js" strategy="beforeInteractive" /></head>
+    <head>
+      {/* Blocking on purpose: next/script runs it only once the bundle has loaded, after the wrong theme has been painted. */}
+      {/* eslint-disable-next-line @next/next/no-sync-scripts */}
+      <script src="/preference-bootstrap.js" />
+      {/* eslint-disable-next-line @next/next/no-sync-scripts */}
+      <script src="/early-input.js" />
+    </head>
     <body><LocaleProvider><AppThemeProvider><AuthProvider><UxProvider><GlobalKeyboardShortcuts /><BundleQuizAvailabilityGuard /><InstructorTeachingProvider>{children}</InstructorTeachingProvider></UxProvider></AuthProvider></AppThemeProvider></LocaleProvider></body>
   </html>;
 }
