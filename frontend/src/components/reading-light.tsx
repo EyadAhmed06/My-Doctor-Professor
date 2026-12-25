@@ -8,7 +8,7 @@ type Block = { element: Element; words: StaticRange[]; lit: number };
 /** Where in the window the light falls: words above this line have been read. */
 const READING_LINE = .72;
 /** About the pace of someone reading along. */
-const WORDS_PER_SECOND = 7;
+const WORDS_PER_SECOND = 4.5;
 
 function collect(root: Element): Block[] {
   const blocks: Block[] = [];

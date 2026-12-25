@@ -109,7 +109,7 @@ test('the words light up as the reader scrolls, and all are lit at the end', asy
   await expect.poll(() => wordsAhead(page)).toBeLessThan(start * .8);
   expect(await wordsAhead(page)).toBeGreaterThan(0);
   await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
-  await expect.poll(() => wordsAhead(page)).toBe(0);
+  await expect.poll(() => wordsAhead(page), { timeout: 15_000 }).toBe(0);
 });
 
 test('with reduced motion every word is lit from the start', async ({ page }) => {
