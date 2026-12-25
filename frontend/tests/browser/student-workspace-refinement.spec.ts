@@ -34,7 +34,7 @@ async function noOverflow(page:Page){expect(await page.evaluate(()=>document.doc
 async function capture(page:Page,name:string){if(test.info().project.name==='chromium-desktop'||test.info().project.name==='chromium-mobile-small')await page.screenshot({path:test.info().outputPath(`${name}.png`),fullPage:true});}
 
 for(const theme of ['light','dark'] as const){
- test(`student dashboard connects real learning without analytics or gamification in ${theme}`,async({page})=>{
+ test(`student dashboard connects real learning with only a study flame and no analytics in ${theme}`,async({page})=>{
    const api=await install(page,theme);await page.goto('/dashboard');
    await expect(page.getByRole('heading',{name:'Your study desk, Eyad'})).toBeVisible();
    await expect(page.getByRole('link',{name:'Continue learning',exact:true})).toHaveAttribute('href','/bundles?bundle=cardiac-semester-3&tab=curriculum');
@@ -48,10 +48,11 @@ for(const theme of ['light','dark'] as const){
 
    await expect(page.locator('.student-progress-anchor,.forensic-watermark')).toHaveCount(0);
    await expect(page.getByRole('button',{name:/achievements|your progress/i})).toHaveCount(0);
-   expect(api.requests.filter(path=>/dashboard\/student|analytics|readiness|achievements/.test(path))).toEqual([]);
+   expect(api.requests.filter(path=>/analytics|readiness|achievements/.test(path))).toEqual([]);
    await noOverflow(page);
    const profile=await page.locator('.pp-profile').boundingBox();
    expect(profile).not.toBeNull();expect(profile!.x).toBeGreaterThanOrEqual(0);expect(profile!.x+profile!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+   await expect(page.locator('.study-flame')).toContainText('4 days in a row');
    await capture(page,`student-dashboard-${theme}`);
  });
  test(`bundle map keeps hierarchy, bundle context and locked weeks in ${theme}`,async({page})=>{

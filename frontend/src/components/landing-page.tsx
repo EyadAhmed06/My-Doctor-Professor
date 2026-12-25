@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { BRAND_NAME, BRAND_TAGLINE, BrandLockup } from "./brand";
 import { useAuth } from "./auth-provider";
 import { ThemeToggle } from "./app-theme";
+import { LiveQuestionDemo } from "./live-question-demo";
 import { useLocale } from "./locale-provider";
 import "./landing-i18n.css";
 import "./landing-light-media.css";
@@ -138,6 +139,8 @@ const year=Math.ceil(semester/2);
         <img className="hero-duo-light" src="/media/hero-doctor-professor-light-final.webp?v=20260829-final-v2" alt={t("The Doctor representing clinical precision and The Professor representing academic wisdom", "الطبيب ممثلًا للدقة السريرية والأستاذ ممثلًا للحكمة الأكاديمية")} />
       </figure>
     </section>
+
+    <LiveQuestionDemo />
 
     <section className="public-section story-section" id="about">
       <div className="section-heading"><span>{t("ABOUT US", "من نحن")}</span><h2>{t("Created from the same challenges you face.", "نشأت المنصة من التحديات نفسها التي تواجهها.")}</h2></div>
