@@ -95,7 +95,10 @@ html[data-theme=light] .student-home .student-page-title::before { --lamp: 92 11
 
 /* Words still ahead of the reader, and the ones being reached (reading-light.tsx). */
 .public-home ::highlight(mdp-ahead) { color: #4b567c; }
+.public-home ::highlight(mdp-next) { color: #4a8f9e; }
 .public-home ::highlight(mdp-current) { color: #49d2c6; }
+html[data-theme=light] .public-home ::highlight(mdp-next) { color: #7f8cdd; }
+html[data-theme] .public-home .live-question ::highlight(mdp-next) { color: #4a8f9e; }
 html[data-theme=light] .public-home ::highlight(mdp-ahead) { color: #b3bcd6; }
 html[data-theme=light] .public-home ::highlight(mdp-current) { color: #4a5be0; }
 html[data-theme] .public-home .live-question ::highlight(mdp-ahead) { color: #4b567c; }

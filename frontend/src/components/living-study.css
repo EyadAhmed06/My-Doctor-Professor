@@ -142,7 +142,7 @@ html[data-theme] .public-home .live-question-copy > p { max-width: 52ch; margin:
 
 @media (prefers-reduced-motion: no-preference) {
   .live-question:not(.is-seen) .live-question-trace { --at: 0%; }
-  .live-question-trace :is(svg + svg, i) { transition: clip-path 3.2s linear, transform 3.2s linear; }
+  .live-question-trace :is(svg + svg, i) { transition: clip-path 6.4s linear, transform 6.4s linear; }
   .live-question.is-seen .live-question-card:not(.is-answered) .live-question-trace svg + svg { animation: mdp-trace-clip 4.4s linear backwards; }
   .live-question.is-seen .live-question-card:not(.is-answered) .live-question-trace i { animation: mdp-trace-head 4.4s linear backwards; }
   .live-question.is-seen .live-question-steps div { animation: mdp-step-in .7s var(--mdp-spring) backwards; }
@@ -152,7 +152,7 @@ html[data-theme] .public-home .live-question-copy > p { max-width: 52ch; margin:
   .live-question.is-seen .live-question-options button:nth-child(2) { animation-delay: .08s; }
   .live-question.is-seen .live-question-options button:nth-child(3) { animation-delay: .16s; }
   .live-question.is-seen .live-question-options button:nth-child(4) { animation-delay: .24s; }
-  .live-question-why p span { animation: mdp-word .5s linear both; animation-delay: calc(var(--word) / var(--words) * 3.1s); }
+  .live-question-why p span { animation: mdp-word .9s linear both; animation-delay: calc(var(--word) / var(--words) * 6s); }
   .live-question-why button { animation: mdp-option-in .4s 3.2s ease-out backwards; }
 
   /* A soft light crosses a correct answer once; a wrong one gives a small nudge. */

@@ -7,7 +7,8 @@ type Block = { element: Element; words: StaticRange[]; lit: number };
 
 /** Where in the window the light falls: words above this line have been read. */
 const READING_LINE = .72;
-const WORDS_PER_SECOND = 26;
+/** About the pace of someone reading along. */
+const WORDS_PER_SECOND = 7;
 
 function collect(root: Element): Block[] {
   const blocks: Block[] = [];
@@ -37,7 +38,8 @@ export function ReadingLight() {
     if (!root || typeof Highlight === "undefined" || !CSS.highlights || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const ahead = new Highlight();
     const current = new Highlight();
-    current.priority = 1;
+    const next = new Highlight();
+    current.priority = next.priority = 1;
     const blocks = collect(root);
     let frame = 0;
     let last = 0;
@@ -50,6 +52,7 @@ export function ReadingLight() {
       const atEnd = scrollY + innerHeight >= document.documentElement.scrollHeight - 4;
       const boxes = blocks.map(({ element }) => element.getBoundingClientRect());
       current.clear();
+      next.clear();
       blocks.forEach((block, index) => {
         const { top, bottom, height } = boxes[index];
         const count = block.words.length;
@@ -58,14 +61,19 @@ export function ReadingLight() {
         // Away from the window there is nothing to watch, so it settles at once.
         if (bottom < 0 || top > innerHeight) block.lit = target;
         else {
-          const speed = step * Math.max(WORDS_PER_SECOND, Math.abs(target - block.lit) * 3);
+          // Text that has climbed to the top of the window catches up, so nobody waits to read it.
+          const pace = bottom < innerHeight * .4 ? WORDS_PER_SECOND * 4 : WORDS_PER_SECOND;
+          const speed = step * pace;
           block.lit += Math.max(-speed, Math.min(speed, target - block.lit));
         }
         const after = Math.round(block.lit);
         for (let word = before; word < after; word++) ahead.delete(block.words[word]);
         for (let word = after; word < before; word++) ahead.add(block.words[word]);
         if (block.lit !== target) moving = true;
-        if (after > 0 && after < count) for (const word of block.words.slice(Math.max(0, after - 2), after)) current.add(word);
+        if (after > 0 && after < count) {
+          for (const word of block.words.slice(Math.max(0, after - 2), after)) current.add(word);
+          for (const word of block.words.slice(after, after + 2)) next.add(word);
+        }
       });
       frame = moving ? requestAnimationFrame(draw) : 0;
     };
@@ -78,6 +86,7 @@ export function ReadingLight() {
     for (const block of blocks) for (const word of block.words) ahead.add(word);
     CSS.highlights.set("mdp-ahead", ahead);
     CSS.highlights.set("mdp-current", current);
+    CSS.highlights.set("mdp-next", next);
     wake();
     addEventListener("scroll", wake, { passive: true });
     addEventListener("resize", wake);
@@ -87,6 +96,7 @@ export function ReadingLight() {
       removeEventListener("resize", wake);
       CSS.highlights.delete("mdp-ahead");
       CSS.highlights.delete("mdp-current");
+      CSS.highlights.delete("mdp-next");
     };
   }, [locale]);
 
