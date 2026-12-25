@@ -46,3 +46,37 @@ test('reduced motion switches instantly and keeps the sun and moon still', async
   await page.waitForTimeout(400);
   expect(await toggle.locator('.theme-halo, .theme-sun-body').evaluateAll(parts => parts.map(part => part.getAttribute('style') || ''))).toEqual(['', '']);
 });
+
+test('browsers without view transitions still get the sky and a clean page afterwards', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.addInitScript(() => { Object.defineProperty(Document.prototype, 'startViewTransition', { value: undefined, configurable: true }); });
+  await page.goto('/login');
+  const html = page.locator('html');
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await page.locator('.global-theme-toggle:visible').first().click();
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('.theme-sky-live.theme-sky-moon')).toHaveCount(1);
+  await expect(page.locator('.theme-sky')).toHaveCount(0);
+  await expect(html).not.toHaveClass(/theme-switching/);
+});
+
+test('the page takes clicks while the moon is still on screen', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/login');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.evaluate(() => {
+    // Record whether the sky was still there at the moment the page took a click.
+    document.addEventListener('click', event => {
+      if ((event.target as Element).closest('input')) document.documentElement.dataset.skyAtClick = String(document.querySelectorAll('.theme-sky-live').length);
+    });
+    new MutationObserver((_, observer) => {
+      if (!document.querySelector('.theme-sky-live') || document.documentElement.classList.contains('theme-switching')) return;
+      observer.disconnect();
+      const box = document.querySelector('input[type=email]')!.getBoundingClientRect();
+      (document.elementFromPoint(box.x + 20, box.y + box.height / 2) as HTMLElement).click();
+    }).observe(document.documentElement, { subtree: true, childList: true, attributes: true });
+  });
+  await page.locator('.global-theme-toggle:visible').first().click();
+  await expect(page.locator('html')).toHaveAttribute('data-sky-at-click', '1');
+  await expect(page.locator('.theme-sky')).toHaveCount(0);
+});
