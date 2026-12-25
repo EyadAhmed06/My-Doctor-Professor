@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { FiCheck, FiRotateCcw, FiX } from "react-icons/fi";
 import { useLocale } from "./locale-provider";
+import { LitText } from "./reading-light";
 
 type Text = { en: string; ar: string };
 type Step = { title: Text; detail: Text };
@@ -100,14 +101,14 @@ export function LiveQuestionDemo() {
 
   return <section className={`public-section live-question ${seen ? "is-seen" : ""}`} ref={root} data-no-auto-translate aria-labelledby="live-question-title">
     <div className="live-question-stage">
-      <div className="live-question-copy">
+      <LitText><div className="live-question-copy">
         <span className="section-kicker">{t("SEE IT WORK", "شاهد كيف يعمل")}</span>
         <h2 id="live-question-title">{t("Every question teaches you why.", "كل سؤال يعلّمك السبب.")}</h2>
         <p>{t("Pick an answer and the explanation follows, step by step. This is what practice feels like inside.", "اختر إجابة، ويأتيك الشرح خطوة بخطوة. هكذا يكون التدريب داخل المنصة.")}</p>
         <ol aria-label={t("Sample questions", "أسئلة تجريبية")}>
           {samples.map((_, index) => <li key={index}><button type="button" aria-pressed={step === index} onClick={() => go(index)}>{index === 0 ? t("Watch one", "شاهد سؤالًا") : t("Your turn", "دورك الآن")}</button></li>)}
         </ol>
-      </div>
+      </div></LitText>
       <div className={`live-question-card ${answered ? (right ? "is-answered is-right" : "is-answered is-wrong") : ""}`} key={step}>
         <div className="live-question-ask">
           <p className="live-question-stem" id="live-question-stem">{sample.stem[locale]}</p>

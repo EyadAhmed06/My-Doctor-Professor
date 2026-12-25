@@ -93,13 +93,10 @@ html[data-theme=light] .student-home .student-page-title::before { --lamp: 92 11
 .public-home .journey-hero-actions a { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .public-home .brand-words { direction: ltr; }
 
-/* Words still ahead of the reader, and the ones being reached (reading-light.tsx). */
-.public-home ::highlight(mdp-ahead) { color: #4b567c; }
-.public-home ::highlight(mdp-next) { color: #4a8f9e; }
-.public-home ::highlight(mdp-current) { color: #49d2c6; }
-html[data-theme=light] .public-home ::highlight(mdp-next) { color: #7f8cdd; }
-html[data-theme] .public-home .live-question ::highlight(mdp-next) { color: #4a8f9e; }
-html[data-theme=light] .public-home ::highlight(mdp-ahead) { color: #b3bcd6; }
-html[data-theme=light] .public-home ::highlight(mdp-current) { color: #4a5be0; }
-html[data-theme] .public-home .live-question ::highlight(mdp-ahead) { color: #4b567c; }
-html[data-theme] .public-home .live-question ::highlight(mdp-current) { color: #49d2c6; }
+/* The reading light: words still ahead, and the accent they pass through (reading-light.tsx). */
+.public-home { --read-ahead: #4b567c; --read-accent: #49d2c6; }
+html[data-theme=light] .public-home { --read-ahead: #b3bcd6; --read-accent: #4a5be0; }
+html[data-theme] .public-home .live-question { --read-ahead: #4b567c; --read-accent: #49d2c6; }
+.is-reading mdp-word { color: var(--read-ahead); transition: color .9s ease-in-out; }
+.is-reading mdp-word.is-lit { color: inherit; transition: none; animation: mdp-read 1.9s ease-in-out; }
+@keyframes mdp-read { 0% { color: var(--read-ahead); } 50% { color: var(--read-accent); } }
