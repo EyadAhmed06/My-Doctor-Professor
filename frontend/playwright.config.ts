@@ -1,3 +1,4 @@
+import { availableParallelism } from 'node:os';
 import { defineConfig, devices } from '@playwright/test';
 
 const playwrightPort = Number(process.env.PLAYWRIGHT_PORT || 3001);
@@ -8,7 +9,9 @@ export default defineConfig({
   timeout: 45_000,
   expect: { timeout: 10_000 },
   fullyParallel: false,
-  workers: process.env.CI ? 4 : undefined,
+  // One worker per CPU, up to four. Private repositories get two-CPU runners,
+  // where four WebKit pages at once slow every test past its timeout.
+  workers: process.env.CI ? Math.min(4, availableParallelism()) : undefined,
   retries: 1,
   reporter: [['list']],
   use: {
