@@ -58,6 +58,7 @@ import "@/components/public-and-study.css";
 import "@/components/theme-motion.css";
 import "@/components/living-study.css";
 import "@/components/lamp-style.css";
+import "@/components/silk-lines.css";
 
 export const metadata: Metadata = {
   title: BRAND_NAME,
