@@ -110,14 +110,12 @@ export function useAppTheme() {
   return value;
 }
 
-const orbProps = { viewBox: "0 0 24 24", width: "1em", height: "1em", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
-
 const TICK = 125;
 const wave = (time: number, period: number) => Math.sin((time / period) * Math.PI * 2);
 
 /**
  * Moves the resting sun or moon in tiny steps, eight times a second. At icon
- * size each step is under a quarter of a pixel, so it looks continuous, while
+ * size each step is under half a pixel, so it looks continuous, while
  * an endless CSS animation made Safari redraw the page on every frame.
  */
 function useRestingMotion(button: React.RefObject<HTMLButtonElement | null>) {
@@ -130,41 +128,27 @@ function useRestingMotion(button: React.RefObject<HTMLButtonElement | null>) {
       const still = reduced.matches || root.dataset.reducedMotion === "true";
       const time = performance.now();
       const set = (selector: string, style: { transform?: string; opacity?: string }) =>
-        element.querySelectorAll<HTMLElement | SVGElement>(selector).forEach((part) => {
+        element.querySelectorAll<HTMLElement>(selector).forEach((part) => {
           if (still) part.removeAttribute("style"); else Object.assign(part.style, style);
         });
       const glow = wave(time, 4500);
       set(".theme-halo", { opacity: (.22 + glow * .12).toFixed(3), transform: `scale(${(.98 + glow * .1).toFixed(3)})` });
       set(".theme-sun-body", { transform: `rotate(${((time / 26000) * 360 % 360).toFixed(2)}deg)` });
       set(".theme-moon-body", { transform: `rotate(${(wave(time, 7000) * 8.5).toFixed(2)}deg)` });
-      set(".theme-stars", { opacity: (.6 + wave(time, 3600) * .35).toFixed(3) });
     };
     const timer = setInterval(move, TICK);
     return () => clearInterval(timer);
   }, [button]);
 }
 
+// The sun and moon are small pictures drawn in the site's gold and violet; see
+// theme-motion.css.
 function SunIcon({ className = "" }: { className?: string }) {
-  return <b aria-hidden="true" className={`theme-orb ${className}`}>
-    <i className="theme-halo" />
-    <svg {...orbProps} className="theme-sun-body">
-      <circle cx="12" cy="12" r="4.6" fill="currentColor" fillOpacity=".22" />
-      <path d="M12 1.5v2M12 20.5v2M1.5 12h2M20.5 12h2M4.6 4.6 6 6M18 18l1.4 1.4M4.6 19.4 6 18M18 6l1.4-1.4" />
-    </svg>
-  </b>;
+  return <b aria-hidden="true" className={`theme-orb ${className}`}><i className="theme-halo" /><i className="theme-sun-body" /></b>;
 }
 
 function MoonIcon({ className = "" }: { className?: string }) {
-  return <b aria-hidden="true" className={`theme-orb ${className}`}>
-    <i className="theme-halo" />
-    <svg {...orbProps} className="theme-moon-body">
-      <path d="M20.5 13.2A8.6 8.6 0 1 1 10.8 3.5a6.7 6.7 0 0 0 9.7 9.7z" fill="currentColor" fillOpacity=".16" />
-    </svg>
-    <svg {...orbProps} className="theme-stars">
-      <circle cx="17.6" cy="5.4" r="1" fill="currentColor" stroke="none" />
-      <circle cx="21" cy="8.8" r=".7" fill="currentColor" stroke="none" />
-    </svg>
-  </b>;
+  return <b aria-hidden="true" className={`theme-orb ${className}`}><i className="theme-halo" /><i className="theme-moon-body" /></b>;
 }
 
 export function ThemeToggle({ compact = false, iconOnly = false }: { compact?: boolean; iconOnly?: boolean }) {

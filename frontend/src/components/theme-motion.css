@@ -69,19 +69,33 @@ html.theme-switching *::after {
 /* Resting sun and moon: slow, small movement with a faint halo. */
 .global-theme-toggle .theme-orb {
   position: relative;
+  display: inline-block;
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+/* Longer selector on purpose: page styles add padding that pushes it off centre. */
+button.global-theme-toggle.icon-only:has(> .theme-orb) {
   display: inline-grid;
   place-items: center;
+  place-content: center;
+  padding: 0 !important;
 }
-.global-theme-toggle .theme-orb > * { grid-area: 1 / 1; }
+.global-theme-toggle.icon-only .theme-orb { width: 27px; height: 27px; }
+.global-theme-toggle .theme-orb > * { position: absolute; display: block; }
+.global-theme-toggle :is(.theme-sun-body, .theme-moon-body) {
+  inset: 0;
+  background: center / contain no-repeat;
+}
+.global-theme-toggle .theme-sun-body { inset: -8%; background-image: url("./theme-orbs/sun.webp"); }
+.global-theme-toggle .theme-moon-body { background-image: url("./theme-orbs/moon.webp"); }
 .global-theme-toggle .theme-halo {
-  position: absolute;
-  inset: -42%;
+  inset: -34%;
   border-radius: 50%;
   background: radial-gradient(circle closest-side, currentColor, transparent);
   opacity: .22;
   pointer-events: none;
 }
-.global-theme-toggle .theme-stars { opacity: .7; }
 
 /* The movement itself is stepped by useRestingMotion in app-theme.tsx. */
 .global-theme-toggle .theme-orb > * { animation: none; transition: none; }
