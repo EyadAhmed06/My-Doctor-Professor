@@ -33,7 +33,7 @@ export function StudyFlame() {
 
   if (days === null) return null;
   const ar = locale === "ar";
-  const title = days === 0 ? (ar ? "أشعل شعلتك اليوم" : "Light your flame today") : ar ? arabicDays(shown || 1) : `${shown || 1} ${days === 1 ? "day" : "days in a row"}`;
+  const title = days === 0 ? (ar ? "أشعل شعلتك اليوم" : "Light your flame today") : ar ? arabicDays(shown || 1) : `${shown || 1} ${(shown || 1) === 1 ? "day" : "days in a row"}`;
   const goal = [3, 7, 30].find((value) => value > days);
   const detail = days === 0
     ? (ar ? "ذاكر أي شيء لتبدأ" : "Study anything to start")
