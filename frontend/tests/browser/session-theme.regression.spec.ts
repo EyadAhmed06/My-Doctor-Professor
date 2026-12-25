@@ -307,7 +307,7 @@ test('public light accents stay blue across semester selection and registration'
 test('a tap made before the page is ready still counts',async({page})=>{
   await signedOutJourney(page);
   let release!:()=>void;const bundle=new Promise<void>(resolve=>{release=resolve;});
-  await page.route('**/_next/static/chunks/main-app-*.js',async route=>{await bundle;await route.continue();});
+  await page.route(/\/_next\/static\/.*\.js/,async route=>{await bundle;await route.continue();});
   await page.goto('/',{waitUntil:'commit'});
   // WebKit keeps the streamed page hidden until its code arrives, so press the button itself.
   const year=page.locator('.journey-segments button').nth(2);
@@ -320,8 +320,35 @@ test('a tap made before the page is ready still counts',async({page})=>{
 
 for(const theme of ['light','dark'])test(`the saved ${theme} theme is there before the page's code loads`,async({page})=>{
   await page.addInitScript(theme=>localStorage.setItem('mdp-theme',theme),theme);
-  await page.route('**/_next/static/chunks/**',route=>route.abort());
+  await page.route(/\/_next\/static\/.*\.js/,route=>route.abort());
   await page.goto('/',{waitUntil:'commit'});
   await expect(page.locator('.public-hero')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
+});
+
+test('text typed before the login page is ready is kept',async({page})=>{
+  await signedOutJourney(page);
+  let release!:()=>void;const bundle=new Promise<void>(resolve=>{release=resolve;});
+  await page.route(/\/_next\/static\/.*\.js/,async route=>{await bundle;await route.continue();});
+  await page.goto('/login',{waitUntil:'commit'});
+  const email=page.locator('.login-form input[type=email]');const remember=page.locator('.login-form input[type=checkbox]');
+  await email.evaluate((field:HTMLInputElement)=>{field.value='learner@example.test';field.dispatchEvent(new Event('input',{bubbles:true}));});
+  await remember.evaluate((box:HTMLInputElement)=>box.click());
+  release();
+  await page.getByLabel('Password',{exact:true}).fill('TestPassword123');
+  await expect(page.locator('.login-form button[type=submit]')).toBeEnabled();
+  await expect(email).toHaveValue('learner@example.test');
+  await expect(remember).not.toBeChecked();
+  const sent=page.waitForRequest(request=>request.url().endsWith('/auth/login')&&request.method()==='POST');
+  await page.getByRole('button',{name:'Log in',exact:true}).click();
+  expect((await sent).postDataJSON()).toMatchObject({email:'learner@example.test',password:'TestPassword123'});
+});
+
+for(const [width,height] of [[390,844],[768,1024],[820,1180],[1180,820]])test(`login fits a ${width}px wide screen`,async({page})=>{
+  await signedOutJourney(page);await page.setViewportSize({width,height});await page.goto('/login');
+  await expect(page.locator('.auth-proof-strip')).toBeVisible();
+  const outside=await page.locator('.auth-proof-strip, .auth-proof-strip *, .login-card').evaluateAll(all=>all.filter(e=>{
+    const strip=(e.closest('.auth-proof-strip')??e).getBoundingClientRect();const box=e.getBoundingClientRect();
+    return box.right>Math.min(innerWidth,strip.right)+1||box.left<Math.max(0,strip.left)-1;}).length);
+  expect(outside).toBe(0);
 });
