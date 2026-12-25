@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import { BRAND_NAME, BRAND_TAGLINE, BrandLockup } from "./brand";
 import { useAuth } from "./auth-provider";
 import { ThemeToggle } from "./app-theme";
-import { ReadingLight } from "./reading-light";
+import { LitText, ReadingLight } from "./reading-light";
 import { LiveQuestionDemo } from "./live-question-demo";
 import { useLocale } from "./locale-provider";
 import "./landing-i18n.css";
@@ -144,6 +144,7 @@ const year=Math.ceil(semester/2);
 
     <LiveQuestionDemo />
 
+    <LitText>
     <section className="public-section story-section" id="about">
       <div className="section-heading"><span>{t("ABOUT US", "من نحن")}</span><h2>{t("Created from the same challenges you face.", "نشأت المنصة من التحديات نفسها التي تواجهها.")}</h2></div>
       <div className="story-copy"><p>{t("We are a group of doctors who were once exactly in your place. We understand how challenging it can be to find reliable, high-quality study materials—especially when it comes to high-yield questions and the tricky details that professors love to test.", "نحن مجموعة من الأطباء كنا يومًا في المكان نفسه الذي أنت فيه. ندرك صعوبة العثور على مواد دراسية موثوقة وعالية الجودة، خصوصًا الأسئلة عالية الأهمية والتفاصيل الدقيقة التي يركز عليها الأساتذة في الاختبارات.")}</p><p>{t("That struggle is what drove us to make a change. Five years ago, we launched My Doctor. Two years ago, we took a giant leap forward by releasing a completely redesigned version of our platform, alongside the very first weekly structured essay booklets that filled a huge gap for students.", "هذه الصعوبة هي ما دفعنا إلى التغيير. أطلقنا My Doctor قبل خمس سنوات، ثم قدمنا قبل عامين نسخة معاد تصميمها بالكامل من المنصة إلى جانب أول كتيبات مقالية أسبوعية منظمة لسد فجوة كبيرة لدى الطلاب.")}</p><p>{t("Today, we bring MCQs and essay practice together in one place.", "واليوم نواصل هذا العمل من خلال My Doctor & The Professor لنكون مصدرًا موثوقًا لأسئلة الاختيار من متعدد والأسئلة المقالية معًا.")}</p></div>
@@ -190,6 +191,8 @@ const year=Math.ceil(semester/2);
     
 
     <section className="public-cta"><BrandLockup ariaLabel={t(`${BRAND_NAME} home`, `الصفحة الرئيسية لـ ${BRAND_NAME}`)} /><div><span>{user ? t(`Welcome back, ${firstName}`, `مرحبًا بعودتك، ${firstName}`) : t("Ready when you are", "نحن جاهزون عندما تكون جاهزًا")}</span><h2>{user ? t("Continue from where you left off.", "واصل من حيث توقفت.") : t("Build a clearer path through medicine.", "ابنِ مسارًا أوضح خلال دراسة الطب.")}</h2><p>{user ? t("Your authenticated workspace is ready without signing in again.", "مساحة تعلمك جاهزة دون الحاجة إلى تسجيل الدخول مرة أخرى.") : t("Create your academic workspace and begin with your current year.", "أنشئ مساحة تعلمك الأكاديمية وابدأ من سنتك الحالية.")}</p></div><Link className="public-button" href={user ? workspaceHref : signup}>{user ? t("Open dashboard", "فتح لوحة التحكم") : t("Create your account", "إنشاء حسابك")} {arrow}</Link></section>
+
+    </LitText>
 
     <footer className="public-footer">
       <div className="footer-main"><div><BrandLockup showTagline tagline={t(BRAND_TAGLINE, "حكمة الأستاذ. دقة الطبيب.")} ariaLabel={t(`${BRAND_NAME} home`, `الصفحة الرئيسية لـ ${BRAND_NAME}`)} /><p>{t("Reliable academic support for medical students—from weekly learning to exam preparation.", "دعم أكاديمي موثوق لطلاب الطب، من التعلم الأسبوعي إلى الاستعداد للاختبارات.")}</p></div><div><h4>{t("Product", "المنتج")}</h4><a href="#features">{t("Features", "المزايا")}</a><a href="#curriculum">{t("Academic years", "السنوات الدراسية")}</a><Link href="/dashboard">{t("Dashboard", "لوحة التحكم")}</Link><Link href="/dashboard">{t("Study workspace", "مساحة الدراسة")}</Link></div><div><h4>{t("Learning", "التعلم")}</h4><Link href="/bundles">{t("Learning bundles", "الحزم التعليمية")}</Link><Link href="/notebook">{t("Notebook", "دفتر الملاحظات")}</Link><Link href="/flashcards">{t("Flashcards", "البطاقات التعليمية")}</Link><Link href="/guidelines">{t("Guidelines", "الإرشادات")}</Link></div><div><h4>{t("Company", "الشركة")}</h4><a href="#about">{t("About us", "من نحن")}</a><a href="#goal">{t("Our goal", "هدفنا")}</a><a href="#why-us">{t("Why choose us", "لماذا تختارنا")}</a><a href="mailto:support@mydoctorprofessor.com">{t("Contact", "تواصل معنا")}</a><Link href="/privacy">{t("Privacy", "الخصوصية")}</Link><Link href="/terms">{t("Terms", "الشروط")}</Link></div></div>
