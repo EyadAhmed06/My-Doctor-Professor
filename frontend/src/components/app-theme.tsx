@@ -2,6 +2,8 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import moonPicture from "./theme-orbs/moon.webp";
+import sunPicture from "./theme-orbs/sun.webp";
 
 export type Theme = "light" | "dark";
 export type ThemePreference = Theme | "system";
@@ -66,6 +68,11 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
 
   const switching = useRef(false);
 
+  // Fetch both pictures early so the first switch already has them.
+  useEffect(() => {
+    for (const picture of [moonPicture, sunPicture]) new Image().src = picture.src;
+  }, []);
+
   // Switches theme with a circular reveal that grows from the toggle. Falls
   // back to an instant switch without View Transitions or with reduced motion.
   const switchTo = (value: ThemePreference, next: Theme, origin?: { x: number; y: number }) => {
@@ -79,7 +86,13 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
     root.classList.add("theme-switching");
     root.style.setProperty("--theme-x", `${x}px`);
     root.style.setProperty("--theme-y", `${y}px`);
+    // A moon with stars rises into the dark theme, a sun with rays into the light one.
+    const sky = document.createElement("div");
+    sky.className = `theme-sky theme-sky-${next === "dark" ? "moon" : "sun"}`;
+    sky.setAttribute("aria-hidden", "true");
+    sky.append(document.createElement("i"));
     const transition = doc.startViewTransition(() => {
+      document.body.append(sky);
       flushSync(() => setPreference(value));
       root.dataset.theme = next;
       root.dataset.themePreference = value;
@@ -90,7 +103,7 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
         { duration: 700, easing: "cubic-bezier(.65,0,.25,1)", pseudoElement: "::view-transition-new(root)" },
       );
     }).catch(() => undefined);
-    transition.finished.finally(() => { root.classList.remove("theme-switching"); switching.current = false; });
+    transition.finished.finally(() => { sky.remove(); root.classList.remove("theme-switching"); switching.current = false; });
   };
 
   const setTheme = (value: ThemePreference) => {
