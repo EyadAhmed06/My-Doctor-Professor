@@ -119,3 +119,35 @@ test('with reduced motion every word is lit from the start', async ({ page }) =>
   await expect(page.locator('mdp-word').first()).toBeAttached();
   expect(await wordsAhead(page)).toBe(0);
 });
+
+const neuronPicture = (page: Page) => page.locator('.neuron-field:visible').evaluate(async (canvas: HTMLCanvasElement) => {
+  await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+  return canvas.toDataURL();
+});
+const neuronIsDrawn = (page: Page) => page.locator('.neuron-field:visible').evaluate((canvas: HTMLCanvasElement) =>
+  canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.some(value => value > 0));
+
+test('a neuron sways behind the home page and never takes a tap', async ({ page }) => {
+  await page.goto('/');
+  await expect.poll(() => neuronIsDrawn(page)).toBe(true);
+  const before = await neuronPicture(page);
+  await expect.poll(async () => await neuronPicture(page) !== before).toBe(true);
+  const field = await page.locator('.neuron-field:visible').evaluate(canvas => ({
+    taps: getComputedStyle(canvas).pointerEvents, layer: getComputedStyle(canvas).zIndex, hidden: canvas.getAttribute('aria-hidden'),
+    overflow: document.documentElement.scrollWidth - innerWidth,
+  }));
+  expect(field).toEqual({ taps: 'none', layer: '-1', hidden: 'true', overflow: expect.any(Number) });
+  expect(field.overflow).toBeLessThanOrEqual(0);
+});
+
+test('with reduced motion the neuron stands still, and follows the theme', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await expect.poll(() => neuronIsDrawn(page)).toBe(true);
+  // The page settles (fonts, pictures) before the comparison.
+  await page.waitForLoadState('networkidle');
+  await expect.poll(async () => { const first = await neuronPicture(page); await page.waitForTimeout(250); return first === await neuronPicture(page); }).toBe(true);
+  const before = await neuronPicture(page);
+  await page.locator('.public-home .global-theme-toggle:visible').first().click();
+  await expect.poll(async () => await neuronPicture(page) !== before).toBe(true);
+});
