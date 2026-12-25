@@ -7,6 +7,7 @@ import {useAuth} from './auth-provider';
 import {useLocale} from './locale-provider';
 import {ErrorState,PageSkeleton} from './async-state';
 import {TeachingIdentity} from './teaching-identity';
+import {StudyFlame} from './study-flame';
 import {bundleHref,dateKey,sessionHref,sessionTitle,type LearningBundle,type StudyCalendar,type StudySession} from './student-learning-model';
 
 export function ConnectedDashboardPage(){
@@ -29,7 +30,7 @@ export function ConnectedDashboardPage(){
  const firstName=(user?.fullName||user?.full_name||'').split(/\s+/)[0];
  const planned=sessions.filter(s=>s.status==='PLANNED');
  return <main className="student-home student-surface">
-  <header className="student-page-title"><div><span className="student-kicker">{new Date().toLocaleDateString(locale==='ar'?'ar-EG':undefined,{weekday:'long',month:'long',day:'numeric'})}</span><h1>{translate('Your study desk')}{firstName?<span>, {firstName}</span>:null}</h1><p>{translate('One place to learn, practise, and pick up where you left off.')}</p></div></header>
+  <header className="student-page-title"><div><span className="student-kicker">{new Date().toLocaleDateString(locale==='ar'?'ar-EG':undefined,{weekday:'long',month:'long',day:'numeric'})}</span><h1>{translate('Your study desk')}{firstName?<span>, {firstName}</span>:null}</h1><p>{translate('One place to learn, practise, and pick up where you left off.')}</p></div><StudyFlame/></header>
   {error&&<ErrorState title={translate('Your learning could not load')} description={error} onRetry={()=>void load()}/>}
   {loading?<PageSkeleton variant="cards" label={translate('Loading your learning')}/>:<>
    <div className="student-home-lead">

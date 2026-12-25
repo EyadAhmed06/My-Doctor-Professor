@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "./auth-provider";
 import { Panel, ProductShell } from "./product-shell";
+import { ResultSummary } from "./result-summary";
 import { TutorOptionReview } from "./tutor-option-review";
 import "./assessment-session.css";
 
@@ -101,6 +102,7 @@ export function AssessmentReview({ attemptId, source = "assessments" }: { attemp
   return <ProductShell><main className="pp-page exam-session-page"><Panel title="Assessment submitted" className="exam-review-panel">
     <h2>{review.attempt.test?.title || "Assessment complete"}</h2>
     <p>Your submitted answers and saved annotations are shown below.</p>
+    <ResultSummary questions={review.questions} />
     {review.questions.map((item, index) => {
       const selectedOption = item.question.options.find((option) => option.id === item.answer?.selectedOptionId);
       const correctOption = item.question.options.find((option) => option.isCorrect);

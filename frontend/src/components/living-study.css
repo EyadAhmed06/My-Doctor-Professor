@@ -1,0 +1,195 @@
+/* Small moments that respond to studying: the sample question on the home page,
+   answer feedback, the result ring and the study flame. Every animation runs a
+   limited number of times, so nothing keeps repainting while someone reads. */
+
+/* Sample question. It sits on a dark stage in both themes, so it uses the dark
+   theme's own colours whatever the page around it is wearing. */
+.live-question {
+  --right: #49d2a0;
+  --wrong: #ff8f78;
+  --stage-light: #49d2c6;
+}
+html[data-theme] .public-home .live-question {
+  --pub-panel: #111a35;
+  --pub-line: #2b3658;
+  --pub-text: #f7f7fb;
+  --pub-muted: #a9b3cf;
+  --pub-teal: var(--stage-light);
+  position: relative;
+  max-width: none;
+  width: auto;
+  margin-inline: 0;
+  padding: clamp(44px, 6vw, 84px) max(20px, calc((100% - 1240px) / 2), 4vw);
+  background: radial-gradient(90% 70% at 50% 108%, rgb(73 210 198 / .1), transparent 70%), #0a1026;
+  color: var(--pub-text);
+}
+.live-question-copy { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 32px; align-items: end; margin-bottom: clamp(24px, 3vw, 40px); }
+.live-question-copy > :is(.section-kicker, h2) { grid-column: 1 / -1; }
+html[data-theme] .public-home .live-question .section-kicker { color: var(--stage-light) !important; }
+html[data-theme] .public-home .live-question-copy h2 { margin: 8px 0 6px; font-size: clamp(30px, 4vw, 54px); line-height: 1.1; color: var(--pub-text) !important; text-wrap: balance; }
+html[data-theme] .public-home .live-question-copy > p { max-width: 52ch; margin: 0; color: var(--pub-muted) !important; }
+.live-question-copy ol { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.live-question-copy ol button,
+.live-question-why button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--pub-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--pub-text);
+  font: 600 15px/1 inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+.live-question-copy ol button[aria-pressed=true] { border-color: var(--pub-teal); color: var(--pub-teal); }
+.live-question-card { color: var(--pub-text); }
+.live-question-ask { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px clamp(24px, 4vw, 56px); align-items: center; }
+.public-home .live-question .live-question-stem { margin: 0; font-size: clamp(17px, 1.6vw, 22px); line-height: 1.55; color: var(--pub-text) !important; }
+
+/* The steps light up as the line below reaches them. */
+.live-question-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: clamp(24px, 3vw, 38px); }
+.live-question-steps div { display: grid; align-content: start; gap: 2px; padding: 12px 16px; border: 1px solid var(--pub-line); border-radius: 14px; font-size: 16px; line-height: 1.45; }
+.live-question-steps b { font-size: 14px; font-weight: 600; color: var(--stage-light); }
+.live-question-steps div:last-child { color: var(--pub-muted); }
+.live-question-steps div:last-child b { color: var(--pub-muted); }
+.is-answered .live-question-steps div:last-child { border-color: var(--right); color: var(--pub-text); box-shadow: 0 20px 44px -22px var(--right); }
+.is-answered .live-question-steps div:last-child b { color: var(--right); }
+.live-question-trace { --at: 62%; position: relative; height: 96px; margin-top: 12px; }
+.is-answered .live-question-trace { --at: 100%; }
+.live-question-trace svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.live-question-trace path { fill: none; stroke: #39456a; stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.live-question-trace svg + svg { clip-path: inset(0 calc(100% - var(--at)) 0 0); }
+.live-question-trace svg + svg path { stroke: var(--stage-light); }
+/* The reading line: a full-width box moved by transform, drawn on its left edge. */
+.live-question-trace i { position: absolute; inset: -4px 0; transform: translateX(var(--at)); pointer-events: none; }
+.live-question-trace i::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 2px; background: var(--stage-light); box-shadow: 0 0 12px rgb(73 210 198 / .8); }
+.live-question-trace i::after { content: ""; position: absolute; left: -80px; top: -32px; width: 160px; bottom: -32px; background: radial-gradient(closest-side, rgb(73 210 198 / .2), transparent); }
+.live-question-trace { overflow-x: clip; overflow-y: visible; }
+
+.live-question-options { display: grid; gap: 9px; }
+.live-question-options button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 50px;
+  padding: 8px 14px;
+  border: 1px solid var(--pub-line);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--pub-text);
+  font: inherit;
+  font-size: 16px;
+  text-align: start;
+  cursor: pointer;
+}
+.live-question-options button:not(:disabled):hover { border-color: var(--pub-teal); }
+.live-question-options button:disabled { cursor: default; opacity: 1; }
+.live-question-options button.is-quiet { color: var(--pub-muted); }
+.live-question-options b { flex: 0 0 28px; height: 28px; display: grid; place-items: center; border: 1px solid currentColor; border-radius: 50%; font-size: 14px; }
+.live-question-options span { flex: 1; }
+.live-question-options svg { flex: none; width: 20px; height: 20px; }
+.live-question-options .answer-correct { border-color: var(--right); background-color: color-mix(in srgb, var(--right) 10%, transparent); }
+.live-question-options .answer-incorrect { border-color: var(--wrong); background-color: color-mix(in srgb, var(--wrong) 9%, transparent); }
+.live-question-options .answer-correct :is(b, svg) { color: var(--right); }
+.live-question-options .answer-incorrect :is(b, svg) { color: var(--wrong); }
+/* Room for the explanation is reserved, so the page never jumps while reading. */
+.live-question-why { min-height: 176px; padding-top: 14px; }
+.live-question-why strong { color: var(--right); font-size: 16px; }
+.is-wrong .live-question-why strong { color: var(--wrong); }
+.public-home .live-question .live-question-why p { max-width: 60ch; margin: 4px 0 16px; font-size: clamp(17px, 1.7vw, 22px); font-weight: 500; line-height: 1.55; color: var(--pub-text) !important; }
+.live-question-why button { display: inline-flex; align-items: center; gap: 8px; border-color: var(--stage-light); color: var(--stage-light); }
+@media (max-width: 900px) {
+  .live-question-copy, .live-question-ask { grid-template-columns: minmax(0, 1fr); }
+  .live-question-copy { gap: 14px; }
+  .live-question-steps { gap: 8px; }
+  .live-question-steps div { padding: 10px; font-size: 14px; }
+  .live-question-trace { height: 76px; }
+  .live-question-why { min-height: 290px; }
+}
+
+/* Result ring */
+.result-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 36px; margin: 18px 0 26px; padding: 20px 24px; border: 1px solid var(--p-line); border-radius: 18px; background: var(--p-panel2); }
+.result-ring { position: relative; flex: none; width: 132px; height: 132px; display: grid; place-items: center; }
+.result-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.result-ring circle { fill: none; stroke: var(--p-line); stroke-width: 9; }
+.result-ring circle + circle { stroke: #2ca56f; stroke-linecap: round; stroke-dasharray: var(--score) 1; }
+.result-ring[data-empty=true] circle + circle { stroke: none; }
+.result-ring strong { font-size: 34px; font-variant-numeric: tabular-nums; color: var(--p-text); }
+.result-ring small { font-size: 18px; color: var(--p-muted); }
+.result-summary dl { display: flex; flex-wrap: wrap; gap: 14px 34px; margin: 0; }
+.result-summary dt { font-size: 14px; color: var(--p-muted); }
+.result-summary dd { margin: 2px 0 0; font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--p-text); }
+.result-summary .is-right dd { color: #2ca56f; }
+.result-summary .is-wrong dd { color: var(--p-danger); }
+
+/* Study flame: it grows at 3, 7 and 30 days in a row. */
+.study-flame { --size: 30px; flex: none; display: flex; align-items: center; gap: 14px; padding: 12px 20px 12px 16px; border: 1px solid var(--p-line); border-radius: 18px; background: var(--p-panel); }
+.study-flame[data-stage="2"] { --size: 38px; }
+.study-flame[data-stage="3"] { --size: 47px; }
+.study-flame[data-stage="4"] { --size: 56px; }
+.study-flame > span { flex: none; width: 48px; display: grid; place-items: end center; }
+.study-flame svg { display: block; width: var(--size); height: auto; overflow: visible; }
+.study-flame path { transform-box: fill-box; transform-origin: 50% 100%; }
+.flame-outer { fill: #f0701e; }
+.flame-middle { fill: #ffb02e; }
+.flame-core { fill: #fff0b8; }
+.study-flame[data-stage="0"] path { fill: none; stroke: var(--p-muted); stroke-width: 2; }
+.study-flame[data-stage="0"] :is(.flame-middle, .flame-core) { display: none; }
+.student-workspace-v2 .study-flame p { margin: 0; display: grid; gap: 2px; }
+.study-flame strong { font-size: 17px; color: var(--p-text); font-variant-numeric: tabular-nums; }
+.study-flame small { font-size: 14px; color: var(--p-muted); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .live-question:not(.is-seen) .live-question-trace { --at: 0%; }
+  .live-question-trace :is(svg + svg, i) { transition: clip-path 7.4s linear, transform 7.4s linear; }
+  .live-question.is-seen .live-question-card:not(.is-answered) .live-question-trace svg + svg { animation: mdp-trace-clip 4.4s linear backwards; }
+  .live-question.is-seen .live-question-card:not(.is-answered) .live-question-trace i { animation: mdp-trace-head 4.4s linear backwards; }
+  .live-question.is-seen .live-question-steps div { animation: mdp-step-in .7s var(--mdp-spring) backwards; }
+  .live-question.is-seen .live-question-steps div:nth-child(2) { animation-delay: 2.1s; }
+  .live-question.is-seen .live-question-steps div:nth-child(3) { animation-delay: .1s; }
+  .live-question.is-seen .live-question-options button { animation: mdp-option-in .45s ease-out backwards; }
+  .live-question.is-seen .live-question-options button:nth-child(2) { animation-delay: .08s; }
+  .live-question.is-seen .live-question-options button:nth-child(3) { animation-delay: .16s; }
+  .live-question.is-seen .live-question-options button:nth-child(4) { animation-delay: .24s; }
+  .live-question-why p span { animation: mdp-word 1.1s linear both; animation-delay: calc(var(--word) / var(--words) * 7s); }
+  .live-question-why button { animation: mdp-option-in .4s 3.2s ease-out backwards; }
+
+  /* A soft light crosses a correct answer once; a wrong one gives a small nudge. */
+  .exam-answer-row.answer-correct,
+  .live-question.is-seen .live-question-options .answer-correct {
+    background-image: linear-gradient(105deg, transparent 40%, rgb(73 210 160 / .34) 50%, transparent 60%) !important;
+    background-size: 260% 100% !important;
+    background-repeat: no-repeat !important;
+    background-position: -80% 0;
+    animation: mdp-answer-sheen .95s ease-out both;
+  }
+  .exam-answer-row.answer-incorrect,
+  .live-question.is-seen .live-question-options .answer-incorrect { animation: mdp-answer-nudge .38s ease-out; }
+  :is(.exam-answer-row, .live-question-options button).answer-correct svg { animation: mdp-check-pop .5s .1s cubic-bezier(.3, 1.6, .5, 1) backwards; }
+  .tutor-explanation { animation: mdp-explain-in .48s cubic-bezier(.2, .8, .3, 1); }
+
+  .result-ring circle + circle { animation: mdp-ring-fill 1.1s cubic-bezier(.2, .7, .2, 1) backwards; }
+
+  .study-flame svg { animation: mdp-flame-light .7s cubic-bezier(.3, 1.4, .5, 1) backwards; }
+  .study-flame:not([data-stage="0"]) .flame-outer { animation: mdp-flicker 1.5s ease-in-out 6; }
+  .study-flame:not([data-stage="0"]) .flame-middle { animation: mdp-flicker 1.1s ease-in-out 8 reverse; }
+  .study-flame:not([data-stage="0"]) .flame-core { animation: mdp-flicker .9s ease-in-out 10; }
+}
+
+@keyframes mdp-trace-clip { from { clip-path: inset(0 100% 0 0); } }
+@keyframes mdp-trace-head { from { transform: translateX(0); } }
+@keyframes mdp-step-in { from { opacity: .3; transform: translateY(10px); } }
+@keyframes mdp-option-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes mdp-word { 0% { color: #5b678c; } 40% { color: var(--stage-light); } 100% { color: var(--pub-text); } }
+@keyframes mdp-answer-sheen { from { background-position: 130% 0; } to { background-position: -80% 0; } }
+@keyframes mdp-answer-nudge { 25% { transform: translateX(-5px); } 60% { transform: translateX(4px); } }
+@keyframes mdp-check-pop { from { opacity: 0; transform: scale(.3); } }
+@keyframes mdp-explain-in { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes mdp-ring-fill { from { stroke-dasharray: 0 1; } }
+@keyframes mdp-flame-light { from { opacity: 0; transform: translateY(6px) scale(.4); } }
+@keyframes mdp-flicker {
+  0%, 100% { transform: none; }
+  30% { transform: scale(.95, 1.06) rotate(-2deg); }
+  65% { transform: scale(1.04, .95) rotate(2deg); }
+}
