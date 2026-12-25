@@ -97,3 +97,25 @@ for (const theme of ['light', 'dark'])
     await expect(stage.locator('h2')).toHaveCSS('color', 'rgb(247, 247, 251)');
     expect(await page.evaluate(async () => (await document.fonts.load('600 40px "Readex Pro"', 'Aa')).length)).toBeGreaterThan(0);
   });
+
+const wordsAhead = (page: Page) => page.evaluate(() => (CSS as unknown as { highlights: Map<string, Set<unknown>> }).highlights?.get('mdp-ahead')?.size ?? -1);
+
+test('the words light up as the reader scrolls, and all are lit at the end', async ({ page }) => {
+  await page.goto('/');
+  test.skip(!await page.evaluate(() => 'highlights' in CSS), 'This browser shows the text normally');
+  await expect.poll(() => wordsAhead(page)).toBeGreaterThan(100);
+  const start = await wordsAhead(page);
+  await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight / 2, behavior: 'instant' }));
+  await expect.poll(() => wordsAhead(page)).toBeLessThan(start * .8);
+  expect(await wordsAhead(page)).toBeGreaterThan(0);
+  await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+  await expect.poll(() => wordsAhead(page)).toBe(0);
+});
+
+test('with reduced motion every word is lit from the start', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await expect(page.locator(question)).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(await wordsAhead(page)).toBe(-1);
+});
