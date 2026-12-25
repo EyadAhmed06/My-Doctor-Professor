@@ -7,6 +7,9 @@ const options = (prefix: string) => ids(prefix).map((id, index) => ({ id, option
 const reviewed = (key: string, answer: { selectedOptionId: string; isCorrect: boolean } | null, questionType = 'MCQ') =>
   ({ questionId: key, question: { id: key, questionText: `Question ${key}`, questionType, explanation: 'Because.', options: questionType === 'MCQ' ? options(key) : [] }, answer });
 
+// While the page streams in, a hidden copy of the section exists for a moment.
+const question = '.live-question:visible';
+
 async function student(page: Page, streak: number | 'fails', theme = 'light', locale = 'en') {
   await page.addInitScript(([theme, locale]) => { localStorage.removeItem('mdp_logged_out_at'); localStorage.setItem('mdp-theme', theme); localStorage.setItem('mdp-locale', locale); }, [theme, locale]);
   await page.route('**/api/v1/**', async route => {
@@ -34,8 +37,7 @@ async function student(page: Page, streak: number | 'fails', theme = 'light', lo
 
 test('the home page shows a question being answered, then lets the visitor try one', async ({ page }) => {
   await page.goto('/');
-  const demo = page.locator('.live-question');
-  await expect(demo).toHaveCount(1); // while the page streams in, a hidden copy exists for a moment
+  const demo = page.locator(question);
   await demo.scrollIntoViewIfNeeded();
   await demo.locator('.live-question-card').evaluate(element => element.scrollIntoView({ block: 'center' }));
   await expect(demo.locator('.answer-correct')).toContainText('Right coronary artery', { timeout: 15_000 });
@@ -54,8 +56,7 @@ test('the home page shows a question being answered, then lets the visitor try o
 test('with reduced motion the sample question waits for the visitor', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  const demo = page.locator('.live-question');
-  await expect(demo).toHaveCount(1); // while the page streams in, a hidden copy exists for a moment
+  const demo = page.locator(question);
   await demo.locator('.live-question-card').evaluate(element => element.scrollIntoView({ block: 'center' }));
   await page.waitForTimeout(5200);
   await expect(demo.locator('.answer-correct')).toHaveCount(0);
@@ -90,8 +91,7 @@ for (const theme of ['light', 'dark'])
   test(`the sample question sits on a dark stage in the ${theme} theme`, async ({ page }) => {
     await page.addInitScript(value => localStorage.setItem('mdp-theme', value), theme);
     await page.goto('/');
-    const stage = page.locator('.live-question');
-    await expect(stage).toHaveCount(1);
+    const stage = page.locator(question);
     await expect(stage).toHaveCSS('background-color', 'rgb(10, 16, 38)');
     await expect(stage.locator('.live-question-stem')).toHaveCSS('color', 'rgb(247, 247, 251)');
     await expect(stage.locator('h2')).toHaveCSS('color', 'rgb(247, 247, 251)');
