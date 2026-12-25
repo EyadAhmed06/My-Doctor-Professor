@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "@/components/assessment-reading-polish.css";
 import "@/components/product-pages.css";
-import { earlyInputScript } from "@/lib/early-input";
 import { AppThemeProvider } from "@/components/app-theme";
 import { BRAND_NAME, BRAND_TAGLINE } from "@/components/brand";
 import { AuthProvider } from "@/components/auth-provider";
@@ -77,7 +76,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       {/* Blocking on purpose: next/script runs it only once the bundle has loaded, after the wrong theme has been painted. */}
       {/* eslint-disable-next-line @next/next/no-sync-scripts */}
       <script src="/preference-bootstrap.js" />
-      <script dangerouslySetInnerHTML={{ __html: earlyInputScript }} />
+      {/* eslint-disable-next-line @next/next/no-sync-scripts */}
+      <script src="/early-input.js" />
     </head>
     <body><LocaleProvider><AppThemeProvider><AuthProvider><UxProvider><GlobalKeyboardShortcuts /><BundleQuizAvailabilityGuard /><InstructorTeachingProvider>{children}</InstructorTeachingProvider></UxProvider></AuthProvider></AppThemeProvider></LocaleProvider></body>
   </html>;
