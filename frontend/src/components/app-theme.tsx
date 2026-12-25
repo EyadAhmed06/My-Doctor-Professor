@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import cloudPicture from "./theme-orbs/cloud.webp";
 import moonPicture from "./theme-orbs/moon.webp";
 import sunPicture from "./theme-orbs/sun.webp";
 
@@ -68,9 +69,9 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
 
   const switching = useRef(false);
 
-  // Fetch both pictures early so the first switch already has them.
+  // Fetch the pictures early so the first switch already has them.
   useEffect(() => {
-    for (const picture of [moonPicture, sunPicture]) new Image().src = picture.src;
+    for (const picture of [moonPicture, sunPicture, cloudPicture]) new Image().src = picture.src;
   }, []);
 
   // Switches theme with a circular reveal that grows from the toggle. Falls
@@ -86,11 +87,16 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
     root.classList.add("theme-switching");
     root.style.setProperty("--theme-x", `${x}px`);
     root.style.setProperty("--theme-y", `${y}px`);
-    // A moon with stars rises into the dark theme, a sun with rays into the light one.
+    // The dark theme arrives with a moon, stars and a shooting star; the light one
+    // with a sun, turning rays and passing clouds.
     const sky = document.createElement("div");
     sky.className = `theme-sky theme-sky-${next === "dark" ? "moon" : "sun"}`;
     sky.setAttribute("aria-hidden", "true");
-    sky.append(document.createElement("i"));
+    for (const part of ["back", "body", "front"]) {
+      const layer = document.createElement("i");
+      layer.className = `theme-sky-${part}`;
+      sky.append(layer);
+    }
     const transition = doc.startViewTransition(() => {
       document.body.append(sky);
       flushSync(() => setPreference(value));
@@ -100,7 +106,7 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
     transition.ready.then(() => {
       root.animate(
         { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
-        { duration: 700, easing: "cubic-bezier(.65,0,.25,1)", pseudoElement: "::view-transition-new(root)" },
+        { duration: 1000, easing: "cubic-bezier(.45,.05,.2,1)", pseudoElement: "::view-transition-new(root)" },
       );
     }).catch(() => undefined);
     transition.finished.finally(() => { sky.remove(); root.classList.remove("theme-switching"); switching.current = false; });
