@@ -16,8 +16,10 @@ type ThemeContextValue = {
 };
 
 type ViewTransitionDocument = Document & {
-  startViewTransition?: (update: () => void) => { ready: Promise<void>; finished: Promise<void> };
+  startViewTransition?: (update: () => void) => { ready: Promise<void>; finished: Promise<void>; skipTransition: () => void };
 };
+// How long the moon or sun is on screen; matches theme-motion.css.
+const SKY_MS = 1900;
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 // Initial render must be identical on the server and during client hydration.
@@ -74,12 +76,12 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
     for (const picture of [moonPicture, sunPicture, cloudPicture]) new Image().src = picture.src;
   }, []);
 
-  // Switches theme with a circular reveal that grows from the toggle. Falls
-  // back to an instant switch without View Transitions or with reduced motion.
+  // Switches theme with a circular reveal that grows from the toggle.
+  // Reduced motion switches instantly.
   const switchTo = (value: ThemePreference, next: Theme, origin?: { x: number; y: number }) => {
     const doc = document as ViewTransitionDocument;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!doc.startViewTransition || still || switching.current || next === theme) { setPreference(value); return; }
+    if (still || switching.current || next === theme) { setPreference(value); return; }
     switching.current = true;
     const root = document.documentElement;
     const x = origin?.x ?? innerWidth - 40, y = origin?.y ?? 40;
@@ -97,19 +99,45 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
       layer.className = `theme-sky-${part}`;
       sky.append(layer);
     }
+    const finish = () => { root.classList.remove("theme-switching"); switching.current = false; };
+    // Plays the sky on the page itself, from the given moment, then removes it.
+    const playLive = (from: number) => {
+      sky.classList.add("theme-sky-live");
+      for (const animation of sky.getAnimations({ subtree: true })) animation.currentTime = from;
+      setTimeout(() => sky.remove(), SKY_MS - from);
+    };
+    document.querySelectorAll(".theme-sky").forEach((previous) => previous.remove());
+    if (!doc.startViewTransition) {
+      // Older browsers change colours at once, with the sky passing over the page.
+      document.body.append(sky);
+      playLive(0);
+      setPreference(value);
+      setTimeout(finish, 700);
+      return;
+    }
     const transition = doc.startViewTransition(() => {
       document.body.append(sky);
       flushSync(() => setPreference(value));
       root.dataset.theme = next;
       root.dataset.themePreference = value;
     });
-    transition.ready.then(() => {
-      root.animate(
+    transition.ready.then(async () => {
+      const reveal = root.animate(
         { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
         { duration: 1000, easing: "cubic-bezier(.45,.05,.2,1)", pseudoElement: "::view-transition-new(root)" },
       );
+      await reveal.finished;
+      // A page takes no taps during a view transition, so end it as soon as the
+      // colours are in place and let the sky finish its path over the live page.
+      const body = document.getAnimations().find((animation) =>
+        (animation.effect as KeyframeEffect | null)?.pseudoElement === "::view-transition-new(theme-sky-body)");
+      playLive(Math.min(Number(body?.currentTime ?? SKY_MS), SKY_MS));
+      transition.skipTransition();
     }).catch(() => undefined);
-    transition.finished.finally(() => { sky.remove(); root.classList.remove("theme-switching"); switching.current = false; });
+    transition.finished.finally(() => {
+      finish();
+      if (!sky.classList.contains("theme-sky-live")) sky.remove();
+    });
   };
 
   const setTheme = (value: ThemePreference) => {

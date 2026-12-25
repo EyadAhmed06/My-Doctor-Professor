@@ -106,10 +106,17 @@
     url("./theme-orbs/cloud.webp") 14% 34% / 31% no-repeat;
 }
 
-::view-transition { pointer-events: none; }
 ::view-transition-group(theme-sky-back) { z-index: 3; animation: none; }
 ::view-transition-group(theme-sky-body) { z-index: 4; animation: mdp-sky-across 1.9s cubic-bezier(.22, .7, .2, 1) both; }
 ::view-transition-group(theme-sky-front) { z-index: 5; animation: none; }
+
+/* Without view transitions the same movement runs on the page itself. */
+.theme-sky-live .theme-sky-body {
+  animation:
+    mdp-sky-across 1.9s cubic-bezier(.22, .7, .2, 1) both,
+    mdp-sky-rise 1.9s cubic-bezier(.3, .3, .15, 1) both,
+    mdp-sky-fade 1.9s ease-in-out both;
+}
 
 /* Sideways and upward travel run on different curves, which bends the path. */
 ::view-transition-new(theme-sky-body) {
@@ -117,16 +124,20 @@
     mdp-sky-rise 1.9s cubic-bezier(.3, .3, .15, 1) both,
     mdp-sky-fade 1.9s ease-in-out both;
 }
+.theme-sky-live.theme-sky-moon .theme-sky-back,
 html[data-theme=dark]::view-transition-new(theme-sky-back) {
   animation: mdp-sky-stars 1.9s cubic-bezier(.2, .6, .3, 1) both, mdp-sky-fade 1.9s ease-in-out both;
 }
+.theme-sky-live.theme-sky-moon .theme-sky-front,
 html[data-theme=dark]::view-transition-new(theme-sky-front) {
   transform: rotate(-32deg);
-  animation: mdp-sky-shoot .95s .55s cubic-bezier(.35, .1, .5, 1) both;
+  animation: mdp-sky-shoot .8s 1.08s cubic-bezier(.35, .1, .5, 1) both;
 }
+.theme-sky-live.theme-sky-sun .theme-sky-back,
 html[data-theme=light]::view-transition-new(theme-sky-back) {
   animation: mdp-sky-rays 1.9s cubic-bezier(.2, .6, .3, 1) both, mdp-sky-fade 1.9s ease-in-out both;
 }
+.theme-sky-live.theme-sky-sun .theme-sky-front,
 html[data-theme=light]::view-transition-new(theme-sky-front) {
   animation: mdp-sky-drift 1.9s cubic-bezier(.2, .5, .5, 1) both, mdp-sky-fade 1.9s ease-in-out both;
 }
