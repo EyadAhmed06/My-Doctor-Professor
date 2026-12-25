@@ -7,8 +7,8 @@ type Block = { element: Element; words: StaticRange[]; lit: number };
 
 /** Where in the window the light falls: words above this line have been read. */
 const READING_LINE = .72;
-/** About the pace of someone reading along. */
-const WORDS_PER_SECOND = 4.5;
+/** Headings light up unhurriedly; a long paragraph goes faster, so it takes about six seconds. */
+const wordsPerSecond = (count: number) => Math.min(9, Math.max(4.5, count / 6));
 
 function collect(root: Element): Block[] {
   const blocks: Block[] = [];
@@ -62,7 +62,7 @@ export function ReadingLight() {
         if (bottom < 0 || top > innerHeight) block.lit = target;
         else {
           // Text that has climbed to the top of the window catches up, so nobody waits to read it.
-          const pace = bottom < innerHeight * .4 ? WORDS_PER_SECOND * 4 : WORDS_PER_SECOND;
+          const pace = wordsPerSecond(count) * (bottom < innerHeight * .4 ? 4 : 1);
           const speed = step * pace;
           block.lit += Math.max(-speed, Math.min(speed, target - block.lit));
         }
