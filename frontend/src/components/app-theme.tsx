@@ -2,6 +2,8 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import moonPicture from "./theme-orbs/moon.webp";
+import sunPicture from "./theme-orbs/sun.webp";
 
 export type Theme = "light" | "dark";
 export type ThemePreference = Theme | "system";
@@ -66,6 +68,11 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
 
   const switching = useRef(false);
 
+  // Fetch both pictures early so the first switch already has them.
+  useEffect(() => {
+    for (const picture of [moonPicture, sunPicture]) new Image().src = picture.src;
+  }, []);
+
   // Switches theme with a circular reveal that grows from the toggle. Falls
   // back to an instant switch without View Transitions or with reduced motion.
   const switchTo = (value: ThemePreference, next: Theme, origin?: { x: number; y: number }) => {
@@ -79,7 +86,13 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
     root.classList.add("theme-switching");
     root.style.setProperty("--theme-x", `${x}px`);
     root.style.setProperty("--theme-y", `${y}px`);
+    // A moon with stars rises into the dark theme, a sun with rays into the light one.
+    const sky = document.createElement("div");
+    sky.className = `theme-sky theme-sky-${next === "dark" ? "moon" : "sun"}`;
+    sky.setAttribute("aria-hidden", "true");
+    sky.append(document.createElement("i"));
     const transition = doc.startViewTransition(() => {
+      document.body.append(sky);
       flushSync(() => setPreference(value));
       root.dataset.theme = next;
       root.dataset.themePreference = value;
@@ -90,7 +103,7 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
         { duration: 700, easing: "cubic-bezier(.65,0,.25,1)", pseudoElement: "::view-transition-new(root)" },
       );
     }).catch(() => undefined);
-    transition.finished.finally(() => { root.classList.remove("theme-switching"); switching.current = false; });
+    transition.finished.finally(() => { sky.remove(); root.classList.remove("theme-switching"); switching.current = false; });
   };
 
   const setTheme = (value: ThemePreference) => {
@@ -110,14 +123,12 @@ export function useAppTheme() {
   return value;
 }
 
-const orbProps = { viewBox: "0 0 24 24", width: "1em", height: "1em", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
-
 const TICK = 125;
 const wave = (time: number, period: number) => Math.sin((time / period) * Math.PI * 2);
 
 /**
  * Moves the resting sun or moon in tiny steps, eight times a second. At icon
- * size each step is under a quarter of a pixel, so it looks continuous, while
+ * size each step is under half a pixel, so it looks continuous, while
  * an endless CSS animation made Safari redraw the page on every frame.
  */
 function useRestingMotion(button: React.RefObject<HTMLButtonElement | null>) {
@@ -130,41 +141,27 @@ function useRestingMotion(button: React.RefObject<HTMLButtonElement | null>) {
       const still = reduced.matches || root.dataset.reducedMotion === "true";
       const time = performance.now();
       const set = (selector: string, style: { transform?: string; opacity?: string }) =>
-        element.querySelectorAll<HTMLElement | SVGElement>(selector).forEach((part) => {
+        element.querySelectorAll<HTMLElement>(selector).forEach((part) => {
           if (still) part.removeAttribute("style"); else Object.assign(part.style, style);
         });
       const glow = wave(time, 4500);
       set(".theme-halo", { opacity: (.22 + glow * .12).toFixed(3), transform: `scale(${(.98 + glow * .1).toFixed(3)})` });
       set(".theme-sun-body", { transform: `rotate(${((time / 26000) * 360 % 360).toFixed(2)}deg)` });
       set(".theme-moon-body", { transform: `rotate(${(wave(time, 7000) * 8.5).toFixed(2)}deg)` });
-      set(".theme-stars", { opacity: (.6 + wave(time, 3600) * .35).toFixed(3) });
     };
     const timer = setInterval(move, TICK);
     return () => clearInterval(timer);
   }, [button]);
 }
 
+// The sun and moon are small pictures drawn in the site's gold and violet; see
+// theme-motion.css.
 function SunIcon({ className = "" }: { className?: string }) {
-  return <b aria-hidden="true" className={`theme-orb ${className}`}>
-    <i className="theme-halo" />
-    <svg {...orbProps} className="theme-sun-body">
-      <circle cx="12" cy="12" r="4.6" fill="currentColor" fillOpacity=".22" />
-      <path d="M12 1.5v2M12 20.5v2M1.5 12h2M20.5 12h2M4.6 4.6 6 6M18 18l1.4 1.4M4.6 19.4 6 18M18 6l1.4-1.4" />
-    </svg>
-  </b>;
+  return <b aria-hidden="true" className={`theme-orb ${className}`}><i className="theme-halo" /><i className="theme-sun-body" /></b>;
 }
 
 function MoonIcon({ className = "" }: { className?: string }) {
-  return <b aria-hidden="true" className={`theme-orb ${className}`}>
-    <i className="theme-halo" />
-    <svg {...orbProps} className="theme-moon-body">
-      <path d="M20.5 13.2A8.6 8.6 0 1 1 10.8 3.5a6.7 6.7 0 0 0 9.7 9.7z" fill="currentColor" fillOpacity=".16" />
-    </svg>
-    <svg {...orbProps} className="theme-stars">
-      <circle cx="17.6" cy="5.4" r="1" fill="currentColor" stroke="none" />
-      <circle cx="21" cy="8.8" r=".7" fill="currentColor" stroke="none" />
-    </svg>
-  </b>;
+  return <b aria-hidden="true" className={`theme-orb ${className}`}><i className="theme-halo" /><i className="theme-moon-body" /></b>;
 }
 
 export function ThemeToggle({ compact = false, iconOnly = false }: { compact?: boolean; iconOnly?: boolean }) {

@@ -28,6 +28,7 @@ test('the switch saves each choice and the resting icons keep moving', async ({ 
     await toggle.click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page.locator('html')).not.toHaveClass(/theme-switching/);
+    await expect(page.locator('.theme-sky')).toHaveCount(0);
     const body = toggle.locator('.theme-sun-body, .theme-moon-body');
     const before = await body.evaluate(element => element.style.transform);
     await expect.poll(() => body.evaluate(element => element.style.transform)).not.toBe(before);

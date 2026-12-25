@@ -49,6 +49,7 @@ jobs:
 
   release:
     permissions:
+      contents: read # lets the server fetch this private repository, see below
       id-token: write
     needs: gate
     if: ${{ needs.gate.outputs.sha != '' }}
@@ -82,20 +83,28 @@ jobs:
           INSTANCE_ID: ${{ vars.AWS_PRODUCTION_INSTANCE_ID }}
           RELEASE_SHA: ${{ needs.gate.outputs.sha }}
           CLOUDWATCH_GROUP: ${{ vars.AWS_PRODUCTION_DEPLOY_LOG_GROUP }}
+          # Read-only for this repository and revoked when this job ends.
+          SOURCE_READ_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
           PARAM_FILE="$(mktemp)"
           trap 'rm -f "$PARAM_FILE"' EXIT
           python3 - "$RELEASE_SHA" "$PARAM_FILE" <<'PY'
-          import json, sys
+          import base64, json, os, sys
           sha, target = sys.argv[1:]
+          # Git reads these variables as configuration for this one command, so
+          # the short-lived token is never written to the server's git config.
+          basic = base64.b64encode(("x-access-token:" + os.environ["SOURCE_READ_TOKEN"]).encode()).decode()
+          print("::add-mask::" + basic)
+          git_auth = ("GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader "
+                      "GIT_CONFIG_VALUE_0='AUTHORIZATION: basic " + basic + "'")
           # AWS-RunShellScript is non-interactive; the deployment's flock remains
           # authoritative on the host, including for concurrent manual runs.
           commands = [
               "set -eu",
               "echo 'Starting pinned production release " + sha + "'",
-              "sudo /opt/mdp/update-ec2.sh " + sha,
+              "sudo env " + git_auth + " /opt/mdp/update-ec2.sh " + sha,
               "sudo docker inspect mdp-backend mdp-frontend --format '{{.Name}} {{.Config.Image}} {{.State.Health.Status}}'",
               "sudo docker exec mdp-backend sh -lc 'set -eu; command -v pdfinfo; command -v pdftotext; command -v pdftoppm; command -v tesseract; pdfinfo -v 2>&1 | head -n 1; tesseract --version | head -n 1'",
               "echo 'PRODUCTION_RELEASE_SUCCESS " + sha + "'",
