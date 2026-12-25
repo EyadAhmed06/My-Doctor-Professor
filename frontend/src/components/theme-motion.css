@@ -1,4 +1,4 @@
-/* Theme switch motion: a circular reveal from the toggle, plus a lively toggle. */
+/* Theme switch motion: a circular reveal from the toggle, plus a living sun and moon. */
 
 /* The reveal itself is driven from app-theme.tsx; keep the default cross-fade off. */
 ::view-transition-old(root),
@@ -40,12 +40,12 @@ html.theme-switching *::after {
   html.theme-switching .global-theme-toggle::after { animation: mdp-theme-ring .7s ease-out; }
 
   /* Icon-only: the new icon spins in with a little overshoot. */
-  .global-theme-toggle svg.theme-icon-in {
+  .global-theme-toggle .theme-icon-in {
     animation: mdp-theme-icon .6s cubic-bezier(.34, 1.56, .64, 1) both;
   }
-  html[data-theme=dark] .global-theme-toggle svg.theme-icon-in { color: #ffd56b; }
-  html[data-theme=light] .global-theme-toggle svg.theme-icon-in { color: #7353df; }
-  .global-theme-toggle:hover svg.theme-icon-in { transform: rotate(22deg) scale(1.08); transition: transform .3s cubic-bezier(.34, 1.56, .64, 1); }
+  html[data-theme=dark] .global-theme-toggle .theme-icon-in { color: #ffd56b; }
+  html[data-theme=light] .global-theme-toggle .theme-icon-in { color: #7353df; }
+  .global-theme-toggle:hover .theme-icon-in { transform: rotate(22deg) scale(1.08); transition: transform .3s cubic-bezier(.34, 1.56, .64, 1); }
 
   /* Switch style: the knob springs across, the active side's icon lights up. */
   .global-theme-toggle span i {
@@ -65,6 +65,26 @@ html.theme-switching *::after {
   html[data-theme=light] .global-theme-toggle .theme-moon { opacity: .45; transform: rotate(40deg) scale(.8); }
   html[data-theme=light] .global-theme-toggle .theme-sun { color: #e8891d; transform: rotate(90deg) scale(1.1); }
 }
+
+/* Resting sun and moon: slow, small movement with a faint halo. */
+.global-theme-toggle .theme-orb {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+}
+.global-theme-toggle .theme-orb > * { grid-area: 1 / 1; }
+.global-theme-toggle .theme-halo {
+  position: absolute;
+  inset: -42%;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, currentColor, transparent);
+  opacity: .22;
+  pointer-events: none;
+}
+.global-theme-toggle .theme-stars { opacity: .7; }
+
+/* The movement itself is stepped by useRestingMotion in app-theme.tsx. */
+.global-theme-toggle .theme-orb > * { animation: none; transition: none; }
 
 @keyframes mdp-theme-icon {
   0% { opacity: 0; transform: rotate(-120deg) scale(.3); }

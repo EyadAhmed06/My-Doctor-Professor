@@ -42,6 +42,7 @@ jobs:
     uses: ./.github/workflows/security.yml
     permissions:
       contents: read
+      actions: read
       security-events: write
       pull-requests: read
     with:

@@ -15,6 +15,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # CodeQL reads its own run; required for private repositories
   security-events: write
   pull-requests: read
 
@@ -114,3 +115,14 @@ jobs:
       - uses: github/codeql-action/analyze@v3
         with:
           category: /language:javascript-typescript
+          # Code scanning is unavailable while this repository is private, so
+          # uploading fails the job. The analysis still runs; its results are
+          # kept as a workflow artifact below.
+          upload: never
+          output: codeql-results
+      - name: Keep CodeQL results
+        uses: actions/upload-artifact@v4
+        with:
+          name: codeql-results
+          path: codeql-results
+          retention-days: 14
