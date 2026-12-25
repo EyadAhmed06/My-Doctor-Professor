@@ -11,7 +11,7 @@ import { BRAND_NAME, BRAND_TAGLINE, BrandLockup } from "./brand";
 import { useAuth } from "./auth-provider";
 import { ThemeToggle } from "./app-theme";
 import { LitText, ReadingLight } from "./reading-light";
-import { SilkLines } from "./silk-lines";
+import { NeuronField } from "./neuron-field";
 import { LiveQuestionDemo } from "./live-question-demo";
 import { useLocale } from "./locale-provider";
 import "./landing-i18n.css";
@@ -106,7 +106,7 @@ const year=Math.ceil(semester/2);
   const arrow = <FiArrowRight />;
 
   return <main className="public-home" data-locale={locale}>
-    <SilkLines />
+    <NeuronField />
     <ReadingLight />
     <header className="public-nav" onKeyDown={event=>{
       if(event.key==="Escape" && menuOpen){

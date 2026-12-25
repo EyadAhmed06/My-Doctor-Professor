@@ -1,6 +1,6 @@
-/* The silk lies behind everything on the home page and never takes a tap. */
+/* The neurons lie behind everything on the home page and never take a tap. */
 .public-home { isolation: isolate; }
-.public-home > .silk-lines {
+.public-home > .neuron-field {
   position: fixed;
   inset: 0;
   z-index: -1;
@@ -10,4 +10,4 @@
   height: 100lvh;
   pointer-events: none;
 }
-@media print { .public-home > .silk-lines { display: none; } }
+@media print { .public-home > .neuron-field { display: none; } }
