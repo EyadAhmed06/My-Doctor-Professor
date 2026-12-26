@@ -47,7 +47,7 @@ test('reduced motion switches instantly and keeps the sun and moon still', async
   expect(await toggle.locator('.theme-halo, .theme-sun-body').evaluateAll(parts => parts.map(part => getComputedStyle(part).animationName))).toEqual(['none', 'none']);
 });
 
-test('the page stays visible while the sky moves only by transform and opacity', async ({ page }) => {
+test('the page stays visible while the sky moves only by position and opacity', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/login');
   const html = page.locator('html');
@@ -60,7 +60,10 @@ test('the page stays visible while the sky moves only by transform and opacity',
     .filter(animation => (animation as CSSAnimation).animationName?.startsWith('mdp-sky-'))
     .flatMap(animation => (animation.effect as KeyframeEffect).getKeyframes().flatMap(frame => Object.keys(frame))))]
     .filter(key => !['offset', 'computedOffset', 'easing', 'composite'].includes(key)).sort());
-  expect(animated).toEqual(['opacity', 'transform']);
+  expect(animated).toEqual(['opacity', 'transform', 'translate']);
+  // The browser places the moon's layer itself; the movement must not replace that.
+  const placed = await page.evaluate(() => new DOMMatrix(getComputedStyle(document.documentElement, '::view-transition-group(theme-sky-body)').transform).f);
+  expect(placed).toBeGreaterThan(20);
   await expect(html).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('.theme-sky')).toHaveCount(0);
   await expect(html).not.toHaveClass(/theme-switching/);
