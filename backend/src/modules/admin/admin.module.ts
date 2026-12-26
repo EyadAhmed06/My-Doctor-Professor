@@ -9,14 +9,18 @@ import { UsersModule } from '../users/users.module';
 import { AdminController } from './admin.controller';
 import { AdminBootstrapController } from './admin-bootstrap.controller';
 import { AdminService } from './admin.service';
+import { AdminInsightsController } from './admin-insights.controller';
+import { AdminInsightsService } from './admin-insights.service';
+import { BundlesModule } from '../bundles/bundles.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
  imports:[
   TypeOrmModule.forFeature([User,Student,Instructor,SystemAdmin]),
-  UsersModule,AuthModule,
+  UsersModule,AuthModule,NotificationsModule,BundlesModule,
  ],
- controllers:[AdminController,AdminBootstrapController],
- providers:[AdminService],
+ controllers:[AdminInsightsController,AdminController,AdminBootstrapController],
+ providers:[AdminService,AdminInsightsService],
  exports:[AdminService],
 })
 export class AdminModule {}

@@ -33,6 +33,12 @@ import {
   UpdateUserStatusDto,
 } from "./dtos/admin.dto";
 
+import {
+  SEGMENT_COLUMN,
+  STUDENT_FACTS,
+  StudentSegment,
+} from "./admin-insights.sql";
+
 @Injectable()
 export class AdminService implements OnModuleInit {
   constructor(
@@ -268,6 +274,7 @@ export class AdminService implements OnModuleInit {
       .leftJoin(Student, "student", "student.user_id=user.id")
       .leftJoin(Instructor, "instructor", "instructor.user_id=user.id")
       .leftJoin(SystemAdmin, "admin", "admin.user_id=user.id")
+      .leftJoin(`(${STUDENT_FACTS})`, "facts", "facts.id=user.id")
       .select([
         "user.id AS id",
         "user.full_name AS full_name",
@@ -286,13 +293,27 @@ export class AdminService implements OnModuleInit {
         "admin.employee_number AS employee_number",
         "admin.is_super_admin AS is_super_admin",
         "EXISTS (SELECT 1 FROM device_access_requests device_request WHERE device_request.user_id=user.id AND device_request.status='PENDING') AS has_pending_device_request",
+        "facts.last_studied_at AS last_studied_at",
+        "facts.access_ends_at AS access_ends_at",
       ])
-      .orderBy("user.created_at", "DESC")
       .offset((page - 1) * limit)
       .limit(limit);
     if (query.role) builder.andWhere("user.role=:role", { role: query.role });
     if (query.status)
       builder.andWhere("user.status=:status", { status: query.status });
+    if (query.device_request)
+      builder.andWhere(
+        "EXISTS (SELECT 1 FROM device_access_requests device_request WHERE device_request.user_id=user.id AND device_request.status='PENDING')",
+      );
+    if (query.segment) {
+      builder.andWhere(`facts.${SEGMENT_COLUMN[query.segment]}`);
+      if (query.segment === StudentSegment.STOPPED)
+        builder.orderBy("facts.last_studied_at", "DESC");
+      if (query.segment === StudentSegment.ENDS_SOON)
+        builder.orderBy("facts.access_ends_at", "ASC");
+      builder.addOrderBy("user.created_at", "DESC");
+    } else builder.orderBy("user.created_at", "DESC");
+    builder.addOrderBy("user.id", "ASC");
     if (query.search)
       builder.andWhere(
         "(user.full_name ILIKE :search OR user.email ILIKE :search OR user.phone_number ILIKE :search)",

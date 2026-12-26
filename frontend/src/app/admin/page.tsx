@@ -1,5 +1,5 @@
-import { RoleDashboardPage } from "@/components/management-workspaces";
+import { AdminTodayPage } from "@/components/admin-today-page";
 
 export default function Page() {
-  return <RoleDashboardPage />;
+  return <AdminTodayPage />;
 }

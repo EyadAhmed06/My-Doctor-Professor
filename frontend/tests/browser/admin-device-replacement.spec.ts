@@ -12,6 +12,7 @@ test('third-device approval requires a selected replacement and sends only that 
     const respond = (body: unknown) => route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(body)});
     if(endpoint==='/auth/refresh') return respond({access_token:'test-token',user:admin});
     if(endpoint==='/auth/me') return respond(admin);
+    if(endpoint==='/admin/insights/students/student-1') return respond({ last_studied_at: null, answered: 0, correct: 0, favourite_course: null, paid_at: null, devices: 2, max_devices: 2, access: [] });
     if(endpoint==='/admin/users') return respond({data:[student],page:1,limit:20,total:1,total_pages:1});
     if(endpoint.endsWith('/device-access')) return respond({max_active_devices:2,devices:[
       {id:'11111111-1111-4111-8111-111111111111',client_device_id:'laptop',device_label:'Personal laptop',status:'ACTIVE',created_at:'2026-09-01'},
@@ -23,7 +24,8 @@ test('third-device approval requires a selected replacement and sends only that 
     return respond({data:[]});
   });
   await page.goto('/admin/users');
-  await page.getByRole('button',{name:'Review pending device request'}).click();
+  await page.getByRole('button',{name:/Two Device Student.*Device request/}).click();
+  await page.getByRole('button',{name:'Review request'}).click();
   await expect(page.getByText('Two devices included')).toBeVisible();
   await expect(page.getByRole('button',{name:'Approve as second device'})).toHaveCount(0);
   const approve=page.getByRole('button',{name:'Approve & replace device',exact:true});

@@ -1,27 +1,33 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import {
   FiAlertTriangle,
   FiCheckCircle,
-  FiChevronLeft,
+  FiBell,
+  FiChevronDown,
   FiChevronRight,
   FiDownload,
   FiFileText,
   FiPlus,
+  FiClock,
+  FiKey,
   FiRefreshCw,
   FiSearch,
-  FiShield,
+  FiSlash,
   FiSmartphone,
   FiTrash2,
+  FiUnlock,
   FiUpload,
   FiX,
 } from "react-icons/fi";
-import { apiBaseUrl } from "@/lib/api";
 import { useAuth, type UserRole } from "./auth-provider";
-import { EmptyState, ErrorState, PageSkeleton } from "./async-state";
+import { AdminError, AdminSheet, initialsOf, useAdminData, useAdminText } from "./admin-ui";
+import { ErrorState, PageSkeleton } from "./async-state";
 import { useLocale } from "./locale-provider";
-import { Panel, ProductShell } from "./product-shell";
+import { ProductShell } from "./product-shell";
 import { useUx } from "./ux-provider";
 import "./product-pages.css";
 import "./role-workspace.css";
@@ -45,7 +51,36 @@ type ManagedUser = {
   employee_number?: string | null;
   is_super_admin?: boolean | null;
   has_pending_device_request?: boolean;
+  last_studied_at?: string | null;
+  access_ends_at?: string | null;
 };
+type StudentSummary = {
+  last_studied_at: string | null;
+  answered: number;
+  correct: number;
+  favourite_course: string | null;
+  paid_at: string | null;
+  devices: number;
+  max_devices: number;
+  access: Array<{ title: string; plan: string | null; expires_at: string | null }>;
+};
+type PeopleCounts = Record<"students" | "stopped" | "never_started" | "ends_soon" | "instructors" | "admins" | "suspended" | "deactivated" | "unverified" | "device_requests", number>;
+type Phrase = [en: string, ar: string];
+/** Each chip is a question the owner asks; empty groups stay out of the way. */
+const groups: Array<{ key: string; label: Phrase; query: string; count?: keyof PeopleCounts; remind?: string }> = [
+  { key: "everyone", label: ["Everyone", "الكل"], query: "" },
+  { key: "devices", label: ["Device requests", "طلبات أجهزة"], query: "device_request=true", count: "device_requests" },
+  { key: "stopped", label: ["Stopped studying", "بطّلوا يذاكروا"], query: "segment=STOPPED", count: "stopped", remind: "STOPPED" },
+  { key: "never", label: ["Never started", "مابدأوش"], query: "segment=NEVER_STARTED", count: "never_started", remind: "NEVER_STARTED" },
+  { key: "ending", label: ["Access ending", "اشتراكهم بيخلص"], query: "segment=ENDS_SOON", count: "ends_soon", remind: "ENDS_SOON" },
+  { key: "students", label: ["Students", "طلبة"], query: "role=STUDENT", count: "students" },
+  { key: "doctors", label: ["Doctors", "دكاترة"], query: "role=INSTRUCTOR", count: "instructors" },
+  { key: "admins", label: ["Admins", "أدمن"], query: "role=SYSTEM_ADMIN", count: "admins" },
+  { key: "unverified", label: ["Email not confirmed", "الإيميل مش متأكد"], query: "status=PENDING_VERIFICATION", count: "unverified" },
+  { key: "suspended", label: ["Suspended", "موقوفين"], query: "status=SUSPENDED", count: "suspended" },
+  { key: "deactivated", label: ["Deactivated", "مقفولين"], query: "status=DEACTIVATED", count: "deactivated" },
+];
+const PAGE_SIZE = 20;
 type UserDraft = {
   full_name: string;
   email: string;
@@ -94,21 +129,6 @@ type DeviceAccessOverview = {
   devices: TrustedDeviceRecord[];
   requests: DeviceAccessRequestRecord[];
 };
-type AuditLog = {
-  id: string;
-  action: string;
-  entity_name?: string | null;
-  entityName?: string | null;
-  entity_id?: string | null;
-  entityId?: string | null;
-  description: string;
-  ip_address?: string | null;
-  ipAddress?: string | null;
-  created_at?: string;
-  createdAt?: string;
-  user?: { id?: string; fullName?: string; email?: string } | null;
-};
-
 type ModalProps = { title: string; open: boolean; onClose: () => void; children: React.ReactNode; wide?: boolean };
 function Modal({ title, open, onClose, children, wide = false }: ModalProps) {
   if (!open) return null;
@@ -124,13 +144,6 @@ function statusTone(value: string) {
 
 function Status({ value }: { value: string }) {
   return <span className={`role-status ${statusTone(value)}`}>{value.replaceAll("_", " ")}</span>;
-}
-
-function Pagination({ page, totalPages, total, limit, onPage }: { page: number; totalPages: number; total: number; limit: number; onPage: (page: number) => void }) {
-  if (totalPages <= 1) return <small className="admin-page-summary">{total} records</small>;
-  const start = (page - 1) * limit + 1;
-  const end = Math.min(total, page * limit);
-  return <nav className="admin-pagination" aria-label="Pagination"><span>{start}–{end} of {total}</span><button type="button" disabled={page <= 1} onClick={() => onPage(page - 1)}><FiChevronLeft /> Previous</button><b>Page {page} of {totalPages}</b><button type="button" disabled={page >= totalPages} onClick={() => onPage(page + 1)}>Next <FiChevronRight /></button></nav>;
 }
 
 const initialUser: UserDraft = {
@@ -210,14 +223,17 @@ export function AdvancedAdminUsersPage() {
   const { user, request } = useAuth();
   const { notify, confirm } = useUx();
   const { locale } = useLocale();
+  const { t, date, ago, number, count } = useAdminText();
+  const requested = useSearchParams().get("show") || "everyone";
+  const [group, setGroup] = useState(groups.some((item) => item.key === requested) ? requested : "everyone");
+  const counts = useAdminData<PeopleCounts>("/admin/insights/segments");
+  const limit = PAGE_SIZE;
+  const current = groups.find((item) => item.key === group) || groups[0];
   const [rows, setRows] = useState<ManagedUser[]>([]);
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(20);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [search, setSearch] = useState("");
-  const [role, setRole] = useState("");
-  const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -244,8 +260,7 @@ export function AdvancedAdminUsersPage() {
     setError(null);
     const query = new URLSearchParams({ page: String(page), limit: String(limit) });
     if (search.trim()) query.set("search", search.trim());
-    if (role) query.set("role", role);
-    if (status) query.set("status", status);
+    for (const [key, value] of new URLSearchParams(current.query)) query.set(key, value);
     try {
       const response = await request<PageResponse<ManagedUser>>(`/admin/users?${query}`, { cache: "no-store" });
       setRows(response.data);
@@ -257,13 +272,13 @@ export function AdvancedAdminUsersPage() {
     } finally {
       setLoading(false);
     }
-  }, [limit, page, request, role, search, status, user?.role]);
+  }, [current.query, limit, page, request, search, user?.role]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 220);
     return () => window.clearTimeout(timer);
   }, [load]);
-  useEffect(() => { setPage(1); }, [limit, role, search, status]);
+  useEffect(() => { setPage(1); }, [group, search]);
 
   async function createUser(event: FormEvent) {
     event.preventDefault();
@@ -284,10 +299,19 @@ export function AdvancedAdminUsersPage() {
 
   async function changeStatus(target: ManagedUser, nextStatus: ManagedUser["status"]) {
     if (target.status === nextStatus || busy) return;
+    if (nextStatus === "SUSPENDED") {
+      const accepted = await confirm({
+        title: t("Suspend this account?", "توقف الحساب ده؟"),
+        description: t(`${target.full_name} will be signed out and cannot sign in until you turn the account back on. Nothing is deleted.`, `${target.full_name} هيخرج ومش هيعرف يدخل لحد ما ترجّع الحساب. مفيش حاجة هتتمسح.`),
+        confirmLabel: t("Suspend account", "وقف الحساب"), cancelLabel: t("Cancel", "إلغاء"), tone: "danger",
+      });
+      if (!accepted) return;
+    }
     setBusy(true);
     try {
       await request(`/admin/users/${target.id}/status`, { method: "PATCH", body: { status: nextStatus } });
       setRows((current) => current.map((item) => item.id === target.id ? { ...item, status: nextStatus } : item));
+      counts.reload();
       notify({ title: "Account status updated", description: `${target.full_name} is now ${nextStatus.replaceAll("_", " ").toLowerCase()}.`, tone: "success" });
     } catch (cause) {
       notify({ title: "Could not update status", description: cause instanceof Error ? cause.message : undefined, tone: "error" });
@@ -297,12 +321,41 @@ export function AdvancedAdminUsersPage() {
   }
 
   async function resetPassword(target: ManagedUser) {
-    if (!window.confirm(`Send password-reset instructions to ${target.email}?`)) return;
+    const accepted = await confirm({
+      title: t("Send a password reset?", "تبعت تغيير باسورد؟"),
+      description: t(`Instructions go to ${target.email}, and ${target.full_name} is signed out everywhere.`, `التعليمات هتروح على ${target.email}، و${target.full_name} هيخرج من كل الأجهزة.`),
+      confirmLabel: t("Send reset", "ابعت"), cancelLabel: t("Cancel", "إلغاء"),
+    });
+    if (!accepted) return;
     try {
       await request(`/admin/users/${target.id}/reset-password`, { method: "POST" });
       notify({ title: "Password reset initiated", description: `Existing sessions for ${target.email} were revoked.`, tone: "success" });
     } catch (cause) {
       notify({ title: "Could not initiate reset", description: cause instanceof Error ? cause.message : undefined, tone: "error" });
+    }
+  }
+
+  async function remind(target?: ManagedUser) {
+    if (busy || (!target && !current.remind)) return;
+    if (!target) {
+      const accepted = await confirm({
+        title: t("Send a reminder?", "تبعت تذكير؟"),
+        description: t("Everyone in this group gets one notification on the site. Anyone reminded in the last three days is skipped.", "كل اللي في المجموعة دي هيوصلهم إشعار واحد على الموقع. اللي اتفكّر في آخر ٣ أيام مش هيوصله تاني."),
+        confirmLabel: t("Send reminder", "ابعت التذكير"), cancelLabel: t("Cancel", "إلغاء"),
+      });
+      if (!accepted) return;
+    }
+    setBusy(true);
+    try {
+      const result = target
+        ? await request<{ sent: number }>(`/admin/insights/students/${target.id}/reminder`, { method: "POST" })
+        : await request<{ sent: number }>("/admin/insights/reminders", { method: "POST", body: { segment: current.remind } });
+      if (result.sent) notify({ title: t("Reminder sent", "التذكير اتبعت"), description: target ? t(`${target.full_name} will see it on the site.`, `${target.full_name} هيشوفه على الموقع.`) : count(result.sent, "student will see it on the site.", "students will see it on the site.", "طالب هيشوفوه على الموقع.|طلبة هيشوفوه على الموقع."), tone: "success" });
+      else notify({ title: t("Already reminded", "اتفكّر قبل كده"), description: t("A reminder went out in the last three days.", "فيه تذكير اتبعت في آخر ٣ أيام."), tone: "info" });
+    } catch (cause) {
+      notify({ title: t("Could not send the reminder", "التذكير مااتبعتش"), description: cause instanceof Error ? cause.message : undefined, tone: "error" });
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -357,6 +410,8 @@ export function AdvancedAdminUsersPage() {
       notify({ title: "Device access approved", description: target ? "The selected device was replaced. Other trusted devices keep access." : "The requested device is now trusted.", tone: "success" });
       setReplacementDevices({});
       await refreshDeviceAccess();
+      counts.reload();
+      void load();
     } catch (cause) {
       notify({ title: "Could not approve device", description: cause instanceof Error ? cause.message : undefined, tone: "error" });
     } finally {
@@ -371,6 +426,8 @@ export function AdvancedAdminUsersPage() {
       await request(`/admin/users/${deviceUser.id}/device-requests/${requestId}/reject`, { method: "POST" });
       notify({ title: "Device request rejected", description: "The student's existing trusted device remains unchanged.", tone: "success" });
       await refreshDeviceAccess();
+      counts.reload();
+      void load();
     } catch (cause) {
       notify({ title: "Could not reject device request", description: cause instanceof Error ? cause.message : undefined, tone: "error" });
     } finally {
@@ -394,6 +451,8 @@ export function AdvancedAdminUsersPage() {
       const nextTotal = Math.max(0, total - 1);
       const nextTotalPages = Math.max(1, Math.ceil(nextTotal / limit));
       setRows((current) => current.filter((item) => item.id !== target.id));
+      setAccountId(null);
+      counts.reload();
       setTotal(nextTotal);
       setTotalPages(nextTotalPages);
       notify({ title: locale === "ar" ? "تم حذف الحساب" : "Account deleted", description: locale === "ar" ? `تم حذف حساب ${target.full_name} نهائياً.` : `${target.full_name} has been permanently deleted.`, tone: "success" });
@@ -450,16 +509,52 @@ export function AdvancedAdminUsersPage() {
     URL.revokeObjectURL(url);
   }
 
-  return <ProductShell search="Search platform users"><main className="pp-page role-workspace advanced-admin-users">
-    <div className="pp-title hero role-heading"><div><small className="page-eyebrow">ADMIN · IDENTITY & ACCESS</small><h1>User administration</h1><p>Create, import, search, paginate, secure, and deactivate role-specific accounts.</p></div><div className="role-heading-actions"><button className="pp-button secondary" type="button" onClick={() => void load()}><FiRefreshCw /> Refresh</button><button className="pp-button secondary" type="button" onClick={() => setImportOpen(true)}><FiUpload /> Import CSV</button><button className="pp-button" type="button" onClick={() => setCreateOpen(true)}><FiPlus /> New account</button></div></div>
-    {user?.role !== "SYSTEM_ADMIN" ? <Panel title="Administrator access required"><p>This workspace is restricted to system administrators.</p></Panel> : <>
-      <Panel className="role-filter-panel"><div className="role-filters"><label><span>Search</span><div className="role-search"><FiSearch /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name, email, or phone" /></div></label><label><span>Role</span><select value={role} onChange={(event) => setRole(event.target.value)}><option value="">All roles</option><option value="STUDENT">Students</option><option value="INSTRUCTOR">Instructors</option><option value="SYSTEM_ADMIN">Administrators</option></select></label><label><span>Status</span><select value={status} onChange={(event) => setStatus(event.target.value)}><option value="">All statuses</option><option value="ACTIVE">Active</option><option value="PENDING_VERIFICATION">Pending verification</option><option value="SUSPENDED">Suspended</option><option value="DEACTIVATED">Deactivated</option></select></label><label><span>Rows</span><select value={limit} onChange={(event) => setLimit(Number(event.target.value))}>{[10, 20, 50, 100].map((value) => <option value={value} key={value}>{value}</option>)}</select></label></div></Panel>
-      {error && <ErrorState description={error} onRetry={() => void load()} />}
-      {loading ? <PageSkeleton variant="list" label="Loading users" /> : rows.length ? <Panel title={`${total} accounts`} className="role-table-panel"><div className="role-table-scroll"><table className="role-table"><thead><tr><th>User</th><th>Role</th><th>Status</th><th>Role profile</th><th>Last login</th><th>Actions</th></tr></thead><tbody>{rows.map((target) => <tr key={target.id}><td><div className="role-person"><span>{target.full_name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("")}</span><div><button type="button" className="admin-person-button" onClick={() => setAccountId(target.id)}>{target.full_name}</button><small>{target.email}<br />{target.phone_number}</small></div></div></td><td><Status value={target.role} /></td><td><select className="role-inline-select" value={target.status} disabled={target.id === user.id || busy} onChange={(event) => void changeStatus(target, event.target.value as ManagedUser["status"])}><option value="ACTIVE">Active</option><option value="SUSPENDED">Suspended</option><option value="DEACTIVATED">Deactivated</option>{target.status === "PENDING_VERIFICATION" && <option value="PENDING_VERIFICATION">Pending verification</option>}</select></td><td><small>{target.role === "STUDENT" ? `${target.student_number || "No number"} · Semester ${target.current_semester || "—"}${target.has_pending_device_request ? " · Device request pending" : ""}` : target.role === "INSTRUCTOR" ? `${target.specialization || "No specialization"}${target.office_location ? ` · ${target.office_location}` : ""}` : `${target.employee_number || "No employee number"}${target.is_super_admin ? " · Super admin" : ""}`}</small></td><td><small>{target.last_login_at ? new Date(target.last_login_at).toLocaleString() : "Never"}</small></td><td><div className="role-row-actions">{target.role==="STUDENT"&&<button type="button" disabled={busy} onClick={() => void openDeviceAccess(target)} title={target.has_pending_device_request?"Pending device request":"Trusted device access"} aria-label={target.has_pending_device_request?"Review pending device request":"Trusted device access"}><FiSmartphone /></button>}<button type="button" disabled={busy} onClick={() => void resetPassword(target)} title="Reset password" aria-label="Reset password"><FiShield /></button><button type="button" className="danger" data-phase5-confirmed="true" disabled={target.id === user.id || busy} onClick={() => void removeUser(target)} title={locale === "ar" ? "حذف المستخدم" : "Delete user"}><FiTrash2 /></button></div></td></tr>)}</tbody></table></div><Pagination page={page} totalPages={totalPages} total={total} limit={limit} onPage={setPage} /></Panel> : <EmptyState title="No accounts match these filters" description="Adjust the filters, move to another page, import a CSV, or create a new account." />}
-    </>}
+  const chips = groups.filter((item) => !item.count || item.key === group || Number(counts.data?.[item.count]) > 0);
+  const detail = (target: ManagedUser) => {
+    if (target.role === "SYSTEM_ADMIN") return t("Admin", "أدمن");
+    if (target.role === "INSTRUCTOR") return target.specialization ? `${t("Doctor", "دكتور")}, ${target.specialization}` : t("Doctor", "دكتور");
+    if (group === "ending" && target.access_ends_at) return `${t("Access ends", "الاشتراك بيخلص")} ${date(target.access_ends_at)}`;
+    return target.last_studied_at ? `${t("Last studied", "آخر مذاكرة")} ${ago(target.last_studied_at)}` : t("Has not studied yet", "لسه ماذاكرش");
+  };
+  return <ProductShell><main className="pp-page adm-page adm-people">
+    <div className="adm-heading"><h1>{t("People", "الأشخاص")}</h1><button className="adm-button" type="button" onClick={() => setCreateOpen(true)}><FiPlus aria-hidden="true" />{t("Add", "ضيف")}</button></div>
+    <label className="adm-search"><FiSearch aria-hidden="true" /><span className="sr-only">{t("Search people", "دوّر على شخص")}</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("Name, email or phone", "اسم أو إيميل أو تليفون")} /></label>
+    <div className="adm-chips" role="group" aria-label={t("Show", "اعرض")}>{chips.map((item) => <button type="button" key={item.key} aria-pressed={group === item.key} onClick={() => setGroup(item.key)}>{t(...item.label)}{item.count && counts.data ? ` ${number(Number(counts.data[item.count]) || 0)}` : ""}</button>)}</div>
+    {current.remind && total > 0 && !loading && !search && <section className="adm-banner"><p>{group === "stopped" ? t("They have not studied for two weeks.", "ماذاكروش من أسبوعين.") : group === "never" ? t("They signed up but have not studied yet.", "سجّلوا بس لسه ماذاكروش.") : t("Their access ends within a week.", "اشتراكهم بيخلص خلال أسبوع.")}</p><button type="button" className="adm-button primary" disabled={busy} onClick={() => void remind()}>{t("Remind them", "فكّرهم")}</button></section>}
+    {error ? <AdminError message={error} onRetry={() => void load()} /> : loading && !rows.length ? <PageSkeleton variant="list" label={t("Loading", "بيحمّل")} /> : rows.length ? <section aria-busy={loading}>
+      <h2 className="adm-total">{count(total, "person", "people", "شخص|أشخاص")}</h2>
+      <ul className="adm-rows adm-people-list">{rows.map((target) => <li key={target.id}><button type="button" onClick={() => setAccountId(target.id)}>
+        <span className="adm-avatar" aria-hidden="true">{initialsOf(target.full_name)}</span><div><b>{target.full_name}</b><p>{detail(target)}</p></div>
+        {target.status !== "ACTIVE" ? <em className={target.status === "PENDING_VERIFICATION" ? "wait" : "bad"}>{target.status === "SUSPENDED" ? t("Suspended", "موقوف") : target.status === "DEACTIVATED" ? t("Deactivated", "مقفول") : t("Email not confirmed", "الإيميل مش متأكد")}</em> : target.has_pending_device_request ? <em className="wait">{t("Device request", "طلب جهاز")}</em> : null}
+        <FiChevronRight aria-hidden="true" /></button></li>)}</ul>
+      {totalPages > 1 && <nav className="adm-pager" aria-label={t("Pages", "الصفحات")}><button type="button" className="adm-button" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t("Back", "السابق")}</button><span>{t(`Page ${page} of ${totalPages}`, `صفحة ${page} من ${totalPages}`)}</span><button type="button" className="adm-button" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>{t("Next", "التالي")}</button></nav>}
+    </section> : <p>{search ? t("Nobody matches this search in this group.", "مفيش حد بالاسم ده في المجموعة دي.") : t("Nobody is in this group.", "مفيش حد في المجموعة دي.")}</p>}
 
-    <Modal title={account ? account.full_name : "Account details"} open={Boolean(account)} onClose={() => setAccountId(null)}><div className="admin-account-detail">{account && <><dl><dt>Email</dt><dd>{account.email}</dd><dt>Phone</dt><dd>{account.phone_number}</dd><dt>Role</dt><dd>{account.role.replaceAll("_"," ")}</dd><dt>Status</dt><dd>{account.status.replaceAll("_"," ")}</dd><dt>Email verified</dt><dd>{account.email_verified ? "Yes" : "No"}</dd><dt>Account ID</dt><dd>{account.id}</dd><dt>Forensic code</dt><dd>{account.forensic_code || "Not recorded"}</dd><dt>Created</dt><dd>{new Date(account.created_at).toLocaleString()}</dd><dt>Last login</dt><dd>{account.last_login_at ? new Date(account.last_login_at).toLocaleString() : "Never"}</dd></dl><footer><a className="pp-button secondary" href={`/admin/audit?user_id=${encodeURIComponent(account.id)}`}>View audit history</a>{account.role === "STUDENT" && <button type="button" className="pp-button secondary" onClick={() => { setAccountId(null); void openDeviceAccess(account); }}>Trusted devices</button>}<button type="button" className="pp-button secondary" onClick={() => setAccountId(null)}>Close</button></footer></>}</div></Modal>
-    <Modal title={deviceUser ? `Device access · ${deviceUser.full_name}` : "Device access"} open={Boolean(deviceUser)} onClose={() => { setDeviceUser(null); setDeviceAccess(null); }} wide>
+    <AdminSheet open={Boolean(account)} title={account?.full_name || ""} subtitle={account?.email} avatar={account ? initialsOf(account.full_name) : ""} onClose={() => setAccountId(null)}>{account && <>
+      {account.role === "STUDENT" && <StudentFacts key={account.id} id={account.id} />}
+      {account.role === "STUDENT" && account.has_pending_device_request && <section className="adm-banner"><p>{t("Wants to use a new device.", "عايز يستخدم جهاز جديد.")}</p><button type="button" className="adm-button primary" onClick={() => { setAccountId(null); void openDeviceAccess(account); }}>{t("Review request", "راجع الطلب")}</button></section>}
+      <ul className="adm-menu">
+        {account.role === "STUDENT" && account.status === "ACTIVE" && <li><button type="button" disabled={busy} onClick={() => void remind(account)}><FiBell aria-hidden="true" />{t("Send a study reminder", "ابعت تذكير بالمذاكرة")}</button></li>}
+        <li><Link href={`/admin/audit?user_id=${encodeURIComponent(account.id)}`}><FiClock aria-hidden="true" />{t("See everything they did", "شوف كل اللي عمله")}</Link></li>
+        {account.role === "STUDENT" && <li><button type="button" onClick={() => { setAccountId(null); void openDeviceAccess(account); }}><FiSmartphone aria-hidden="true" />{t("Manage devices", "الأجهزة")}</button></li>}
+        {account.status === "ACTIVE" && account.email_verified && <li><button type="button" disabled={busy} onClick={() => void resetPassword(account)}><FiKey aria-hidden="true" />{t("Send a password reset", "ابعت تغيير باسورد")}</button></li>}
+        {account.id !== user?.id && (account.status === "ACTIVE" ? <li><button type="button" className="danger" data-phase5-confirmed="true" disabled={busy} onClick={() => void changeStatus(account, "SUSPENDED")}><FiSlash aria-hidden="true" />{t("Suspend account", "وقف الحساب")}</button></li> : <>
+          <li><button type="button" disabled={busy} onClick={() => void changeStatus(account, "ACTIVE")}><FiUnlock aria-hidden="true" />{t("Turn account back on", "رجّع الحساب")}</button></li>
+          <li><button type="button" className="danger" data-phase5-confirmed="true" disabled={busy} onClick={() => void removeUser(account)}><FiTrash2 aria-hidden="true" />{t("Delete account", "امسح الحساب")}</button></li>
+        </>)}
+      </ul>
+      <details className="adm-details"><summary>{t("Account details", "بيانات الحساب")}<FiChevronDown aria-hidden="true" /></summary><dl>
+        <div><dt>{t("Phone", "التليفون")}</dt><dd dir="ltr">{account.phone_number || t("None", "مفيش")}</dd></div>
+        {account.role === "STUDENT" && <><div><dt>{t("Student number", "رقم الطالب")}</dt><dd>{account.student_number || t("None", "مفيش")}</dd></div><div><dt>{t("Semester", "الترم")}</dt><dd>{account.current_semester || t("None", "مفيش")}</dd></div></>}
+        {account.role === "INSTRUCTOR" && account.office_location && <div><dt>{t("Office", "المكتب")}</dt><dd>{account.office_location}</dd></div>}
+        {account.role === "SYSTEM_ADMIN" && <><div><dt>{t("Employee number", "رقم الموظف")}</dt><dd>{account.employee_number || t("None", "مفيش")}</dd></div><div><dt>{t("Can manage other admins", "يقدر يتحكم في الأدمن")}</dt><dd>{account.is_super_admin ? t("Yes", "أيوه") : t("No", "لأ")}</dd></div></>}
+        <div><dt>{t("Joined", "سجّل")}</dt><dd>{date(account.created_at)}</dd></div>
+        <div><dt>{t("Last sign-in", "آخر دخول")}</dt><dd>{account.last_login_at ? date(account.last_login_at) : t("Never", "ولا مرة")}</dd></div>
+        {account.forensic_code && <div><dt>{t("Leak tracing code", "كود تتبع التسريب")}</dt><dd>{account.forensic_code}</dd></div>}
+      </dl></details>
+    </>}</AdminSheet>
+
+    <Modal title={deviceUser ? `Devices of ${deviceUser.full_name}` : "Devices"} open={Boolean(deviceUser)} onClose={() => { setDeviceUser(null); setDeviceAccess(null); }} wide>
       <div className="admin-import-workspace">
         {deviceAccessLoading ? <PageSkeleton variant="list" label="Loading trusted device access" /> : deviceAccess ? <>
           <section className="admin-import-summary">
@@ -474,11 +569,9 @@ export function AdvancedAdminUsersPage() {
               <h3>Trusted device</h3>
               {deviceAccess.devices.filter((item) => item.status === "ACTIVE").length ? deviceAccess.devices.filter((item) => item.status === "ACTIVE").map((item) => <div key={item.id} className="admin-import-result complete">
                 <h3>{item.device_label || "Approved browser device"}</h3>
-                <p><b>Status:</b> ACTIVE</p>
                 <p><b>Enrolled:</b> {new Date(item.created_at).toLocaleString()}</p>
                 <p><b>Last seen:</b> {item.last_seen_at ? new Date(item.last_seen_at).toLocaleString() : "Never after enrollment"}</p>
                 <p><b>Last IP:</b> {item.last_ip || "Not recorded"}</p>
-                <p><b>User agent:</b> {item.user_agent || "Not recorded"}</p>
               </div>) : <p>No active trusted device is enrolled. The student&apos;s next verified login can establish the initial device.</p>}
             </section>
             <section>
@@ -487,7 +580,6 @@ export function AdvancedAdminUsersPage() {
                 <h3>{item.device_label || "New browser device"}</h3>
                 <p><b>Requested:</b> {new Date(item.requested_at).toLocaleString()}</p>
                 <p><b>IP:</b> {item.ip_address || "Not recorded"}</p>
-                <p><b>User agent:</b> {item.user_agent || "Not recorded"}</p>
                 <footer>
                   <button className="pp-button secondary" type="button" disabled={busy} onClick={() => void rejectDeviceRequest(item.id)}>Reject</button>
                   {deviceAccess.devices.some(device => device.status === "ACTIVE") && <label>Device to replace
@@ -510,119 +602,30 @@ export function AdvancedAdminUsersPage() {
       </div>
     </Modal>
 
-    <Modal title="Create managed account" open={createOpen} onClose={() => setCreateOpen(false)} wide><form className="role-form" onSubmit={createUser}><div className="role-form-grid"><label>Full name<input required value={draft.full_name} onChange={(event) => setDraft((current) => ({ ...current, full_name: event.target.value }))} /></label><label>Email<input required type="email" value={draft.email} onChange={(event) => setDraft((current) => ({ ...current, email: event.target.value }))} /></label><label>Phone number<input required placeholder="+201000000000" value={draft.phone_number} onChange={(event) => setDraft((current) => ({ ...current, phone_number: event.target.value }))} /></label><label>Initial password<input required minLength={8} type="password" value={draft.password} onChange={(event) => setDraft((current) => ({ ...current, password: event.target.value }))} /></label><label>Role<select value={draft.role} onChange={(event) => setDraft((current) => ({ ...current, role: event.target.value as UserRole }))}><option value="STUDENT">Student</option><option value="INSTRUCTOR">Instructor</option><option value="SYSTEM_ADMIN">System administrator</option></select></label>{draft.role === "STUDENT" && <><label>Student number<input required value={draft.student_number || ""} onChange={(event) => setDraft((current) => ({ ...current, student_number: event.target.value }))} /></label><label>Current semester<input required min={1} type="number" value={draft.current_semester || 1} onChange={(event) => setDraft((current) => ({ ...current, current_semester: Number(event.target.value) }))} /></label></>}{draft.role === "INSTRUCTOR" && <><label>Specialization<input value={draft.specialization || ""} onChange={(event) => setDraft((current) => ({ ...current, specialization: event.target.value }))} /></label><label>Office location<input value={draft.office_location || ""} onChange={(event) => setDraft((current) => ({ ...current, office_location: event.target.value }))} /></label></>}{draft.role === "SYSTEM_ADMIN" && <><label>Employee number<input required value={draft.employee_number || ""} onChange={(event) => setDraft((current) => ({ ...current, employee_number: event.target.value }))} /></label><label className="role-checkbox"><input type="checkbox" checked={Boolean(draft.is_super_admin)} onChange={(event) => setDraft((current) => ({ ...current, is_super_admin: event.target.checked }))} /> Grant super-administrator authority</label></>}</div><footer><button className="pp-button secondary" type="button" onClick={() => setCreateOpen(false)}>Cancel</button><button className="pp-button" disabled={busy} type="submit">{busy ? "Creating…" : "Create account"}</button></footer></form></Modal>
+    <Modal title="Add a person" open={createOpen} onClose={() => setCreateOpen(false)} wide><p className="adm-modal-note">Adding many people at once? <button type="button" className="adm-text-button" onClick={() => { setCreateOpen(false); setImportOpen(true); }}>Import a list</button></p><form className="role-form" onSubmit={createUser}><div className="role-form-grid"><label>Full name<input required value={draft.full_name} onChange={(event) => setDraft((current) => ({ ...current, full_name: event.target.value }))} /></label><label>Email<input required type="email" value={draft.email} onChange={(event) => setDraft((current) => ({ ...current, email: event.target.value }))} /></label><label>Phone number<input required placeholder="+201000000000" value={draft.phone_number} onChange={(event) => setDraft((current) => ({ ...current, phone_number: event.target.value }))} /></label><label>Initial password<input required minLength={8} type="password" value={draft.password} onChange={(event) => setDraft((current) => ({ ...current, password: event.target.value }))} /></label><label>Role<select value={draft.role} onChange={(event) => setDraft((current) => ({ ...current, role: event.target.value as UserRole }))}><option value="STUDENT">Student</option><option value="INSTRUCTOR">Instructor</option><option value="SYSTEM_ADMIN">System administrator</option></select></label>{draft.role === "STUDENT" && <><label>Student number<input required value={draft.student_number || ""} onChange={(event) => setDraft((current) => ({ ...current, student_number: event.target.value }))} /></label><label>Current semester<input required min={1} type="number" value={draft.current_semester || 1} onChange={(event) => setDraft((current) => ({ ...current, current_semester: Number(event.target.value) }))} /></label></>}{draft.role === "INSTRUCTOR" && <><label>Specialization<input value={draft.specialization || ""} onChange={(event) => setDraft((current) => ({ ...current, specialization: event.target.value }))} /></label><label>Office location<input value={draft.office_location || ""} onChange={(event) => setDraft((current) => ({ ...current, office_location: event.target.value }))} /></label></>}{draft.role === "SYSTEM_ADMIN" && <><label>Employee number<input required value={draft.employee_number || ""} onChange={(event) => setDraft((current) => ({ ...current, employee_number: event.target.value }))} /></label><label className="role-checkbox"><input type="checkbox" checked={Boolean(draft.is_super_admin)} onChange={(event) => setDraft((current) => ({ ...current, is_super_admin: event.target.checked }))} /> Grant super-administrator authority</label></>}</div><footer><button className="pp-button secondary" type="button" onClick={() => setCreateOpen(false)}>Cancel</button><button className="pp-button" disabled={busy} type="submit">{busy ? "Creating…" : "Create account"}</button></footer></form></Modal>
 
-    <Modal title="Import users from CSV" open={importOpen} onClose={() => setImportOpen(false)} wide><div className="admin-import-workspace"><section className="admin-import-drop"><FiFileText /><h3>CSV import</h3><p>Use the exact backend field names. The server imports up to 100 users and reports row-level failures without discarding successful rows.</p><div><button className="pp-button secondary" type="button" onClick={downloadTemplate}><FiDownload /> Download template</button><button className="pp-button" type="button" onClick={() => fileInput.current?.click()}><FiUpload /> Choose CSV</button><input ref={fileInput} hidden type="file" accept=".csv,text/csv" onChange={(event) => { const file = event.target.files?.[0]; if (file) void parseImport(file); }} /></div></section>
+    <Modal title="Import a list" open={importOpen} onClose={() => setImportOpen(false)} wide><div className="admin-import-workspace"><section className="admin-import-drop"><FiFileText /><h3>Choose a CSV file</h3><p>Start from the template and keep its column names. Up to 100 people at a time; rows with a problem are listed and the rest are still added.</p><div><button className="pp-button secondary" type="button" onClick={downloadTemplate}><FiDownload /> Download template</button><button className="pp-button" type="button" onClick={() => fileInput.current?.click()}><FiUpload /> Choose CSV</button><input ref={fileInput} hidden type="file" accept=".csv,text/csv" onChange={(event) => { const file = event.target.files?.[0]; if (file) void parseImport(file); }} /></div></section>
       {importValidation.length > 0 && <section className="admin-import-errors"><FiAlertTriangle /><div><h3>Fix these CSV issues</h3><ul>{importValidation.slice(0, 20).map((issue) => <li key={issue}>{issue}</li>)}</ul>{importValidation.length > 20 && <p>And {importValidation.length - 20} more.</p>}</div></section>}
-      {importRows.length > 0 && !importValidation.length && <><section className="admin-import-summary"><FiCheckCircle /><div><h3>{importRows.length} valid rows ready</h3><p>{importRows.filter((item) => item.role === "STUDENT").length} students · {importRows.filter((item) => item.role === "INSTRUCTOR").length} instructors · {importRows.filter((item) => item.role === "SYSTEM_ADMIN").length} administrators</p></div></section><div className="admin-import-preview"><table className="role-table"><thead><tr><th>#</th><th>Name</th><th>Email</th><th>Role</th><th>Profile</th></tr></thead><tbody>{importRows.slice(0, 15).map((item, index) => <tr key={`${item.email}-${index}`}><td>{index + 1}</td><td>{item.full_name}</td><td>{item.email}</td><td><Status value={item.role} /></td><td><small>{item.role === "STUDENT" ? `${item.student_number} · semester ${item.current_semester}` : item.role === "INSTRUCTOR" ? item.specialization || "No specialization" : item.employee_number}</small></td></tr>)}</tbody></table>{importRows.length > 15 && <p>Preview shows the first 15 of {importRows.length} rows.</p>}</div></>}
-      {importResult && <section className={`admin-import-result ${importResult.error_count ? "partial" : "complete"}`}><h3>{importResult.created_count} created · {importResult.error_count} failed</h3>{importResult.errors.length > 0 && <ul>{importResult.errors.map((item) => <li key={`${item.index}-${item.email}`}><b>Row {item.index + 2} · {item.email}</b><span>{item.error}</span></li>)}</ul>}</section>}
+      {importRows.length > 0 && !importValidation.length && <><section className="admin-import-summary"><FiCheckCircle /><div><h3>{importRows.length} valid rows ready</h3><p>{importRows.filter((item) => item.role === "STUDENT").length} students, {importRows.filter((item) => item.role === "INSTRUCTOR").length} doctors, {importRows.filter((item) => item.role === "SYSTEM_ADMIN").length} administrators</p></div></section><div className="admin-import-preview"><table className="role-table"><thead><tr><th>#</th><th>Name</th><th>Email</th><th>Role</th><th>Profile</th></tr></thead><tbody>{importRows.slice(0, 15).map((item, index) => <tr key={`${item.email}-${index}`}><td>{index + 1}</td><td>{item.full_name}</td><td>{item.email}</td><td><Status value={item.role} /></td><td><small>{item.role === "STUDENT" ? `${item.student_number}, semester ${item.current_semester}` : item.role === "INSTRUCTOR" ? item.specialization || "No specialization" : item.employee_number}</small></td></tr>)}</tbody></table>{importRows.length > 15 && <p>Preview shows the first 15 of {importRows.length} rows.</p>}</div></>}
+      {importResult && <section className={`admin-import-result ${importResult.error_count ? "partial" : "complete"}`}><h3>{importResult.created_count} added, {importResult.error_count} failed</h3>{importResult.errors.length > 0 && <ul>{importResult.errors.map((item) => <li key={`${item.index}-${item.email}`}><b>Row {item.index + 2}, {item.email}</b><span>{item.error}</span></li>)}</ul>}</section>}
       <footer><button className="pp-button secondary" type="button" onClick={() => setImportOpen(false)}>Close</button><button className="pp-button" type="button" disabled={!importRows.length || Boolean(importValidation.length) || busy} onClick={() => void importUsers()}>{busy ? "Importing…" : `Import ${importRows.length || ""} users`}</button></footer>
     </div></Modal>
   </main></ProductShell>;
 }
 
-export function AdvancedAdminAuditPage() {
-  const { user, accessToken, request } = useAuth();
-  const { notify } = useUx();
-  const [rows, setRows] = useState<AuditLog[]>([]);
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(20);
-  const [total, setTotal] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
-  const [action, setAction] = useState("");
-  const [entity, setEntity] = useState("");
-  const [userId, setUserId] = useState("");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateUntil, setDateUntil] = useState("");
-  const [search, setSearch] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [exporting, setExporting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<AuditLog | null>(null);
-  const [auditView, setAuditView] = useState<"table" | "timeline">("table");
-  useEffect(() => { const id = new URLSearchParams(window.location.search).get("user_id"); if (id) setUserId(id); }, []);
-
-  const serverQuery = useCallback((includePaging = true) => {
-    const query = new URLSearchParams();
-    if (includePaging) {
-      query.set("page", String(page));
-      query.set("limit", String(limit));
-    }
-    if (action) query.set("action", action);
-    if (entity.trim()) query.set("entity_name", entity.trim());
-    if (userId.trim()) query.set("user_id", userId.trim());
-    if (dateFrom) query.set("date_from", dateFrom);
-    if (dateUntil) query.set("date_until", `${dateUntil}T23:59:59.999Z`);
-    return query;
-  }, [action, dateFrom, dateUntil, entity, limit, page, userId]);
-
-  const load = useCallback(async () => {
-    if (user?.role !== "SYSTEM_ADMIN") {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await request<PageResponse<AuditLog>>(`/audit-logs?${serverQuery()}`);
-      setRows(response.data);
-      setTotal(response.total);
-      setTotalPages(Math.max(1, response.total_pages));
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to load audit records.");
-    } finally {
-      setLoading(false);
-    }
-  }, [request, serverQuery, user?.role]);
-
-  useEffect(() => { void load(); }, [load]);
-  useEffect(() => { setPage(1); }, [action, dateFrom, dateUntil, entity, limit, userId]);
-
-  const visible = useMemo(() => {
-    const needle = search.trim().toLowerCase();
-    if (!needle) return rows;
-    return rows.filter((log) => [log.action, log.entity_name, log.entityName, log.description, log.user?.fullName, log.user?.email, log.ip_address, log.ipAddress].filter(Boolean).join(" ").toLowerCase().includes(needle));
-  }, [rows, search]);
-  const actions = useMemo(() => [...new Set(rows.map((row) => row.action))].sort(), [rows]);
-  const entities = useMemo(() => [...new Set(rows.map((row) => row.entity_name || row.entityName).filter(Boolean) as string[])].sort(), [rows]);
-
-  async function exportCsv() {
-    if (!accessToken || exporting) return;
-    setExporting(true);
-    try {
-      const response = await fetch(`${apiBaseUrl}/audit-logs/export/file?${serverQuery(false)}`, { headers: { Authorization: `Bearer ${accessToken}` } });
-      if (!response.ok) throw new Error(await response.text() || `Export failed with ${response.status}`);
-      const url = URL.createObjectURL(await response.blob());
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `audit-logs-${new Date().toISOString().slice(0, 10)}.csv`;
-      link.click();
-      URL.revokeObjectURL(url);
-      notify({ title: "Audit CSV exported", description: "The export used the active server-side filters.", tone: "success" });
-    } catch (cause) {
-      notify({ title: "Could not export audit log", description: cause instanceof Error ? cause.message : undefined, tone: "error" });
-    } finally {
-      setExporting(false);
-    }
-  }
-
-  function clearFilters() {
-    setAction("");
-    setEntity("");
-    setUserId("");
-    setDateFrom("");
-    setDateUntil("");
-    setSearch("");
-  }
-
-  return <ProductShell search="Search audit events"><main className="pp-page role-workspace advanced-admin-audit">
-    <div className="pp-title hero role-heading"><div><small className="page-eyebrow">ADMIN · GOVERNANCE</small><h1>Audit trail</h1><p>Filter immutable evidence server-side, inspect individual events, paginate large histories, and export the exact active scope.</p></div><div className="role-heading-actions"><button className="pp-button secondary" type="button" onClick={() => void load()}><FiRefreshCw /> Refresh</button><button className="pp-button" type="button" disabled={exporting} onClick={() => void exportCsv()}><FiDownload /> {exporting ? "Exporting…" : "Export CSV"}</button></div></div>
-    {user?.role !== "SYSTEM_ADMIN" ? <Panel title="Administrator access required"><p>This audit trail is restricted to system administrators.</p></Panel> : <>
-      <Panel className="role-filter-panel"><div className="audit-filter-grid"><label><span>Current-page search</span><div className="role-search"><FiSearch /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Description, actor, IP" /></div></label><label><span>Action</span><input list="audit-actions" value={action} onChange={(event) => setAction(event.target.value)} placeholder="CREATE, UPDATE…" /><datalist id="audit-actions">{actions.map((value) => <option value={value} key={value} />)}</datalist></label><label><span>Entity</span><input list="audit-entities" value={entity} onChange={(event) => setEntity(event.target.value)} placeholder="users, tests…" /><datalist id="audit-entities">{entities.map((value) => <option value={value} key={value} />)}</datalist></label><label><span>User UUID</span><input value={userId} onChange={(event) => setUserId(event.target.value)} placeholder="Optional actor id" /></label><label><span>From</span><input type="date" value={dateFrom} max={dateUntil || undefined} onChange={(event) => setDateFrom(event.target.value)} /></label><label><span>Until</span><input type="date" value={dateUntil} min={dateFrom || undefined} onChange={(event) => setDateUntil(event.target.value)} /></label><label><span>Rows</span><select value={limit} onChange={(event) => setLimit(Number(event.target.value))}>{[10, 20, 50, 100].map((value) => <option value={value} key={value}>{value}</option>)}</select></label><button className="pp-button secondary" type="button" onClick={clearFilters}><FiX /> Clear filters</button></div></Panel>
-      {error && <ErrorState description={error} onRetry={() => void load()} />}
-      <div className="admin-audit-view-toggle" role="group" aria-label="Audit display"><button type="button" className="pp-button secondary" aria-pressed={auditView === "table"} onClick={() => setAuditView("table")}>Table</button><button type="button" className="pp-button secondary" aria-pressed={auditView === "timeline"} onClick={() => setAuditView("timeline")}>Timeline</button></div>
-      {loading ? <PageSkeleton variant="list" label="Loading audit records" /> : visible.length ? <>{auditView === "table" ? <Panel className="role-table-panel"><div className="role-table-scroll"><table className="admin-audit-table"><thead><tr><th>Action</th><th>Event</th><th>Actor</th><th>Timestamp</th><th>Details</th></tr></thead><tbody>{visible.map(log => <tr key={log.id}><td><Status value={log.action}/></td><td>{log.description}<small>{log.entity_name || log.entityName || "Platform"}</small></td><td>{log.user?.fullName || log.user?.email || "System process"}<small>{log.ip_address || log.ipAddress || "No IP recorded"}</small></td><td>{new Date(log.created_at || log.createdAt || "").toLocaleString()}</td><td><button type="button" className="pp-button secondary" onClick={() => setSelected(log)}>Inspect</button></td></tr>)}</tbody></table></div></Panel> : <div className="role-audit-list">{visible.map((log) => <Panel key={log.id} className="role-audit-card selectable-audit"><div className="role-audit-icon"><FiShield /></div><div><header><Status value={log.action} /><small>{new Date(log.created_at || log.createdAt || "").toLocaleString()}</small></header><h2><button type="button" className="admin-person-button" onClick={() => setSelected(log)}>{log.description}</button></h2><p>{(log.entity_name || log.entityName || "platform").replaceAll("_", " ")} {log.entity_id || log.entityId ? `· ${log.entity_id || log.entityId}` : ""}</p><footer><span>{log.user?.fullName || log.user?.email || "System process"}</span><span>{log.ip_address || log.ipAddress || "No IP recorded"}</span></footer></div></Panel>)}</div>}<Pagination page={page} totalPages={totalPages} total={total} limit={limit} onPage={setPage} /></> : <EmptyState title="No audit events match" description="The server returned no records for these filters, or the current-page text search excludes them." />}
-    </>}
-    <Modal title="Audit event details" open={Boolean(selected)} onClose={() => setSelected(null)}>{selected && <div className="audit-detail"><Status value={selected.action} /><h2>{selected.description}</h2><dl><dt>Event ID</dt><dd>{selected.id}</dd><dt>Timestamp</dt><dd>{new Date(selected.created_at || selected.createdAt || "").toLocaleString()}</dd><dt>Actor</dt><dd>{selected.user?.fullName || selected.user?.email || "System process"}</dd><dt>Actor ID</dt><dd>{selected.user?.id || "Not recorded"}</dd><dt>Entity</dt><dd>{selected.entity_name || selected.entityName || "Platform"}</dd><dt>Entity ID</dt><dd>{selected.entity_id || selected.entityId || "Not recorded"}</dd><dt>IP address</dt><dd>{selected.ip_address || selected.ipAddress || "Not recorded"}</dd></dl></div>}</Modal>
-  </main></ProductShell>;
+function StudentFacts({ id }: { id: string }) {
+  const { t, date, ago, number } = useAdminText();
+  const { data, error, reload } = useAdminData<StudentSummary>(`/admin/insights/students/${id}`);
+  if (error) return <AdminError message={error} onRetry={reload} />;
+  if (!data) return <PageSkeleton variant="list" label={t("Loading", "بيحمّل")} />;
+  const access = data.access || [];
+  const ending = access.find((item) => item.expires_at)?.expires_at;
+  return <dl className="adm-facts">
+    <div><dt>{t("Last studied", "آخر مذاكرة")}</dt><dd>{data.last_studied_at ? ago(data.last_studied_at) : t("Not yet", "لسه")}</dd></div>
+    {data.answered > 0 && <div><dt>{t("Correct answers", "إجابات صح")}</dt><dd>{t(`${Math.round((data.correct / data.answered) * 100)}% of ${number(data.answered)}`, `${number(Math.round((data.correct / data.answered) * 100))}٪ من ${number(data.answered)}`)}</dd></div>}
+    {data.paid_at && <div><dt>{t("Last paid", "آخر دفع")}</dt><dd>{date(data.paid_at)}</dd></div>}
+    <div><dt>{t("Access", "الاشتراك")}</dt><dd>{!access.length ? t("None", "مفيش") : ending ? `${t("Until", "لحد")} ${date(ending)}` : t("No end date", "مالوش نهاية")}</dd></div>
+    {data.favourite_course && <div><dt>{t("Studies most", "أكتر مادة")}</dt><dd>{data.favourite_course}</dd></div>}
+    <div><dt>{t("Devices", "الأجهزة")}</dt><dd>{t(`${data.devices} of ${data.max_devices}`, `${number(data.devices)} من ${number(data.max_devices)}`)}</dd></div>
+  </dl>;
 }

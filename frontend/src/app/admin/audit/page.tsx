@@ -1,5 +1,6 @@
-import { AdvancedAdminAuditPage } from "@/components/advanced-admin-operations";
+import { Suspense } from "react";
+import { AdminActivityPage } from "@/components/admin-activity-page";
 
 export default function Page() {
-  return <AdvancedAdminAuditPage />;
+  return <Suspense fallback={null}><AdminActivityPage /></Suspense>;
 }

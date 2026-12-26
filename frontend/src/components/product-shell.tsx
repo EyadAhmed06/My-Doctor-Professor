@@ -15,7 +15,7 @@ import {
   FiBookOpen, FiLayers, FiCheckSquare, FiStar, FiClipboard, FiEdit3, FiFileText, FiCalendar,
   FiGrid, FiHelpCircle, FiMessageSquare,
   FiUsers,
-  FiShield,
+  FiClock,
   FiChevronsLeft,
   FiChevronsRight,
   FiBell,
@@ -42,6 +42,7 @@ import { useUx } from "./ux-provider";
 import { useWorkspaceContinuity } from "./workspace-continuity";
 import "./content-protection.css";
 import "./admin-workspace-redesign.css";
+import "./admin-pages.css";
 import "./student-experience.css";
 import "./staff-workspace.css";
 import "./mobile-workspace-refinement.css";
@@ -77,10 +78,10 @@ const practicePaths = new Set(["/assessments", "/past-exams", "/flashcards", "/e
 const instructorNav: NavItem[] = teachingDestinations.map(item => ({ label: item.label, href: item.href, Icon: item.Icon }));
 
 const adminNav: NavItem[] = [
-  { label: "Overview", href: "/admin", Icon: FiGrid },
-  { label: "Users", href: "/admin/users", Icon: FiUsers },
-  { label: "Feedback & support", href: "/admin/feedback", Icon: FiMessageSquare },
-  { label: "Audit", href: "/admin/audit", Icon: FiShield },
+  { label: "Today", href: "/admin", Icon: FiClock },
+  { label: "People", href: "/admin/users", Icon: FiUsers },
+  { label: "Content", href: "/admin/content", Icon: FiBookOpen },
+  { label: "Messages", href: "/admin/feedback", Icon: FiMessageSquare },
   { label: "Settings", href: "/settings", Icon: FiSettings },
 ];
 
@@ -150,6 +151,22 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
       setUnread(0);
     }
   }, [request, user]);
+
+  // Administrators get one signal: people waiting for an answer.
+  const isAdmin = user?.role === "SYSTEM_ADMIN";
+  const [waiting, setWaiting] = useState(0);
+  const loadWaiting = useCallback(async () => {
+    if (!isAdmin) return;
+    try { setWaiting(Number((await request<{ total: number }>("/feedback?waiting=true&limit=1")).total) || 0); }
+    catch { setWaiting(0); }
+  }, [isAdmin, request]);
+  useEffect(() => {
+    void loadWaiting();
+    const refresh = () => { if (document.visibilityState === "visible") void loadWaiting(); };
+    const interval = window.setInterval(refresh, 60_000);
+    window.addEventListener("mdp:messages-changed", refresh);
+    return () => { window.clearInterval(interval); window.removeEventListener("mdp:messages-changed", refresh); };
+  }, [loadWaiting, path]);
 
   const loadPreview = useCallback(async (page = 1) => {
     if (!user) return;
@@ -364,25 +381,25 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
         </> : nav.map(item => <Link key={item.href} prefetch={true} aria-current={isNavActive(path, item.href) ? "page" : undefined} className={isNavActive(path, item.href) ? "active" : ""} href={user.role === "INSTRUCTOR" ? scopedTeachingHref(item.href, teachingScope) : item.href} onClick={() => { if (path !== item.href) startNavigation(); if (open) setOpen(false); }}>{item.Icon && <item.Icon aria-hidden="true" />}<span>{translate(item.label)}</span></Link>)}
         <div className="pp-drawer-tools">{user.role === "STUDENT" && <Link href="/support" onClick={()=>setOpen(false)}><FiHelpCircle/>{feedbackText(locale,"Help & support")}</Link>}{user.role === "STUDENT" && <Link href="/feedback" onClick={()=>setOpen(false)}><FiMessageSquare/>{feedbackText(locale,"Feedback & ideas")}</Link>}<button type="button" onClick={()=>{setOpen(false);openPalette();}}><FiSearch/>{translate("Search")}</button>{!admin&&<Link href="/settings" onClick={()=>setOpen(false)}><FiSettings/>{translate("Settings")}</Link>}</div>
       </nav>
-      <button className="pp-search-command" type="button" onClick={openPalette} aria-label={`${translate("Open command palette")}. ${translate(search)}`}><FiSearch /><span>{translate(search)}</span><kbd>⌘ K</kbd></button>
+      {!admin && <button className="pp-search-command" type="button" onClick={openPalette} aria-label={`${translate("Open command palette")}. ${translate(search)}`}><FiSearch /><span>{translate(search)}</span><kbd>⌘ K</kbd></button>}
       <div className="pp-profile">
         <ThemeToggle compact iconOnly />
-        <div className="header-popover-anchor" ref={notificationsRef}>
+        {!admin && <div className="header-popover-anchor" ref={notificationsRef}>
         <button className="phase5-header-action mobile-header-notifications" ref={notificationsButtonRef} aria-label={locale === "ar" ? `${unread} إشعارات غير مقروءة` : `${unread} unread notifications`} aria-expanded={notificationsOpen} aria-haspopup="dialog" onClick={() => { const next = !notificationsOpen; setNotificationsOpen(next); setProfileOpen(false);  if (next) void loadPreview(); }}><FiBell />{unread > 0 && <i>{unread > 99 ? "99+" : unread}</i>}</button>
           {notificationsOpen && <NotificationInbox items={preview} unread={unread} locale={locale} loading={previewLoading} hasMore={previewHasMore} onLoadMore={() => void loadPreview(previewPage + 1)} onMarkAll={() => void markAllPreviewRead()} onClose={() => { setNotificationsOpen(false); notificationsButtonRef.current?.focus(); }} onDelete={items => { for (const item of items) void deletePreview(item); }} onOpen={items => { for (const item of items.slice(1)) void markPreviewRead(item); void openNotification(items[0]); }}/>}
 
-        </div>
+        </div>}
         <div className="header-popover-anchor profile-menu-anchor" ref={profileRef}>
           <button ref={profileButtonRef} className="profile-menu-trigger" type="button" aria-expanded={profileOpen} aria-haspopup="menu" onClick={() => { setProfileOpen(value => !value); setNotificationsOpen(false);  }}>{avatar}<span><b>{displayName}</b><small>{roleLabel}</small></span><FiChevronDown /></button>
           {profileOpen && <div className="header-popover profile-menu" role="menu"><div className="profile-menu-summary">{avatar}<div><b>{displayName}</b><small>{user.email}</small></div></div><button type="button" role="menuitem" onClick={() => navigate("/settings")}><FiSettings /> {translate("Settings")}</button>{user.role === "STUDENT" && <><button type="button" role="menuitem" onClick={() => navigate("/support?from=" + encodeURIComponent(path))}><FiHelpCircle /> {feedbackText(locale,"Help & support")}</button>{user.role === "STUDENT" && <button type="button" role="menuitem" onClick={() => navigate("/feedback?new=1&from=" + encodeURIComponent(path))}><FiMessageSquare /> {feedbackText(locale,"Share feedback")}</button>}</>}<div className="profile-theme-row"><span>{translate("Theme")}</span><ThemeToggle compact /></div><button className="danger" data-phase5-confirmed="true" type="button" role="menuitem" onClick={() => void confirmLogout()}><FiLogOut /> {translate("Log out")}</button></div>}
         </div>
       </div>
     </header>
-    {admin && <aside className="admin-sidebar" aria-label={translate("Administration")}><nav aria-label={translate("Primary navigation")}>{adminNav.map(({label, href, Icon}) => <Link key={href} href={href} aria-label={translate(label)} title={translate(label)} aria-current={isNavActive(path,href) ? "page" : undefined} className={isNavActive(path,href) ? "active" : ""} onClick={() => { if (path !== href) startNavigation(); }}>{Icon && <Icon aria-hidden="true" />}<span className="admin-sidebar-label">{translate(label)}</span>{href === "/notifications" && unread > 0 && !adminCollapsed && <small>{unread}</small>}</Link>)}</nav><button type="button" aria-expanded={!adminCollapsed} aria-label={adminCollapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={() => { const next = !adminCollapsed; setAdminCollapsed(next); try { localStorage.setItem("mdp:admin-sidebar-collapsed",String(next)); } catch {} }}>{adminCollapsed ? <FiChevronsRight/> : <><FiChevronsLeft/><span>Collapse</span></>}</button></aside>}
-    {teaching ? <TeachingContextBar /> : user.role !== "STUDENT" ? <WorkspaceBreadcrumbs path={path} role={user.role} /> : null}
+    {admin && <aside className="admin-sidebar" aria-label={translate("Administration")}><nav aria-label={translate("Primary navigation")}>{adminNav.map(({label, href, Icon}) => <Link key={href} href={href} aria-label={translate(label)} title={translate(label)} aria-current={isNavActive(path,href) ? "page" : undefined} className={isNavActive(path,href) ? "active" : ""} onClick={() => { if (path !== href) startNavigation(); }}>{Icon && <Icon aria-hidden="true" />}<span className="admin-sidebar-label">{translate(label)}</span>{href === "/admin/feedback" && waiting > 0 && <small>{waiting}</small>}</Link>)}</nav><button type="button" aria-expanded={!adminCollapsed} aria-label={adminCollapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={() => { const next = !adminCollapsed; setAdminCollapsed(next); try { localStorage.setItem("mdp:admin-sidebar-collapsed",String(next)); } catch {} }}>{adminCollapsed ? <FiChevronsRight/> : <><FiChevronsLeft/><span>Collapse</span></>}</button></aside>}
+    {teaching ? <TeachingContextBar /> : user.role === "INSTRUCTOR" ? <WorkspaceBreadcrumbs path={path} role={user.role} /> : null}
 
     <div id="workspace-main" className="phase5-workspace-main" tabIndex={-1}>{children}</div>
-    <MobileRoleDock path={path} role={user.role} />
+    <MobileRoleDock path={path} role={user.role} waiting={waiting} />
     {paletteOpen && <CommandPalette open={paletteOpen} onOpen={openPalette} onClose={closePalette} role={user.role} />}
   </div>;
 }

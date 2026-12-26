@@ -142,7 +142,10 @@ const ar: Record<string, string> = {
   Resolved: "تم الحل",
   Closed: "مغلق",
   "Your voice, a better study space.": "بملاحظاتك، نجعل المذاكرة أفضل.",
-  "Feedback inbox": "صندوق الملاحظات",
+  Messages: "الرسائل",
+  "Help requests": "طلبات المساعدة",
+  "Ideas and feedback": "الأفكار والملاحظات",
+  "Everyone has an answer": "تم الرد على الجميع",
   "Share an issue, request or idea. Follow the conversation here.":
     "شارك مشكلة أو طلباً أو فكرة وتابع الردود هنا.",
   "Review private student feedback and keep each conversation moving.":
@@ -283,7 +286,6 @@ export type SupportImpact = keyof typeof supportImpacts;
 Object.assign(ar, {
   "Help & support": "المساعدة والدعم",
   "Feedback & ideas": "الملاحظات والأفكار",
-  "Support inbox": "صندوق الدعم",
   "Help with what matters now.": "نساعدك فيما يعطلك الآن.",
   "Tell us what is stopping you. Track the reply in your private conversation.":
     "أخبرنا بما يعطلك وتابع الرد في محادثتك الخاصة.",

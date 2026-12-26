@@ -374,15 +374,10 @@ test('mobile profile menu opens as a readable action panel', async ({ page }) =>
 test('administrator navigation is limited to operational tools', async ({ page }) => {
   await installApi(page, 'SYSTEM_ADMIN', 'light');
   await page.goto('/admin');
-  const navigation = page.getByRole('navigation', { name: 'Primary navigation' });
-  const menu = page.getByRole('button', { name: 'Open menu' });
-  if ((page.viewportSize()?.width ?? 1920) <= 1180) {
-    await expect(menu).toBeVisible();
-    await menu.click();
-    await expect(menu).toHaveAttribute('aria-expanded', 'true');
-  }
+  const phone = (page.viewportSize()?.width ?? 1920) < 1100;
+  const navigation = page.getByRole('navigation', { name: phone ? 'Mobile workspace navigation' : 'Primary navigation' });
   await expect(navigation).toBeVisible();
-  for (const [label, href] of [['Overview', '/admin'], ['Users', '/admin/users'], ['Audit', '/admin/audit'], ['Settings', '/settings']] as const) {
+  for (const [label, href] of [['Today', '/admin'], ['People', '/admin/users'], ['Content', '/admin/content'], ['Messages', '/admin/feedback']] as const) {
     const link = navigation.getByRole('link', { name: label, exact: true });
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute('href', href);
@@ -390,8 +385,6 @@ test('administrator navigation is limited to operational tools', async ({ page }
   for (const label of ['Academics', 'Resources', 'Questions', 'Assessments', 'Flashcards', 'Bundles']) {
     await expect(navigation.getByRole('link', { name: label, exact: true })).toHaveCount(0);
   }
-  await expect(page.getByRole('link', { name: 'User administration' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Audit trail' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Academic structure' })).toHaveCount(0);
 
   for (const restrictedPath of [

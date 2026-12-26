@@ -1169,6 +1169,8 @@ function Workspace({
   const [creating, setCreating] = useState(search.get("new") === "1");
   const [editing, setEditing] = useState(false);
   const [filter, setFilter] = useState("");
+  // Administrators start with the conversations nobody on the team has answered.
+  const [waitingOnly, setWaitingOnly] = useState(admin);
   const [term, setTerm] = useState("");
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
@@ -1192,11 +1194,9 @@ function Workspace({
     const timer = window.setTimeout(
       () => {
         setLoading(true);
-        const params = new URLSearchParams({
-          channel,
-          page: String(page),
-          limit: "20",
-        });
+        const params = new URLSearchParams({ page: String(page), limit: "20" });
+        if (waitingOnly) params.set("waiting", "true");
+        else params.set("channel", channel);
         if (filter) params.set("status", filter);
         if (term.trim()) params.set("search", term.trim());
         void request<FeedbackList>(`/feedback?${params}`, {
@@ -1205,6 +1205,7 @@ function Workspace({
           .then((result) => {
             setList(result);
             setError("");
+            if (admin) window.dispatchEvent(new Event("mdp:messages-changed"));
           })
           .catch((cause) => {
             if (!controller.signal.aborted) setError(errorMessage(cause));
@@ -1219,7 +1220,7 @@ function Workspace({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [request, channel, filter, term, page, revision]);
+  }, [request, channel, filter, term, page, revision, waitingOnly, admin]);
   useEffect(() => {
     if (!selected) {
       setTicket(null);
@@ -1269,33 +1270,33 @@ function Workspace({
   const support = channel === "SUPPORT";
   return (
     <ProductShell>
-      <main className={`feedback-workspace ${selected ? "has-selection" : ""}`}>
+      <main className={`feedback-workspace ${admin ? "adm-messages" : ""} ${selected ? "has-selection" : ""}`}>
         <header className="feedback-page-header">
           <div>
-            <span className="feedback-eyebrow">
-              <FiLock />
-              {t("Private to you and admins")}
-            </span>
+            {!admin && (
+              <span className="feedback-eyebrow">
+                <FiLock />
+                {t("Private to you and admins")}
+              </span>
+            )}
             <h1>
               {t(
                 admin
-                  ? support
-                    ? "Support inbox"
-                    : "Feedback inbox"
+                  ? "Messages"
                   : support
                     ? "Help with what matters now."
                     : "Your voice, a better study space.",
               )}
             </h1>
-            <p>
-              {t(
-                admin
-                  ? "Review private student feedback and keep each conversation moving."
-                  : support
+            {!admin && (
+              <p>
+                {t(
+                  support
                     ? "Tell us what is stopping you. Track the reply in your private conversation."
                     : "Share an issue, request or idea. Follow the conversation here.",
-              )}
-            </p>
+                )}
+              </p>
+            )}
           </div>
           {!admin && (
             <button
@@ -1312,21 +1313,31 @@ function Workspace({
           )}
         </header>
         {admin ? (
-          <nav className="feedback-channel-tabs" aria-label={t("All requests")}>
-            {(["SUPPORT", "FEEDBACK"] as const).map((value) => (
+          <nav className="feedback-channel-tabs adm-chips" aria-label={t("All requests")}>
+            {(["WAITING", "SUPPORT", "FEEDBACK"] as const).map((value) => (
               <button
                 type="button"
                 key={value}
-                className={channel === value ? "active" : ""}
-                aria-pressed={channel === value}
+                aria-pressed={
+                  value === "WAITING"
+                    ? waitingOnly
+                    : !waitingOnly && channel === value
+                }
                 onClick={() => {
-                  setChannel(value);
+                  setWaitingOnly(value === "WAITING");
+                  if (value !== "WAITING") setChannel(value);
                   setSelected("");
                   setPage(1);
                   setFilter("");
                 }}
               >
-                {t(value === "SUPPORT" ? "Help & support" : "Feedback & ideas")}
+                {t(
+                  value === "WAITING"
+                    ? "Waiting for you"
+                    : value === "SUPPORT"
+                      ? "Help requests"
+                      : "Ideas and feedback",
+                )}
               </button>
             ))}
           </nav>
@@ -1396,7 +1407,7 @@ function Workspace({
                     setPage(1);
                   }}
                 />
-                <div>
+                <div hidden={waitingOnly}>
                   <label
                     className="feedback-sr-only"
                     htmlFor="feedback-status-filter"
@@ -1429,9 +1440,11 @@ function Workspace({
                     <FiRefreshCw />
                   </button>
                 </div>
-                <p>
-                  {list.total} {t(admin ? "Student requests" : "My requests")}
-                </p>
+                {!admin && (
+                  <p>
+                    {list.total} {t("My requests")}
+                  </p>
+                )}
               </div>
               {loading && (
                 <p className="feedback-loading" role="status">
@@ -1445,10 +1458,14 @@ function Workspace({
                     {t(
                       term || filter
                         ? "Nothing matches these filters"
-                        : "No requests yet",
+                        : waitingOnly
+                          ? "Everyone has an answer"
+                          : "No requests yet",
                     )}
                   </h2>
-                  <p>{t("Your next idea or issue can start here.")}</p>
+                  {!admin && (
+                    <p>{t("Your next idea or issue can start here.")}</p>
+                  )}
                 </div>
               )}
               {list.data.map((item) => (

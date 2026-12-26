@@ -1,10 +1,12 @@
 import { Transform, Type } from 'class-transformer';
 import {
-  ArrayMaxSize,ArrayMinSize,IsArray,IsBoolean,IsEmail,IsEnum,IsInt,
+  ArrayMaxSize,ArrayMinSize,IsArray,IsBoolean,IsEmail,IsEnum,IsIn,IsInt,
   IsNotEmpty,IsOptional,IsUUID,IsPhoneNumber,IsString,Matches,Max,MaxLength,
   Min,MinLength,ValidateIf,ValidateNested,
 } from 'class-validator';
 import { UserRole, UserStatus } from '../../users/entities/user.entity';
+import { BundlePlan } from '../../../common/entities/bundle-plan-week.entity';
+import { StudentSegment } from '../admin-insights.sql';
 
 const roleScoped = (role:UserRole) => ({value,obj}:{value:unknown;obj:{role?:UserRole}}) =>
   obj.role===role?value:undefined;
@@ -55,6 +57,11 @@ export class AdminUserQueryDto {
  @IsOptional() @IsEnum(UserRole) role?:UserRole;
  @IsOptional() @IsEnum(UserStatus) status?:UserStatus;
  @IsOptional() @IsString() @MaxLength(200) search?:string;
+ @IsOptional() @IsEnum(StudentSegment) segment?:StudentSegment;
+ @IsOptional() @IsIn(['true']) device_request?:'true';
+}
+export class SegmentReminderDto {
+ @IsEnum(StudentSegment) segment:StudentSegment;
 }
 export class ImportUsersDto {
  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100)
@@ -104,6 +111,12 @@ export class BootstrapAccountsDto {
  @ValidateNested() @Type(()=>BootstrapAdminDto) admin:BootstrapAdminDto;
  @ValidateNested() @Type(()=>BootstrapInstructorDto) instructor:BootstrapInstructorDto;
  @ValidateNested() @Type(()=>BootstrapStudentDto) student:BootstrapStudentDto;
+}
+
+export class PendingPaymentDto {
+ @IsUUID() bundle_id:string;
+ @IsUUID() student_id:string;
+ @IsOptional() @IsEnum(BundlePlan) plan?:BundlePlan|null;
 }
 
 export class ApproveDeviceRequestDto {
