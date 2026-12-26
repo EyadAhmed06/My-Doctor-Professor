@@ -43,4 +43,12 @@ describe('Two automatic student devices and selected replacement', () => {
     const service=new UsersService({} as any,{} as any,{} as any,{} as any,{createQueryBuilder:()=>builder} as any,{query:async()=>[{max_active_devices:limit}]} as any);
     expect(await service.hasActiveSession('user')).toBe(blocked);
   });
+  it('ends only the same device earlier sessions when it signs in again', async () => {
+    const builder:any={};
+    for (const step of ['update','set','where']) builder[step]=jest.fn().mockReturnValue(builder);
+    builder.execute=jest.fn().mockResolvedValue({affected:1});
+    const service=new UsersService({} as any,{} as any,{} as any,{} as any,{createQueryBuilder:()=>builder} as any,{} as any);
+    await service.revokeDeviceSessions('user','device-1');
+    expect(builder.where).toHaveBeenCalledWith(expect.stringContaining('trusted_device_id = :trustedDeviceId'),{userId:'user',trustedDeviceId:'device-1'});
+  });
 });

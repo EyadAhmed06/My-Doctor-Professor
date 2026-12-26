@@ -242,6 +242,15 @@ export class UsersService {
     return result.affected ?? 0;
   }
 
+  // Signing in again from the same browser replaces its earlier session, so one
+  // device never takes up both of the account's places.
+  async revokeDeviceSessions(userId: string, trustedDeviceId: string): Promise<void> {
+    await this.sessionsRepository.createQueryBuilder().update(AuthSession)
+      .set({ revokedAt: new Date() })
+      .where('user_id = :userId AND trusted_device_id = :trustedDeviceId AND revoked_at IS NULL', { userId, trustedDeviceId })
+      .execute();
+  }
+
   async hasActiveSession(userId: string): Promise<boolean> {
     const count = await this.sessionsRepository.createQueryBuilder('session')
       .where('session.user_id = :userId', { userId })
