@@ -58,6 +58,7 @@ import { UnicodeQuestionImportService } from './unicode-question-import.service'
     EssayImportSessionsService,
   ],
   exports: [
+    PdfTextExtractionService,
     QuestionsService,
     StudentQuestionAccessService,
     InstructorQuestionAccessService,

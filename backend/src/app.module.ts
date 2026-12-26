@@ -1,4 +1,5 @@
 import { FeedbackModule } from './modules/feedback/feedback.module';
+import { LectureHelperModule } from './modules/lecture-helper/lecture-helper.module';
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
@@ -48,6 +49,7 @@ import { EssayCasesModule } from './modules/essay-cases/essay-cases.module';
     BundlesModule,
     SubscriptionsModule,
     EssayCasesModule,
+    LectureHelperModule,
   ],
   controllers: [AppController],
   providers: [
