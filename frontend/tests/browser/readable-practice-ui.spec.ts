@@ -25,6 +25,7 @@ async function setup(page: Page, theme: string) {
     if(endpoint==='/catalog/bundles')return respond([]);
     if(endpoint==='/bundles/mine')return respond([bundle]);
     if(endpoint==='/bundles/bundle-1/content')return respond({bundle,courses:[{id:'course-1',courseName:'Orthopedics & Rheumatology',courseCode:'ORTH701',weeks:[{id:'week-3',weekNumber:3,title:'Upper limb injuries',lectures:[{id:'lecture-1',title:'Fracture humerus and shoulder instability',lectureNumber:1,mcq_count:25,question_count:25,topics:[{id:'topic-1',topicName:'Shoulder instability',mcq_count:25},{id:'topic-locked',topicName:'Locked topic',mcq_count:10,isLocked:true}],flashcard_deck_count:0,resource_count:1}]}]}],past_exams:exams,totals:{courses:1,weeks:1,lectures:1,questions:25,flashcard_decks:0,resources:1,past_exams:3}});
+    if(endpoint==='/test-launch/results')return respond({data:[]});
     if(endpoint.startsWith('/test-launch/')){const selected=exams.find(item=>endpoint.endsWith(item.id))!;return respond({test:selected,question_count:25,mcq_count:25,is_final:false,timed_available:Boolean(selected.durationMinutes),launch_ready:true,active_attempt:null,issues:[]});}
     if(endpoint==='/tests/practice/practice-1/name'){writes.push(request.postDataJSON());return respond({id:'practice-1',title:request.postDataJSON().title});}
     if(endpoint==='/tests/practice/generate'){writes.push(request.postDataJSON());return respond({test:{id:'test-1'},attempt:{id:'attempt-1'}});}

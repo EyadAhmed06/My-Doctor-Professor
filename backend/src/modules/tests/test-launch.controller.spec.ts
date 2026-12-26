@@ -64,6 +64,7 @@ function controller({
   };
   const attempts = {
     findOne: jest.fn().mockResolvedValue(activeAttempt),
+    query: jest.fn().mockResolvedValue([{ attempt_id: 'finished' }]),
   };
   return {
     subject: new TestLaunchController(
@@ -78,6 +79,14 @@ function controller({
 }
 
 describe('TestLaunchController', () => {
+  it('lists only the finished sessions of the student who asks', async () => {
+    const { subject, attempts } = controller();
+    await expect(subject.getResults(student)).resolves.toEqual({ data: [{ attempt_id: 'finished' }] });
+    const [sql, values] = attempts.query.mock.calls[0];
+    expect(sql).toContain("attempt.student_id = $1 AND attempt.status IN ('SUBMITTED', 'EXPIRED')");
+    expect(values).toEqual([student.userId]);
+  });
+
   it('allows a legacy short custom practice to resume its existing active attempt without creating a new one', async () => {
     const activeAttempt = {
       id: '33333333-3333-4333-8333-333333333333',

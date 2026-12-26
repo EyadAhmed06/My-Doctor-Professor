@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { FiBookOpen, FiCheck, FiClock, FiFileText, FiPlayCircle, FiSearch, FiEdit3, FiClipboard } from "react-icons/fi";
 import { useAuth } from "./auth-provider";
+import { useLocale } from "./locale-provider";
 import { Panel, ProductShell } from "./product-shell";
 import "./exam-launch.css";
+import "./review-past.css";
 
 type Bundle = { id: string; title: string; read_only?: boolean };
 type Exam = {
@@ -33,6 +36,9 @@ type LaunchConfig = {
 };
 type Attempt = { id: string; testId: string; testMode: "TUTOR" | "TIMED" };
 type Mode = "TUTOR" | "TIMED";
+type FinishedAttempt = { attempt_id: string; test_id: string; test_mode: Mode; finished_at: string; correct: number; total: number };
+const SHOWN_ATTEMPTS = 5;
+const scoreOf = (attempt: FinishedAttempt) => (attempt.total ? `${Math.round((attempt.correct * 100) / attempt.total)}%` : null);
 
 function sessionHref(attemptId: string, testId: string, mode: Mode) {
   return `/mock-exam/session?attempt=${encodeURIComponent(attemptId)}&test=${encodeURIComponent(testId)}&source=past-exams&mode=${mode}`;
@@ -58,6 +64,19 @@ export function ConnectedPastExamsPage() {
   const [newName, setNewName] = useState("");
   const [savingName, setSavingName] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [finished, setFinished] = useState<FinishedAttempt[]>([]);
+  const [showAllAttempts, setShowAllAttempts] = useState(false);
+  const { locale } = useLocale();
+  const t = (en: string, ar: string) => (locale === "ar" ? ar : en);
+
+  // Old results are an extra: the page still works when they cannot be read.
+  useEffect(() => {
+    let active = true;
+    void request<{ data?: FinishedAttempt[] }>("/test-launch/results")
+      .then((result) => { if (active && Array.isArray(result?.data)) setFinished(result.data); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [request]);
 
   useEffect(() => {
     let active = true;
@@ -110,6 +129,7 @@ export function ConnectedPastExamsPage() {
   useEffect(() => {
     setMode(null);
     setRenaming(false);
+    setShowAllAttempts(false);
     if (!selectedId) {
       setConfig(null);
       return;
@@ -137,6 +157,9 @@ export function ConnectedPastExamsPage() {
   const currentBundle = bundles.find((bundle) => bundle.id === bundleId);
   const selected = useMemo(() => exams.find((exam) => exam.id === selectedId) || null, [exams, selectedId]);
   const activeAttempt = config?.active_attempt ?? null;
+  const done = finished.filter((attempt) => attempt.test_id === selectedId);
+  const lastScore = new Map<string, FinishedAttempt>();
+  for (const attempt of finished) if (!lastScore.has(attempt.test_id)) lastScore.set(attempt.test_id, attempt);
   const timedDisabled = !config?.timed_available;
   const launchDisabled = activeAttempt
     ? !config?.launch_ready || Boolean(currentBundle?.read_only)
@@ -174,7 +197,7 @@ export function ConnectedPastExamsPage() {
           <div className="exam-launch-layout">
             <section className="session-library" aria-label="Assessment library">
               <div className="session-library-toolbar"><div role="group" aria-label="Assessment type">{(["all", "practice", "exam"] as const).map(value => <button type="button" key={value} aria-pressed={libraryFilter === value} onClick={() => setLibraryFilter(value)}>{value === "all" ? "All sessions" : value === "practice" ? "My practices" : "Instructor exams"}</button>)}</div><label><FiSearch/><span className="sr-only">Find a practice or exam</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search by name or content"/></label></div>
-              <div className="session-library-list">{exams.filter(exam => (libraryFilter === "all" || (exam.testType === "CUSTOM") === (libraryFilter === "practice")) && `${exam.title} ${exam.description || ""}`.toLowerCase().includes(query.trim().toLowerCase())).map(exam => <button type="button" key={exam.id} aria-pressed={selectedId === exam.id} onClick={() => setSelectedId(exam.id)}><span className="session-kind-icon" aria-hidden="true">{exam.testType === "CUSTOM" ? exam.durationMinutes ? <FiClock/> : <FiBookOpen/> : <FiClipboard/>}</span><span><small>{exam.testType === "CUSTOM" ? "Personal practice" : "Instructor exam"}</small><b>{exam.title}</b><span>{exam.description || "Select to view details and choose your mode"}</span>{exam.createdAt && <time dateTime={exam.createdAt}>{new Date(exam.createdAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</time>}</span><span className="session-mode-badge">{exam.durationMinutes ? `${exam.durationMinutes} min` : "Untimed"}</span>{exam.id === selectedId && <FiCheck aria-label="Selected"/>}</button>)}</div>
+              <div className="session-library-list">{exams.filter(exam => (libraryFilter === "all" || (exam.testType === "CUSTOM") === (libraryFilter === "practice")) && `${exam.title} ${exam.description || ""}`.toLowerCase().includes(query.trim().toLowerCase())).map(exam => <button type="button" key={exam.id} aria-pressed={selectedId === exam.id} onClick={() => setSelectedId(exam.id)}><span className="session-kind-icon" aria-hidden="true">{exam.testType === "CUSTOM" ? exam.durationMinutes ? <FiClock/> : <FiBookOpen/> : <FiClipboard/>}</span><span><small>{exam.testType === "CUSTOM" ? "Personal practice" : "Instructor exam"}</small><b>{exam.title}</b><span>{exam.description || "Select to view details and choose your mode"}</span>{exam.createdAt && <time dateTime={exam.createdAt}>{new Date(exam.createdAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</time>}{lastScore.has(exam.id) && <span className="session-done" data-no-auto-translate>{t("Finished", "انتهيت منه")}{scoreOf(lastScore.get(exam.id)!) && ` · ${scoreOf(lastScore.get(exam.id)!)}`}</span>}</span><span className="session-mode-badge">{exam.durationMinutes ? `${exam.durationMinutes} min` : "Untimed"}</span>{exam.id === selectedId && <FiCheck aria-label="Selected"/>}</button>)}</div>
               {!exams.some(exam => (libraryFilter === "all" || (exam.testType === "CUSTOM") === (libraryFilter === "practice")) && `${exam.title} ${exam.description || ""}`.toLowerCase().includes(query.trim().toLowerCase())) && <p role="status">No sessions match. Try another name or filter.</p>}
             </section>
 
@@ -196,6 +219,19 @@ export function ConnectedPastExamsPage() {
                     catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to rename this practice."); }
                     finally { setSavingName(false); }
                   }}><label>Practice name<input autoFocus required maxLength={160} value={newName} onChange={event => setNewName(event.target.value)}/></label><button type="submit" className="pp-button" disabled={savingName || !newName.trim()}>{savingName ? "Saving…" : "Save name"}</button><button type="button" disabled={savingName} onClick={() => setRenaming(false)}>Cancel</button></form>}
+
+                  {done.length > 0 && <section className="finished-attempts" aria-labelledby="finished-attempts" data-no-auto-translate>
+                    <h3 id="finished-attempts">{t("Your results", "نتائجك")}</h3>
+                    <ul>{(showAllAttempts ? done : done.slice(0, SHOWN_ATTEMPTS)).map((attempt) => {
+                      const when = new Date(attempt.finished_at).toLocaleString(locale === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+                      return <li key={attempt.attempt_id}>
+                        {scoreOf(attempt) && <strong>{scoreOf(attempt)}</strong>}
+                        <span>{attempt.total > 0 && <b>{t(`${attempt.correct} of ${attempt.total} correct`, `${attempt.correct} صحيحة من ${attempt.total}`)}</b>}<time dateTime={attempt.finished_at}>{when}</time></span>
+                        <Link prefetch={false} aria-label={t(`Review my answers from ${when}`, `مراجعة إجاباتي يوم ${when}`)} href={`${sessionHref(attempt.attempt_id, attempt.test_id, attempt.test_mode)}&bundle=${encodeURIComponent(bundleId)}`}>{t("Review my answers", "مراجعة إجاباتي")}</Link>
+                      </li>;
+                    })}</ul>
+                    {!showAllAttempts && done.length > SHOWN_ATTEMPTS && <button type="button" onClick={() => setShowAllAttempts(true)}>{t(`Show all ${done.length}`, `عرض الكل (${done.length})`)}</button>}
+                  </section>}
 
                   {activeAttempt ? <section className="exam-resume-banner" role="status">
                     <div><small>UNFINISHED ATTEMPT</small><h3>Continue where you stopped</h3><p>This {selected.testType === "CUSTOM" ? "practice session" : "exam"} is already in progress in <b>{activeAttempt.test_mode === "TIMED" ? "Timed" : "Tutor"}</b> mode. Resume opens that exact attempt; it never creates a duplicate.</p></div>

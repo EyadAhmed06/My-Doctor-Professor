@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { QuestionType } from '../../common/entities/question.entity';
 import { isSupportedMcqOptionCount } from '../../common/mcq-option-policy';
-import { TestAttempt, TestAttemptStatus } from '../../common/entities/test-attempt.entity';
+import { TestAttempt, TestAttemptStatus, TestMode } from '../../common/entities/test-attempt.entity';
 import { TestQuestion } from '../../common/entities/test-question.entity';
 import { TestType } from '../../common/entities/test.entity';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -26,6 +26,35 @@ export class TestLaunchController {
     @InjectRepository(TestQuestion) private readonly testQuestions: Repository<TestQuestion>,
     @InjectRepository(TestAttempt) private readonly attempts: Repository<TestAttempt>,
   ) {}
+
+  /** Every session this student finished, newest first, so an old one can be reviewed again. */
+  @Get('results')
+  async getResults(@CurrentUser() actor: AuthenticatedUser) {
+    const data = await this.attempts.query<{
+      attempt_id: string;
+      test_id: string;
+      test_mode: TestMode;
+      finished_at: Date;
+      correct: number;
+      total: number;
+    }[]>(
+      `SELECT attempt.id AS attempt_id, attempt.test_id, attempt.test_mode,
+              COALESCE(attempt.submitted_at, attempt.created_at) AS finished_at,
+              (SELECT COUNT(*)::int FROM student_answers answer
+               JOIN questions question ON question.id = answer.question_id
+               WHERE answer.attempt_id = attempt.id AND question.question_type = 'MCQ'
+                 AND answer.is_correct = TRUE) AS correct,
+              (SELECT COUNT(*)::int FROM test_questions item
+               JOIN questions question ON question.id = item.question_id
+               WHERE item.test_id = attempt.test_id AND question.question_type = 'MCQ') AS total
+       FROM test_attempts attempt
+       WHERE attempt.student_id = $1 AND attempt.status IN ('SUBMITTED', 'EXPIRED')
+       ORDER BY finished_at DESC, attempt.id
+       LIMIT 500`,
+      [actor.userId],
+    );
+    return { data };
+  }
 
   @Get(':testId')
   async getLaunchConfig(
