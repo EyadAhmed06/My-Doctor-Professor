@@ -21,25 +21,17 @@ export class AddLectureHelper2460000000000 implements MigrationInterface {
         attempts integer NOT NULL DEFAULT 1,
         pages jsonb,
         words jsonb NOT NULL DEFAULT '[]'::jsonb,
-        notes jsonb,
+        cards jsonb,
         created_at timestamptz(3) NOT NULL DEFAULT clock_timestamp(),
         updated_at timestamptz(3) NOT NULL DEFAULT clock_timestamp(),
-        CHECK(status<>'READY' OR (notes IS NOT NULL AND pages IS NOT NULL)),
+        CHECK(status<>'READY' OR (cards IS NOT NULL AND pages IS NOT NULL)),
         CHECK(status<>'FAILED' OR failure IS NOT NULL)
       );
       CREATE INDEX idx_lecture_helper_owner ON lecture_helper_lectures(owner_id,created_at DESC,id);
-      CREATE TABLE lecture_helper_questions (
-        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-        lecture_id uuid NOT NULL REFERENCES lecture_helper_lectures(id) ON DELETE CASCADE,
-        question varchar(1000) NOT NULL,
-        answer jsonb NOT NULL,
-        created_at timestamptz(3) NOT NULL DEFAULT clock_timestamp()
-      );
-      CREATE INDEX idx_lecture_helper_questions ON lecture_helper_questions(lecture_id,created_at,id);
       CREATE TABLE lecture_helper_usage (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
         user_id uuid REFERENCES users(id) ON DELETE SET NULL,
-        kind varchar(10) NOT NULL CHECK(kind IN ('LECTURE','ASK','FAILED')),
+        kind varchar(10) NOT NULL CHECK(kind IN ('LECTURE','FAILED')),
         cost_usd numeric(12,6) NOT NULL CHECK(cost_usd>=0),
         created_at timestamptz(3) NOT NULL DEFAULT clock_timestamp()
       );
@@ -49,7 +41,7 @@ export class AddLectureHelper2460000000000 implements MigrationInterface {
   }
   async down(q: QueryRunner): Promise<void> {
     await q.query(
-      `DROP TABLE lecture_helper_usage, lecture_helper_questions, lecture_helper_lectures, lecture_helper_settings`,
+      `DROP TABLE lecture_helper_usage, lecture_helper_lectures, lecture_helper_settings`,
     );
   }
 }

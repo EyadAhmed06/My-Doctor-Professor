@@ -15,9 +15,7 @@ export type LectureRow = {
 };
 export type LectureList = { data: LectureRow[]; daily_limit: number; left_today: number };
 export type DoctorWords = { id: number; time: string | null; text: string };
-export type LectureCard = { front: string; back: string; slides: number[]; check: boolean };
-export type LectureAnswer = { found: boolean; text: string; slides: number[]; words: number[]; check: boolean };
-export type LectureQuestion = { id: string; question: string; answer: LectureAnswer };
+export type LectureCard = { front: string; back: string; slides: number[]; words: number[]; check: boolean };
 export type Lecture = {
   id: string;
   title: string;
@@ -26,13 +24,7 @@ export type Lecture = {
   can_retry: boolean;
   pages: { page: number; text: string }[] | null;
   words: DoctorWords[];
-  notes: {
-    sections: { title: string; points: { text: string; slides: number[]; check: boolean }[]; words: number[] }[];
-    cards: LectureCard[];
-    unused_slides: number[];
-    picture_slides: number[];
-  } | null;
-  questions: LectureQuestion[];
+  cards: { cards: LectureCard[]; unused_slides: number[]; picture_slides: number[] } | null;
 };
 export type HelperAccess = "OFF" | "ADMIN" | "STAFF" | "STUDENTS";
 export type HelperSettings = {
@@ -40,15 +32,15 @@ export type HelperSettings = {
   daily_lectures: number;
   monthly_budget_usd: number;
   configured: boolean;
-  month: { spent_usd: number; lectures: number; questions: number };
+  month: { spent_usd: number; lectures: number };
 };
 
 export const MAX_LECTURE_BYTES = 30 * 1024 * 1024;
 
 const arabic: Record<string, string> = {
-  "Lecture helper": "مساعد المحاضرات",
-  "My lecture helper": "مساعد محاضراتي",
-  "Add your slides. Get notes, flashcards and a clear explanation.": "ضع شرائح محاضرتك، وستحصل على ملاحظات وبطاقات وشرح واضح.",
+  "Lecture flashcards": "بطاقات محاضرتي",
+  "Flashcards from my lecture": "بطاقات من محاضرتي",
+  "Add your slides and get flashcards from them.": "ضع شرائح محاضرتك واحصل على بطاقات منها.",
   "Free for every student": "مجاني لكل طالب",
   "Lecture slides": "شرائح المحاضرة",
   "Choose your lecture": "اختر محاضرتك",
@@ -58,9 +50,9 @@ const arabic: Record<string, string> = {
   "Add the doctor’s words": "أضف كلام الدكتور",
   "Optional": "اختياري",
   "Paste what the doctor said. Times such as 12:05 are kept.": "الصق ما قاله الدكتور. الأوقات مثل 12:05 تبقى كما هي.",
-  "Make my notes": "اعمل ملاحظاتي",
+  "Make my flashcards": "اعمل بطاقاتي",
   "Uploading…": "جارٍ الرفع…",
-  "Only you can see your lectures. The slides’ text is sent to an AI service to write the notes; the PDF itself is not kept.": "لا يرى محاضراتك أحد غيرك. يُرسل نص الشرائح إلى خدمة ذكاء اصطناعي لكتابة الملاحظات، ولا نحتفظ بملف PDF نفسه.",
+  "Only you can see your lectures. The slides’ text is sent to an AI service to write the cards; the PDF itself is not kept.": "لا يرى محاضراتك أحد غيرك. يُرسل نص الشرائح إلى خدمة ذكاء اصطناعي لكتابة البطاقات، ولا نحتفظ بملف PDF نفسه.",
   "Choose the lecture as a PDF file.": "اختر المحاضرة كملف PDF.",
   "This file is larger than 30 MB.": "هذا الملف أكبر من 30 ميجابايت.",
   "The doctor’s words are too long. Paste one lecture only.": "كلام الدكتور طويل جدًا. الصق محاضرة واحدة فقط.",
@@ -74,23 +66,17 @@ const arabic: Record<string, string> = {
   "All lectures": "كل المحاضرات",
   "Delete lecture": "حذف المحاضرة",
   "Delete this lecture?": "حذف هذه المحاضرة؟",
-  "Its notes, cards and questions will be removed for good.": "ستُحذف ملاحظاتها وبطاقاتها وأسئلتها نهائيًا.",
+  "Its cards will be removed for good.": "ستُحذف بطاقاتها نهائيًا.",
   "Delete": "حذف",
   "Keep it": "إبقاؤها",
-  "Reading your slides and writing your notes": "نقرأ شرائحك ونكتب ملاحظاتك",
+  "Reading your slides and writing your cards": "نقرأ شرائحك ونكتب بطاقاتك",
   "This can take a few minutes. You can leave this page and come back.": "قد يستغرق هذا بضع دقائق. يمكنك مغادرة الصفحة والعودة لاحقًا.",
   "Try again": "حاول مرة أخرى",
-  "Notes": "الملاحظات",
-  "Flashcards": "البطاقات",
-  "Ask": "اسأل",
   "Slide {n}": "شريحة {n}",
   "The doctor said": "قال الدكتور",
-  "Doctor": "الدكتور",
-  "Explain “{title}” to me simply.": "اشرح لي “{title}” ببساطة.",
-  "Explain this to me": "اشرح لي هذا",
   "Check this number on the slide": "راجع هذا الرقم في الشريحة",
   "Made by AI from your lecture. Check it against your slides.": "كتبه الذكاء الاصطناعي من محاضرتك. راجعه على شرائحك.",
-  "Not in the notes: slides {n}": "غير موجودة في الملاحظات: الشرائح {n}",
+  "No card from slides {n}": "لا بطاقات من الشرائح {n}",
   "Pictures only, look at the original: slides {n}": "صور فقط، ارجع إلى الأصل: الشرائح {n}",
   "Card {n} of {m}": "البطاقة {n} من {m}",
   "Tap to turn": "اضغط للقلب",
@@ -98,18 +84,13 @@ const arabic: Record<string, string> = {
   "I knew it": "عرفتها",
   "You knew every card.": "عرفت كل البطاقات.",
   "Start over": "ابدأ من جديد",
-  "Ask about this lecture": "اسأل عن هذه المحاضرة",
-  "Send": "إرسال",
-  "Thinking…": "يفكر…",
-  "Answers come from this lecture only.": "الإجابات من هذه المحاضرة فقط.",
-  "This is not in your lecture, so I will not guess.": "هذا غير موجود في محاضرتك، لذلك لن أخمّن.",
-  "The lecture helper is not open yet": "مساعد المحاضرات غير متاح بعد",
+  "Lecture flashcards are not open yet": "بطاقات المحاضرات غير متاحة بعد",
   "It is still being tried out. It will appear in your menu when it opens.": "ما زال تحت التجربة، وسيظهر في قائمتك عندما يُفتح.",
-  "The lecture helper could not load": "تعذر تحميل مساعد المحاضرات",
+  "Your lectures could not load": "تعذر تحميل محاضراتك",
   "This PDF could not be opened. Save it again without a password, then upload it.": "تعذر فتح ملف PDF. احفظه مرة أخرى بدون كلمة مرور ثم ارفعه.",
-  "This PDF has almost no readable text, so there is nothing to write notes from.": "لا يحتوي ملف PDF على نص مقروء تقريبًا، فلا يوجد ما نكتب منه ملاحظات.",
+  "This PDF has almost no readable text, so there is nothing to make cards from.": "لا يحتوي ملف PDF على نص مقروء تقريبًا، فلا يوجد ما نصنع منه بطاقات.",
   "This file is too long. Upload one lecture at a time.": "هذا الملف طويل جدًا. ارفع محاضرة واحدة في كل مرة.",
-  "The notes could not be made this time. This did not use up your daily share.": "تعذر عمل الملاحظات هذه المرة. لم يُحسب ذلك من نصيبك اليومي.",
+  "The cards could not be made this time. This did not use up your daily share.": "تعذر عمل البطاقات هذه المرة. لم يُحسب ذلك من نصيبك اليومي.",
 };
 
 export function helperText(locale: string, value: string, values: Record<string, string | number> = {}) {
@@ -119,9 +100,9 @@ export function helperText(locale: string, value: string, values: Record<string,
 
 export function failureText(reason: string | null) {
   if (reason === "UNREADABLE") return "This PDF could not be opened. Save it again without a password, then upload it.";
-  if (reason === "NO_TEXT") return "This PDF has almost no readable text, so there is nothing to write notes from.";
+  if (reason === "NO_TEXT") return "This PDF has almost no readable text, so there is nothing to make cards from.";
   if (reason === "TOO_LONG") return "This file is too long. Upload one lecture at a time.";
-  return "The notes could not be made this time. This did not use up your daily share.";
+  return "The cards could not be made this time. This did not use up your daily share.";
 }
 
 // Every page of the workspace shows the menu, so ask once per signed-in person.

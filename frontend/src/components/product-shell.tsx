@@ -25,7 +25,7 @@ import {
   FiSearch,
   FiSettings,
   FiX,
-  FiZap,
+  FiPlusSquare,
 } from "react-icons/fi";
 import { apiAssetUrl } from "@/lib/api";
 import { ThemeToggle } from "./app-theme";
@@ -74,7 +74,7 @@ const studentNav: NavItem[] = [
   { label: "Study Plan", href: "/study-plan", Icon: FiCalendar },
 ];
 const instructorContentPaths = new Set(["/instructor/questions", "/instructor/essay-cases", "/instructor/flashcards", "/resources/upload"]);
-const practicePaths = new Set(["/assessments", "/past-exams", "/flashcards", "/essay-practice"]);
+const practicePaths = new Set(["/assessments", "/past-exams", "/flashcards", "/essay-practice", "/lecture-helper"]);
 
 const instructorNav: NavItem[] = teachingDestinations.map(item => ({ label: item.label, href: item.href, Icon: item.Icon }));
 
@@ -82,7 +82,7 @@ const adminNav: NavItem[] = [
   { label: "Overview", href: "/admin", Icon: FiGrid },
   { label: "Users", href: "/admin/users", Icon: FiUsers },
   { label: "Feedback & support", href: "/admin/feedback", Icon: FiMessageSquare },
-  { label: "Lecture helper", href: "/lecture-helper", Icon: FiZap },
+  { label: "Lecture flashcards", href: "/lecture-helper", Icon: FiPlusSquare },
   { label: "Audit", href: "/admin/audit", Icon: FiShield },
   { label: "Settings", href: "/settings", Icon: FiSettings },
 ];
@@ -359,14 +359,14 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
         <button className="pp-nav-close" type="button" onClick={() => setOpen(false)} aria-label={translate("Close menu")}><FiX /></button>
         {user.role === "STUDENT" ? <>
           {nav.filter(item => item.href === "/dashboard" || item.href === "/bundles").map(item => <Link key={item.href} prefetch={false} href={item.href} aria-current={isNavActive(path,item.href) || item.href === "/bundles" && path === "/learn" ? "page" : undefined} onClick={()=>setOpen(false)}>{item.Icon&&<item.Icon className="pp-nav-icon" aria-hidden="true"/>}<span>{translate(item.label)}</span></Link>)}
-          <details ref={practiceRef} className="student-practice-menu"><summary className={practicePaths.has(path)?"active":""}><FiCheckSquare className="pp-nav-icon" aria-hidden="true"/><span>{translate("Practice")}</span><FiChevronDown/></summary><div>{nav.filter(item=>practicePaths.has(item.href)).map(item=><Link key={item.href} prefetch={false} href={item.href} aria-current={isNavActive(path,item.href)?"page":undefined} onClick={()=>{setOpen(false);if(practiceRef.current)practiceRef.current.open=false;}}>{item.Icon&&<item.Icon/>}{translate(item.label)}</Link>)}</div></details>
+          <details ref={practiceRef} className="student-practice-menu"><summary className={practicePaths.has(path)?"active":""}><FiCheckSquare className="pp-nav-icon" aria-hidden="true"/><span>{translate("Practice")}</span><FiChevronDown/></summary><div>{nav.filter(item=>practicePaths.has(item.href)).map(item=><Link key={item.href} prefetch={false} href={item.href} aria-current={isNavActive(path,item.href)?"page":undefined} onClick={()=>{setOpen(false);if(practiceRef.current)practiceRef.current.open=false;}}>{item.Icon&&<item.Icon/>}{translate(item.label)}</Link>)}{helperOpen && <Link prefetch={false} href="/lecture-helper" aria-current={isNavActive(path,"/lecture-helper")?"page":undefined} onClick={()=>{setOpen(false);if(practiceRef.current)practiceRef.current.open=false;}}><FiPlusSquare aria-hidden="true"/><span>{helperText(locale,"Lecture flashcards")}</span></Link>}</div></details>
           {nav.filter(item=>!["/dashboard","/bundles"].includes(item.href)&&!practicePaths.has(item.href)).map(item=><Link key={item.href} prefetch={false} href={item.href} aria-current={isNavActive(path,item.href)?"page":undefined} onClick={()=>setOpen(false)}>{item.Icon&&<item.Icon className="pp-nav-icon" aria-hidden="true"/>}<span>{translate(item.label)}</span></Link>)}
         </> : user.role === "INSTRUCTOR" ? <>
           {nav.filter(item=>item.href==='/instructor'||item.href==='/instructor/courses').map(item=><Link key={item.href} prefetch={false} href={scopedTeachingHref(item.href,teachingScope)} aria-current={isNavActive(path,item.href)?'page':undefined} onClick={()=>{setOpen(false);if(path!==item.href)startNavigation();}}>{item.Icon&&<item.Icon className="pp-nav-icon" aria-hidden="true"/>}<span>{translate(item.label)}</span></Link>)}
           <Link prefetch={false} href={scopedTeachingHref("/instructor/questions",teachingScope)} aria-current={[...instructorContentPaths].some(href=>isNavActive(path,href))?"page":undefined} onClick={()=>{setOpen(false);startNavigation();}}><FiLayers className="pp-nav-icon" aria-hidden="true"/><span>{translate("Teaching content")}</span></Link>
           {nav.filter(item=>item.href==='/instructor/assessments'||item.href==='/bundles').map(item=><Link key={item.href} prefetch={false} href={scopedTeachingHref(item.href,teachingScope)} aria-current={isNavActive(path,item.href)?'page':undefined} onClick={()=>{setOpen(false);startNavigation();}}>{item.Icon&&<item.Icon className="pp-nav-icon" aria-hidden="true"/>}<span>{translate(item.label)}</span></Link>)}
         </> : nav.map(item => <Link key={item.href} prefetch={true} aria-current={isNavActive(path, item.href) ? "page" : undefined} className={isNavActive(path, item.href) ? "active" : ""} href={user.role === "INSTRUCTOR" ? scopedTeachingHref(item.href, teachingScope) : item.href} onClick={() => { if (path !== item.href) startNavigation(); if (open) setOpen(false); }}>{item.Icon && <item.Icon aria-hidden="true" />}<span>{translate(item.label)}</span></Link>)}
-        {helperOpen && user.role !== "SYSTEM_ADMIN" && <Link prefetch={false} href="/lecture-helper" aria-current={isNavActive(path,"/lecture-helper")?"page":undefined} onClick={()=>setOpen(false)}><FiZap className="pp-nav-icon" aria-hidden="true"/><span>{helperText(locale,"Lecture helper")}</span></Link>}
+        {helperOpen && user.role === "INSTRUCTOR" && <Link prefetch={false} href="/lecture-helper" aria-current={isNavActive(path,"/lecture-helper")?"page":undefined} onClick={()=>setOpen(false)}><FiPlusSquare className="pp-nav-icon" aria-hidden="true"/><span>{helperText(locale,"Lecture flashcards")}</span></Link>}
         <div className="pp-drawer-tools">{user.role === "STUDENT" && <Link href="/support" onClick={()=>setOpen(false)}><FiHelpCircle/>{feedbackText(locale,"Help & support")}</Link>}{user.role === "STUDENT" && <Link href="/feedback" onClick={()=>setOpen(false)}><FiMessageSquare/>{feedbackText(locale,"Feedback & ideas")}</Link>}<button type="button" onClick={()=>{setOpen(false);openPalette();}}><FiSearch/>{translate("Search")}</button>{!admin&&<Link href="/settings" onClick={()=>setOpen(false)}><FiSettings/>{translate("Settings")}</Link>}</div>
       </nav>
       <button className="pp-search-command" type="button" onClick={openPalette} aria-label={`${translate("Open command palette")}. ${translate(search)}`}><FiSearch /><span>{translate(search)}</span><kbd>⌘ K</kbd></button>

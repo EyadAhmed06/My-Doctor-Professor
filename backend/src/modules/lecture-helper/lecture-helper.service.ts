@@ -23,8 +23,7 @@ import {
 import {
   splitDoctorWords,
   type DoctorWords,
-  type LectureAnswer,
-  type LectureNotes,
+  type LectureDeck,
   type LecturePage,
 } from './lecture-text';
 
@@ -42,7 +41,7 @@ type Lecture = {
   attempts: number;
   pages: LecturePage[] | null;
   words: DoctorWords[];
-  notes: LectureNotes | null;
+  cards: LectureDeck | null;
   created_at: Date;
 };
 type Job = {
@@ -56,11 +55,10 @@ export const MAX_LECTURE_FILE = 30 * 1024 * 1024;
 const MAX_SLIDE_CHARACTERS = 160_000;
 const MAX_LECTURES = 40;
 const MAX_ATTEMPTS = 3;
-const DAILY_QUESTIONS = 30;
 const MAX_WAITING = 8;
 const RUNNING_AT_ONCE = 2;
 /** Held against the monthly budget until the real price of a call is known. */
-const RESERVE = { LECTURE: 0.08, ASK: 0.02 } as const;
+const RESERVE = 0.05;
 
 /** One slot for budget decisions, so two requests cannot both take the rest. */
 const BUDGET_LOCK = 2_460_000_001;
@@ -116,7 +114,7 @@ export class LectureHelperService implements OnModuleInit {
   private async open(actor: Actor) {
     const settings = await this.settings();
     if (!this.allowed(settings.access, actor.role))
-      throw new ForbiddenException('The lecture helper is not open yet');
+      throw new ForbiddenException('Lecture flashcards are not open yet');
     return settings;
   }
 
@@ -127,11 +125,10 @@ export class LectureHelperService implements OnModuleInit {
 
   async adminSettings() {
     const [usage] = await this.db.query<
-      { spent_usd: number; lectures: number; questions: number }[]
+      { spent_usd: number; lectures: number }[]
     >(
       `SELECT COALESCE(sum(cost_usd),0)::float8 AS spent_usd,
-              (count(*) FILTER (WHERE kind='LECTURE'))::int AS lectures,
-              (count(*) FILTER (WHERE kind='ASK'))::int AS questions
+              (count(*) FILTER (WHERE kind='LECTURE'))::int AS lectures
        FROM lecture_helper_usage WHERE created_at >= ${START_OF_MONTH}`,
     );
     return {
@@ -155,12 +152,12 @@ export class LectureHelperService implements OnModuleInit {
     const data = await this.db.query<unknown[]>(
       `SELECT id, title, status, failure, created_at,
               jsonb_array_length(COALESCE(pages,'[]'::jsonb)) AS slide_count,
-              jsonb_array_length(COALESCE(notes->'cards','[]'::jsonb)) AS card_count
+              jsonb_array_length(COALESCE(cards->'cards','[]'::jsonb)) AS card_count
        FROM lecture_helper_lectures WHERE owner_id=$1
        ORDER BY created_at DESC, id`,
       [actor.userId],
     );
-    const used = await this.usedToday(this.db.manager, actor.userId, 'LECTURE');
+    const used = await this.usedToday(this.db.manager, actor.userId);
     return {
       data,
       daily_limit: settings.daily_lectures,
@@ -171,16 +168,7 @@ export class LectureHelperService implements OnModuleInit {
   async get(actor: Actor, id: string) {
     await this.open(actor);
     const lecture = await this.find(actor, id);
-    const questions = await this.db.query<unknown[]>(
-      `SELECT id, question, answer, created_at FROM lecture_helper_questions
-       WHERE lecture_id=$1 ORDER BY created_at, id`,
-      [id],
-    );
-    return {
-      ...lecture,
-      can_retry: this.canRetry(lecture),
-      questions,
-    };
+    return { ...lecture, can_retry: this.canRetry(lecture) };
   }
 
   async create(
@@ -204,7 +192,7 @@ export class LectureHelperService implements OnModuleInit {
         .slice(0, 200) ||
       'My lecture';
     const created = await this.db.transaction(async (manager) => {
-      const usage = await this.reserve(manager, actor, 'LECTURE', settings);
+      const usage = await this.reserve(manager, actor, settings);
       const [{ total }] = await manager.query<{ total: number }[]>(
         `SELECT count(*)::int AS total FROM lecture_helper_lectures WHERE owner_id=$1`,
         [actor.userId],
@@ -233,7 +221,7 @@ export class LectureHelperService implements OnModuleInit {
     const settings = await this.open(actor);
     this.assertRoom();
     const job = await this.db.transaction(async (manager) => {
-      const usage = await this.reserve(manager, actor, 'LECTURE', settings);
+      const usage = await this.reserve(manager, actor, settings);
       const lecture = await this.find(actor, id, manager, true);
       if (!this.canRetry(lecture))
         throw new BadRequestException(
@@ -260,53 +248,6 @@ export class LectureHelperService implements OnModuleInit {
     );
   }
 
-  async ask(actor: Actor, id: string, question: string) {
-    const settings = await this.open(actor);
-    const lecture = await this.find(actor, id);
-    if (lecture.status !== 'READY' || !lecture.pages)
-      throw new BadRequestException('This lecture is not ready yet');
-    const history = await this.db.query<
-      { question: string; answer: LectureAnswer }[]
-    >(
-      `SELECT question, answer FROM (
-         SELECT question, answer, created_at FROM lecture_helper_questions
-         WHERE lecture_id=$1 ORDER BY created_at DESC LIMIT 3
-       ) recent ORDER BY created_at`,
-      [id],
-    );
-    const usage = await this.db.transaction((manager) =>
-      this.reserve(manager, actor, 'ASK', settings),
-    );
-    let answer: LectureAnswer;
-    try {
-      const result = await this.ai.answer(
-        { title: lecture.title, pages: lecture.pages, words: lecture.words },
-        question,
-        history,
-      );
-      await this.settle(usage, result.cost, true);
-      answer = result.value;
-    } catch (error) {
-      await this.settle(
-        usage,
-        error instanceof LectureAiError ? error.cost : null,
-        false,
-      );
-      this.logger.warn(`Lecture question failed: ${this.describe(error)}`);
-      throw new ServiceUnavailableException(
-        'The helper could not answer right now. Try again in a minute.',
-      );
-    }
-    const rows = await this.db.query<unknown[]>(
-      `INSERT INTO lecture_helper_questions(lecture_id,question,answer)
-       SELECT id,$2,$3::jsonb FROM lecture_helper_lectures WHERE id=$1
-       RETURNING id, question, answer, created_at`,
-      [id, question, JSON.stringify(answer)],
-    );
-    if (!rows[0]) throw new NotFoundException('Lecture not found');
-    return rows[0];
-  }
-
   /** Resolves once nothing is waiting or running. */
   async idle() {
     while (this.running || this.waiting.length)
@@ -328,7 +269,7 @@ export class LectureHelperService implements OnModuleInit {
     lock = false,
   ) {
     const rows = await manager.query<Lecture[]>(
-      `SELECT id, title, status, failure, attempts, pages, words, notes, created_at
+      `SELECT id, title, status, failure, attempts, pages, words, cards, created_at
        FROM lecture_helper_lectures WHERE id=$1 AND owner_id=$2 ${lock ? 'FOR UPDATE' : ''}`,
       [id, actor.userId],
     );
@@ -336,15 +277,11 @@ export class LectureHelperService implements OnModuleInit {
     return rows[0];
   }
 
-  private async usedToday(
-    manager: EntityManager,
-    user: string,
-    kind: 'LECTURE' | 'ASK',
-  ) {
+  private async usedToday(manager: EntityManager, user: string) {
     const [{ used }] = await manager.query<{ used: number }[]>(
       `SELECT count(*)::int AS used FROM lecture_helper_usage
-       WHERE user_id=$1 AND kind=$2 AND created_at >= ${START_OF_DAY}`,
-      [user, kind],
+       WHERE user_id=$1 AND kind='LECTURE' AND created_at >= ${START_OF_DAY}`,
+      [user],
     );
     return used;
   }
@@ -352,30 +289,25 @@ export class LectureHelperService implements OnModuleInit {
   private async reserve(
     manager: EntityManager,
     actor: Actor,
-    kind: 'LECTURE' | 'ASK',
     settings: Settings,
   ) {
     await manager.query(`SELECT pg_advisory_xact_lock($1)`, [BUDGET_LOCK]);
-    const used = await this.usedToday(manager, actor.userId, kind);
-    if (kind === 'LECTURE' && used >= settings.daily_lectures)
+    const used = await this.usedToday(manager, actor.userId);
+    if (used >= settings.daily_lectures)
       throw limited(
         `You can add ${settings.daily_lectures} lectures a day. Come back tomorrow.`,
-      );
-    if (kind === 'ASK' && used >= DAILY_QUESTIONS)
-      throw limited(
-        `You can ask ${DAILY_QUESTIONS} questions a day. Come back tomorrow.`,
       );
     const [{ spent }] = await manager.query<{ spent: number }[]>(
       `SELECT COALESCE(sum(cost_usd),0)::float8 AS spent
        FROM lecture_helper_usage WHERE created_at >= ${START_OF_MONTH}`,
     );
-    if (spent + RESERVE[kind] > settings.monthly_budget_usd)
+    if (spent + RESERVE > settings.monthly_budget_usd)
       throw new ServiceUnavailableException(
-        'The lecture helper has reached its limit for this month.',
+        'Lecture flashcards have reached their limit for this month.',
       );
     const [row] = await manager.query<{ id: string }[]>(
-      `INSERT INTO lecture_helper_usage(user_id,kind,cost_usd) VALUES($1,$2,$3) RETURNING id`,
-      [actor.userId, kind, RESERVE[kind]],
+      `INSERT INTO lecture_helper_usage(user_id,kind,cost_usd) VALUES($1,'LECTURE',$2) RETURNING id`,
+      [actor.userId, RESERVE],
     );
     return row.id;
   }
@@ -435,7 +367,7 @@ export class LectureHelperService implements OnModuleInit {
       const pages = job.file
         ? await this.read(job.lecture, job.file)
         : (lecture.pages ?? []);
-      const result = await this.ai.makeNotes({
+      const result = await this.ai.makeDeck({
         title: lecture.title,
         pages,
         words: lecture.words,
@@ -444,7 +376,7 @@ export class LectureHelperService implements OnModuleInit {
       await this.settle(job.usage, cost, true);
       await this.db.query(
         `UPDATE lecture_helper_lectures
-         SET status='READY', notes=$3::jsonb, failure=NULL, updated_at=clock_timestamp()
+         SET status='READY', cards=$3::jsonb, failure=NULL, updated_at=clock_timestamp()
          WHERE id=$1 AND attempts=$2 AND status='PROCESSING'`,
         [job.lecture, job.attempt, JSON.stringify(result.value)],
       );

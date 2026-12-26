@@ -4,7 +4,7 @@ import { ProtectedRoute } from "@/components/protected-route";
 
 export default function Page() {
   return (
-    <ProtectedRoute label="Opening your lecture helper">
+    <ProtectedRoute label="Opening your lecture flashcards">
       <Suspense>
         <LectureHelperPage />
       </Suspense>

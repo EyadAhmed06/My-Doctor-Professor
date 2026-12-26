@@ -2,15 +2,15 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { FiArrowLeft, FiChevronRight, FiFileText, FiSend, FiTrash2, FiUploadCloud } from "react-icons/fi";
+import { useCallback, useEffect, useState } from "react";
+import { FiArrowLeft, FiChevronRight, FiFileText, FiTrash2, FiUploadCloud } from "react-icons/fi";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "./auth-provider";
 import { EmptyState, ErrorState, PageSkeleton } from "./async-state";
 import { Modal } from "./content-modal";
 import {
   failureText, helperText, MAX_LECTURE_BYTES,
-  type HelperAccess, type HelperSettings, type Lecture, type LectureCard, type LectureList, type LectureQuestion,
+  type HelperAccess, type HelperSettings, type Lecture, type LectureList,
 } from "./lecture-helper-model";
 import { useLocale } from "./locale-provider";
 import { ProductShell } from "./product-shell";
@@ -62,13 +62,13 @@ function LectureHome({ say, admin }: { say: Say; admin: boolean }) {
   return <>
     <header className="lh-hero">
       <span className="lh-badge">{say("Free for every student")}</span>
-      <h1>{say("My lecture helper")}</h1>
-      <p>{say("Add your slides. Get notes, flashcards and a clear explanation.")}</p>
+      <h1>{say("Flashcards from my lecture")}</h1>
+      <p>{say("Add your slides and get flashcards from them.")}</p>
     </header>
     {admin && <HelperSettingsPanel onSaved={() => void load()} />}
-    {error && !list && <ErrorState title={say("The lecture helper could not load")} description={error} onRetry={() => void load()} />}
-    {closed && <EmptyState title={say("The lecture helper is not open yet")} description={say("It is still being tried out. It will appear in your menu when it opens.")} />}
-    {!list && !error && !closed && <PageSkeleton variant="list" label={say("My lecture helper")} />}
+    {error && !list && <ErrorState title={say("Your lectures could not load")} description={error} onRetry={() => void load()} />}
+    {closed && <EmptyState title={say("Lecture flashcards are not open yet")} description={say("It is still being tried out. It will appear in your menu when it opens.")} />}
+    {!list && !error && !closed && <PageSkeleton variant="list" label={say("Flashcards from my lecture")} />}
     {list && <div className="lh-columns">
       <UploadForm say={say} left={list.left_today} />
       <section aria-labelledby="lh-list">
@@ -145,14 +145,11 @@ function UploadForm({ say, left }: { say: Say; left: number }) {
       <p className="lh-muted">{say("Paste what the doctor said. Times such as 12:05 are kept.")}</p>
     </details>
     {error && <p className="lh-error" role="alert">{say(error)}</p>}
-    <button className="pp-button" type="submit" disabled={busy || left < 1}>{say(busy ? "Uploading…" : "Make my notes")}</button>
+    <button className="pp-button" type="submit" disabled={busy || left < 1}>{say(busy ? "Uploading…" : "Make my flashcards")}</button>
     <p className="lh-muted lh-left">{say("{n} left today", { n: left })}</p>
-    <p className="lh-muted">{say("Only you can see your lectures. The slides’ text is sent to an AI service to write the notes; the PDF itself is not kept.")}</p>
+    <p className="lh-muted">{say("Only you can see your lectures. The slides’ text is sent to an AI service to write the cards; the PDF itself is not kept.")}</p>
   </form>;
 }
-
-type Tab = "Notes" | "Flashcards" | "Ask";
-const TABS: Tab[] = ["Notes", "Flashcards", "Ask"];
 
 function LectureView({ id, say }: { id: string; say: Say }) {
   const { request } = useAuth();
@@ -160,11 +157,7 @@ function LectureView({ id, say }: { id: string; say: Say }) {
   const router = useRouter();
   const [lecture, setLecture] = useState<Lecture | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("Notes");
   const [slide, setSlide] = useState<number | null>(null);
-  const [draft, setDraft] = useState("");
-  const [asking, setAsking] = useState<string | null>(null);
-  const [askError, setAskError] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
 
   const load = useCallback(async () => {
@@ -181,22 +174,6 @@ function LectureView({ id, say }: { id: string; say: Say }) {
     return () => clearInterval(timer);
   }, [working, load]);
 
-  async function ask(question: string) {
-    const value = question.trim();
-    if (value.length < 2 || asking) return;
-    setTab("Ask");
-    setAsking(value);
-    setAskError(null);
-    try {
-      const answer = await request<LectureQuestion>(`/lecture-helper/lectures/${id}/questions`, { method: "POST", body: { question: value } });
-      setLecture(current => current && { ...current, questions: [...current.questions, answer] });
-      setDraft("");
-    } catch (cause) {
-      setAskError(messageOf(cause));
-      setDraft(value);
-    } finally { setAsking(null); }
-  }
-
   async function retry() {
     setRetrying(true);
     try {
@@ -208,7 +185,7 @@ function LectureView({ id, say }: { id: string; say: Say }) {
 
   async function remove() {
     if (!await confirm({
-      title: say("Delete this lecture?"), description: say("Its notes, cards and questions will be removed for good."),
+      title: say("Delete this lecture?"), description: say("Its cards will be removed for good."),
       confirmLabel: say("Delete"), cancelLabel: say("Keep it"), tone: "danger",
     })) return;
     try {
@@ -219,18 +196,17 @@ function LectureView({ id, say }: { id: string; say: Say }) {
 
   const back = <Link className="lh-back" href="/lecture-helper" prefetch={false}><FiArrowLeft aria-hidden="true" /> {say("All lectures")}</Link>;
   if (!lecture) return <>{back}{error
-    ? <ErrorState title={say("The lecture helper could not load")} description={error} onRetry={() => void load()} />
+    ? <ErrorState title={say("Your lectures could not load")} description={error} onRetry={() => void load()} />
     : <PageSkeleton variant="workspace" label={say("Your lectures")} />}</>;
 
   const slideText = lecture.pages?.find(page => page.page === slide)?.text;
-  const sources = { say, openSlide: setSlide };
   return <>
     {/* The page asks in its own words, so the site-wide "are you sure" step is skipped. */}
     <div className="lh-bar">{back}<button type="button" className="lh-icon" data-phase5-confirmed="true" aria-label={say("Delete lecture")} onClick={() => void remove()}><FiTrash2 aria-hidden="true" /></button></div>
     <header className="lh-title"><p className="lh-muted">{say("Your lecture · only you can see it")}</p><h1 data-academic-content dir="auto">{lecture.title}</h1></header>
 
     {lecture.status === "PROCESSING" && <section className="lh-box lh-working" role="status">
-      <i aria-hidden="true" /><h2>{say("Reading your slides and writing your notes")}</h2>
+      <i aria-hidden="true" /><h2>{say("Reading your slides and writing your cards")}</h2>
       <p className="lh-muted">{say("This can take a few minutes. You can leave this page and come back.")}</p>
     </section>}
     {lecture.status === "FAILED" && <section className="lh-box" role="alert">
@@ -238,24 +214,13 @@ function LectureView({ id, say }: { id: string; say: Say }) {
       {lecture.can_retry && <button className="pp-button" type="button" disabled={retrying} onClick={() => void retry()}>{say("Try again")}</button>}
     </section>}
 
-    {lecture.status === "READY" && lecture.notes && <>
-      <div className="lh-tabs" role="tablist" aria-label={lecture.title}>
-        {TABS.map((name, index) => <button key={name} type="button" role="tab" id={`lh-tab-${name}`} aria-controls="lh-panel" aria-selected={tab === name} tabIndex={tab === name ? 0 : -1}
-          onClick={() => setTab(name)}
-          onKeyDown={event => {
-            if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
-            const step = (event.key === "ArrowRight") === (document.documentElement.dir !== "rtl") ? 1 : -1;
-            const next = TABS[(index + step + TABS.length) % TABS.length];
-            setTab(next);
-            document.getElementById(`lh-tab-${next}`)?.focus();
-          }}>{say(name)}</button>)}
-      </div>
-      <div id="lh-panel" role="tabpanel" aria-labelledby={`lh-tab-${tab}`}>
-        {tab === "Notes" && <Notes lecture={lecture} {...sources} onExplain={title => void ask(say("Explain “{title}” to me simply.", { title }))} busy={Boolean(asking)} />}
-        {/* Kept mounted so that a half-finished round survives a look at the notes. */}
-        <div hidden={tab !== "Flashcards"}><Cards cards={lecture.notes.cards} {...sources} /></div>
-        {tab === "Ask" && <Ask lecture={lecture} {...sources} asking={asking} error={askError} draft={draft} setDraft={setDraft} onAsk={value => void ask(value)} />}
-      </div>
+    {lecture.status === "READY" && lecture.cards && <>
+      <Cards lecture={lecture} say={say} openSlide={setSlide} />
+      <footer className="lh-muted lh-notes">
+        <p>{say("Made by AI from your lecture. Check it against your slides.")}</p>
+        {lecture.cards.unused_slides.length > 0 && <p>{say("No card from slides {n}", { n: lecture.cards.unused_slides.join(", ") })}</p>}
+        {lecture.cards.picture_slides.length > 0 && <p>{say("Pictures only, look at the original: slides {n}", { n: lecture.cards.picture_slides.join(", ") })}</p>}
+      </footer>
     </>}
     <Modal open={slide !== null} title={say("Slide {n}", { n: slide ?? "" })} onClose={() => setSlide(null)}>
       <p className="lh-slide" data-academic-content dir="auto">{slideText}</p>
@@ -263,41 +228,8 @@ function LectureView({ id, say }: { id: string; say: Say }) {
   </>;
 }
 
-type Sources = { say: Say; openSlide: (slide: number) => void };
-
-function Slides({ slides, check, say, openSlide }: Sources & { slides: number[]; check?: boolean }) {
-  return <span className="lh-refs">
-    {slides.map(slide => <button key={slide} type="button" className="lh-ref" onClick={() => openSlide(slide)}>{say("Slide {n}", { n: slide })}</button>)}
-    {check && <em>{say("Check this number on the slide")}</em>}
-  </span>;
-}
-
-function Notes({ lecture, onExplain, busy, ...sources }: Sources & { lecture: Lecture; onExplain: (title: string) => void; busy: boolean }) {
-  const { say } = sources;
-  const notes = lecture.notes!;
-  const words = new Map(lecture.words.map(part => [part.id, part]));
-  return <div className="lh-notes">
-    {notes.sections.map((section, index) => <section key={index}>
-      <div className="lh-box">
-        <h2 data-academic-content dir="auto">{section.title}</h2>
-        <ul>{section.points.map((point, key) => <li key={key}><span data-academic-content dir="auto">{point.text}</span> <Slides slides={point.slides} check={point.check} {...sources} /></li>)}</ul>
-        <button type="button" className="lh-explain" disabled={busy} onClick={() => onExplain(section.title)}>{say("Explain this to me")}</button>
-      </div>
-      {section.words.map(word => {
-        const part = words.get(word);
-        return part && <blockquote key={word} className="lh-doctor"><small>{say("The doctor said")}{part.time && ` · ${part.time}`}</small><p data-academic-content dir="auto">{part.text}</p></blockquote>;
-      })}
-    </section>)}
-    <footer className="lh-muted">
-      <p>{say("Made by AI from your lecture. Check it against your slides.")}</p>
-      {notes.unused_slides.length > 0 && <p>{say("Not in the notes: slides {n}", { n: notes.unused_slides.join(", ") })}</p>}
-      {notes.picture_slides.length > 0 && <p>{say("Pictures only, look at the original: slides {n}", { n: notes.picture_slides.join(", ") })}</p>}
-    </footer>
-  </div>;
-}
-
-function Cards({ cards, ...sources }: Sources & { cards: LectureCard[] }) {
-  const { say } = sources;
+function Cards({ lecture, say, openSlide }: { lecture: Lecture; say: Say; openSlide: (slide: number) => void }) {
+  const cards = lecture.cards?.cards ?? [];
   const [queue, setQueue] = useState(() => cards.map((_, index) => index));
   const [turned, setTurned] = useState(false);
   const card = cards[queue[0]];
@@ -305,46 +237,20 @@ function Cards({ cards, ...sources }: Sources & { cards: LectureCard[] }) {
   const next = (knew: boolean) => { setTurned(false); setQueue(([first, ...rest]) => knew ? rest : [...rest, first]); };
   return <div className="lh-cards">
     <p className="lh-muted" role="status">{say("Card {n} of {m}", { n: cards.length - queue.length + 1, m: cards.length })}</p>
+    <div className="lh-progress" aria-hidden="true"><i style={{ width: `${(1 - queue.length / cards.length) * 100}%` }} /></div>
     {/* A new card starts face up at once, so its answer never shows while turning back. */}
     <button key={`${queue.length}-${queue[0]}`} type="button" className={`lh-card ${turned ? "turned" : ""}`} aria-pressed={turned} onClick={() => setTurned(value => !value)}>
       <span className="lh-face" aria-hidden={turned}><b data-academic-content dir="auto">{card.front}</b><small>{say("Tap to turn")}</small></span>
       <span className="lh-face lh-backface" aria-hidden={!turned}><b data-academic-content dir="auto">{card.back}</b></span>
     </button>
-    <div className="lh-card-source">{turned && <Slides slides={card.slides} check={card.check} {...sources} />}</div>
     <div className="lh-rate"><button type="button" disabled={!turned} onClick={() => next(false)}>{say("Again")}</button><button type="button" disabled={!turned} className="knew" onClick={() => next(true)}>{say("I knew it")}</button></div>
-  </div>;
-}
-
-function Ask({ lecture, asking, error, draft, setDraft, onAsk, ...sources }: Sources & {
-  lecture: Lecture; asking: string | null; error: string | null; draft: string; setDraft: (value: string) => void; onAsk: (value: string) => void;
-}) {
-  const { say } = sources;
-  const words = new Map(lecture.words.map(part => [part.id, part]));
-  const latest = useRef<HTMLParagraphElement>(null);
-  const count = lecture.questions.length;
-  useEffect(() => { if (count || asking) latest.current?.scrollIntoView({ block: "start" }); }, [count, asking]);
-  return <div className="lh-ask">
-    <div aria-live="polite">
-      {lecture.questions.map(({ id, question, answer }, index) => <article key={id}>
-        <p ref={index === count - 1 && !asking ? latest : undefined} className="lh-me" data-academic-content dir="auto">{question}</p>
-        <div className="lh-box">
-          {answer.found ? <p className="lh-answer" data-academic-content dir="auto">{answer.text}</p> : <p>{say("This is not in your lecture, so I will not guess.")}</p>}
-          {answer.found && <Slides slides={answer.slides} check={answer.check} {...sources} />}
-          {answer.words.map(word => {
-            const part = words.get(word);
-            return part && <details key={word} className="lh-quote"><summary>{say("Doctor")}{part.time && ` · ${part.time}`}</summary><p data-academic-content dir="auto">{part.text}</p></details>;
-          })}
-        </div>
-      </article>)}
-      {asking && <article><p ref={latest} className="lh-me" data-academic-content dir="auto">{asking}</p><p className="lh-muted">{say("Thinking…")}</p></article>}
-    </div>
-    {error && <p className="lh-error" role="alert">{error}</p>}
-    <form onSubmit={event => { event.preventDefault(); onAsk(draft); }}>
-      <textarea rows={2} maxLength={1000} value={draft} dir="auto" placeholder={say("Ask about this lecture")} aria-label={say("Ask about this lecture")} onChange={event => setDraft(event.target.value)}
-        onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); onAsk(draft); } }} />
-      <button type="submit" className="pp-button" aria-label={say("Send")} disabled={Boolean(asking) || draft.trim().length < 2}><FiSend aria-hidden="true" /></button>
-    </form>
-    <p className="lh-muted">{say("Answers come from this lecture only.")} {say("Made by AI from your lecture. Check it against your slides.")}</p>
+    {turned && <div className="lh-sources">
+      <span className="lh-refs">
+        {card.slides.map(slide => <button key={slide} type="button" className="lh-ref" onClick={() => openSlide(slide)}>{say("Slide {n}", { n: slide })}</button>)}
+        {card.check && <em>{say("Check this number on the slide")}</em>}
+      </span>
+      {lecture.words.filter(part => card.words.includes(part.id)).map(part => <blockquote key={part.id} className="lh-doctor"><small>{say("The doctor said")}{part.time && ` · ${part.time}`}</small><p data-academic-content dir="auto">{part.text}</p></blockquote>)}
+    </div>}
   </div>;
 }
 
@@ -371,12 +277,12 @@ function HelperSettingsPanel({ onSaved }: { onSaved: () => void }) {
     } catch (cause) { notify({ title: messageOf(cause), tone: "error" }); }
     finally { setBusy(false); }
   }
-  return <form className="lh-box lh-settings" onSubmit={save} aria-label="Helper settings">
+  return <form className="lh-box lh-settings" onSubmit={save} aria-label="Lecture flashcards settings">
     <label className="lh-field"><span>Who can use it</span><select value={value.access} onChange={event => setValue({ ...value, access: event.target.value as HelperAccess })}>{ACCESS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
     <label className="lh-field"><span>Lectures a day for each person</span><input type="number" min={1} max={50} required value={value.daily_lectures} onChange={event => setValue({ ...value, daily_lectures: event.target.valueAsNumber })} /></label>
     <label className="lh-field"><span>Most to spend in a month ($)</span><input type="number" min={0} max={1000} step="0.01" required value={value.monthly_budget_usd} onChange={event => setValue({ ...value, monthly_budget_usd: event.target.valueAsNumber })} /></label>
     <button className="pp-button" type="submit" disabled={busy}>Save</button>
-    <p className="lh-muted">This month: ${value.month.spent_usd.toFixed(2)} spent, {value.month.lectures} lectures, {value.month.questions} questions.</p>
-    {!value.configured && <p className="lh-error">The AI key is missing on the server, so the helper is closed.</p>}
+    <p className="lh-muted">This month: ${value.month.spent_usd.toFixed(2)} spent, {value.month.lectures} lectures.</p>
+    {!value.configured && <p className="lh-error">The AI key is missing on the server, so this page is closed.</p>}
   </form>;
 }

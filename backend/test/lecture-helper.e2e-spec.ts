@@ -17,18 +17,10 @@ describe('Lecture helper', () => {
     other: AuthenticatedUser,
     admin: AuthenticatedUser;
   const ids: string[] = [];
-  const makeNotes = jest.fn();
-  const answer = jest.fn();
+  const makeDeck = jest.fn();
   const extract = jest.fn();
-  const notes = {
-    sections: [
-      {
-        title: 'Treatment',
-        points: [{ text: 'Loops', slides: [1], check: false }],
-        words: [1],
-      },
-    ],
-    cards: [{ front: 'Q', back: 'A', slides: [1], check: false }],
+  const cards = {
+    cards: [{ front: 'Q', back: 'A', slides: [1], words: [1], check: false }],
     unused_slides: [],
     picture_slides: [2],
   };
@@ -58,13 +50,12 @@ describe('Lecture helper', () => {
     return id;
   };
   // Other rows may exist in a shared database, so count from where a test starts.
-  let before = { spent_usd: 0, lectures: 0, questions: 0 };
+  let before = { spent_usd: 0, lectures: 0 };
   const spent = async () => {
     const { month } = await helper.adminSettings();
     return {
       spent_usd: month.spent_usd - before.spent_usd,
       lectures: month.lectures - before.lectures,
-      questions: month.questions - before.questions,
     };
   };
 
@@ -83,8 +74,7 @@ describe('Lecture helper', () => {
       { extract } as unknown as PdfTextExtractionService,
       {
         isConfigured: () => true,
-        makeNotes,
-        answer,
+        makeDeck,
       } as unknown as LectureAiService,
     );
     async function actor(role: UserRole): Promise<AuthenticatedUser> {
@@ -123,11 +113,7 @@ describe('Lecture helper', () => {
     );
     before = (await helper.adminSettings()).month;
     await open();
-    makeNotes.mockReset().mockResolvedValue({ value: notes, cost: 0.01 });
-    answer.mockReset().mockResolvedValue({
-      value: { found: true, text: 'Yes', slides: [1], words: [], check: false },
-      cost: 0.002,
-    });
+    makeDeck.mockReset().mockResolvedValue({ value: cards, cost: 0.01 });
     extract.mockReset().mockResolvedValue({
       pages: [
         { page: 1, text: 'Loop diuretics relieve congestion. '.repeat(10) },
@@ -148,30 +134,21 @@ describe('Lecture helper', () => {
     }
   });
 
-  it('makes a private lecture that only its owner can open, ask or delete', async () => {
+  it('makes a private lecture that only its owner can open or delete', async () => {
     const id = await add();
     const lecture = await helper.get(student, id);
     expect(lecture).toMatchObject({
       title: 'Heart failure',
       status: 'READY',
-      notes,
+      cards,
       words: [{ id: 1, time: '12:05', text: 'This comes in the exam' }],
     });
-    await helper.ask(student, id, 'What helps?');
-    await helper.ask(student, id, 'Why?');
-    expect(answer.mock.calls[1][2]).toMatchObject([
-      { question: 'What helps?' },
-    ]);
-    expect((await helper.get(student, id)).questions).toHaveLength(2);
-    expect(await spent()).toMatchObject({ lectures: 1, questions: 2 });
-    expect((await spent()).spent_usd).toBeCloseTo(0.014);
+    expect((await spent()).lectures).toBe(1);
+    expect((await spent()).spent_usd).toBeCloseTo(0.01);
 
     for (const stranger of [other, admin]) {
       expect((await helper.list(stranger)).data).toEqual([]);
       await expect(helper.get(stranger, id)).rejects.toThrow('not found');
-      await expect(helper.ask(stranger, id, 'Hi?')).rejects.toThrow(
-        'not found',
-      );
       await expect(helper.remove(stranger, id)).rejects.toThrow('not found');
       await expect(helper.retry(stranger, id)).rejects.toThrow('not found');
     }
@@ -210,11 +187,19 @@ describe('Lecture helper', () => {
   });
 
   it('never goes over the monthly budget', async () => {
-    await open(LectureHelperAccess.STUDENTS, 0.12);
+    await open(LectureHelperAccess.STUDENTS, 0.08);
+    // Keep the first one unpaid until both requests have been decided.
+    let finish = () => {};
+    const gate = new Promise<void>((resolve) => (finish = resolve));
+    makeDeck.mockImplementation(async () => {
+      await gate;
+      return { value: cards, cost: 0.01 };
+    });
     const results = await Promise.allSettled([
       helper.create(student, {}, file()),
       helper.create(other, {}, file()),
     ]);
+    finish();
     await helper.idle();
     expect(results.filter((item) => item.status === 'fulfilled')).toHaveLength(
       1,
@@ -226,7 +211,7 @@ describe('Lecture helper', () => {
   });
 
   it('gives the day back after a failure, and keeps the price if there was one', async () => {
-    makeNotes.mockRejectedValueOnce(
+    makeDeck.mockRejectedValueOnce(
       new LectureAiError('AI_INVALID', 0.03, 'bad'),
     );
     const id = await add();
@@ -260,7 +245,7 @@ describe('Lecture helper', () => {
       failure: 'NO_TEXT',
       can_retry: false,
     });
-    expect(makeNotes).not.toHaveBeenCalled();
+    expect(makeDeck).not.toHaveBeenCalled();
     expect((await spent()).spent_usd).toBeCloseTo(0);
   });
 

@@ -8,7 +8,6 @@ import {
   Max,
   MaxLength,
   Min,
-  MinLength,
 } from 'class-validator';
 
 export enum LectureHelperAccess {
@@ -19,8 +18,6 @@ export enum LectureHelperAccess {
 }
 export const MAX_WORDS_CHARACTERS = 120_000;
 
-const trim = ({ value }: { value: unknown }) =>
-  typeof value === 'string' ? value.trim() : value;
 const optional = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() || undefined : value;
 
@@ -35,9 +32,6 @@ export class CreateLectureDto {
   @IsString()
   @MaxLength(MAX_WORDS_CHARACTERS)
   words?: string;
-}
-export class AskLectureDto {
-  @Transform(trim) @IsString() @MinLength(2) @MaxLength(1000) question: string;
 }
 export class LectureHelperSettingsDto {
   @IsEnum(LectureHelperAccess) access: LectureHelperAccess;

@@ -1,6 +1,5 @@
 import {
-  checkAnswer,
-  checkNotes,
+  checkDeck,
   hasUnsupportedNumber,
   splitDoctorWords,
 } from './lecture-text';
@@ -34,41 +33,28 @@ describe('lecture text', () => {
   });
 
   it('drops anything that does not point at a real slide', () => {
-    const notes = checkNotes(
+    const deck = checkDeck(
       {
-        sections: [
-          {
-            title: 'Treatment',
-            points: [
-              { text: 'Loops relieve congestion', slides: [4, 99, 4] },
-              { text: 'Invented', slides: [99] },
-              { text: 'From a picture slide', slides: [3] },
-            ],
-            doctor_words: [1, 7],
-          },
-          { title: 'Nothing left', points: [], doctor_words: [2] },
+        cards: [
+          { ...card, slides: [4, 99, 4], doctor_words: [1, 7] },
+          { ...card, front: 'From a picture slide', slides: [3] },
+          { ...card, front: 'No source', slides: [] },
+          { ...card, back: '45 mg' },
         ],
-        cards: [card, { front: 'No source', back: 'x', slides: [] }],
       },
       pages,
       words,
     );
-    expect(notes.sections).toEqual([
-      {
-        title: 'Treatment',
-        points: [
-          { text: 'Loops relieve congestion', slides: [4], check: false },
-        ],
-        words: [1],
-      },
+    expect(deck.cards).toEqual([
+      { ...card, slides: [4], words: [1], check: false },
+      { ...card, back: '45 mg', slides: [4], words: [], check: true },
     ]);
-    expect(notes.cards).toHaveLength(1);
-    expect(notes.unused_slides).toEqual([1, 2]);
-    expect(notes.picture_slides).toEqual([3]);
-    expect(() => checkNotes({ sections: [], cards: [] }, pages, words)).toThrow(
+    expect(deck.unused_slides).toEqual([1, 2]);
+    expect(deck.picture_slides).toEqual([3]);
+    expect(() => checkDeck({ cards: [] }, pages, words)).toThrow(
       'tied to a slide',
     );
-    expect(() => checkNotes('nonsense', pages, words)).toThrow();
+    expect(() => checkDeck('nonsense', pages, words)).toThrow();
   });
 
   it('marks a number that its slide does not contain', () => {
@@ -76,41 +62,5 @@ describe('lecture text', () => {
     expect(hasUnsupportedNumber('1000 mg', [pages[1].text])).toBe(false);
     expect(hasUnsupportedNumber('٤٠', [pages[1].text])).toBe(false);
     expect(hasUnsupportedNumber('Below 45%', [pages[1].text])).toBe(true);
-  });
-
-  it('treats an answer without a source as not in the lecture', () => {
-    const missing = {
-      found: false,
-      text: '',
-      slides: [],
-      words: [],
-      check: false,
-    };
-    expect(
-      checkAnswer(
-        { found: true, answer: 'Trust me', slides: [99], doctor_words: [] },
-        pages,
-        words,
-      ),
-    ).toEqual(missing);
-    expect(
-      checkAnswer(
-        {
-          found: true,
-          answer: 'First.\n\nThen  this.',
-          slides: [4],
-          doctor_words: [1],
-        },
-        pages,
-        words,
-      ),
-    ).toEqual({
-      found: true,
-      text: 'First.\nThen this.',
-      slides: [4],
-      words: [1],
-      check: false,
-    });
-    expect(() => checkAnswer({}, pages, words)).toThrow();
   });
 });

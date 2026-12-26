@@ -23,7 +23,6 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import type { AuthenticatedUser } from '../auth/strategies/jwt.strategy';
 import { UserRole } from '../users/entities/user.entity';
 import {
-  AskLectureDto,
   CreateLectureDto,
   LectureHelperSettingsDto,
 } from './lecture-helper.dto';
@@ -118,20 +117,5 @@ export class LectureHelperController {
     @Param('id', uuid) id: string,
   ) {
     await this.helper.remove(actor, id);
-  }
-
-  @Post('lectures/:id/questions')
-  @RateLimit({
-    key: 'lecture-helper-ask',
-    maximum: 10,
-    windowSeconds: 60,
-    scope: 'user',
-  })
-  ask(
-    @CurrentUser() actor: AuthenticatedUser,
-    @Param('id', uuid) id: string,
-    @Body() dto: AskLectureDto,
-  ) {
-    return this.helper.ask(actor, id, dto.question);
   }
 }
