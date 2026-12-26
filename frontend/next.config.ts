@@ -39,10 +39,12 @@ function buildContentSecurityPolicy({ wasm = false, extraConnect = "", extraImg 
     // does NOT permit eval() of strings, which is what 'unsafe-eval' would allow.
     `script-src 'self' 'unsafe-inline'${wasm ? " 'wasm-unsafe-eval'" : ""} https://accounts.google.com`,
     "style-src 'self' 'unsafe-inline' https://accounts.google.com",
-    `img-src 'self' data: blob: ${apiOrigin} https://lh3.googleusercontent.com${extraImg}`,
+    `img-src 'self' data: blob: ${apiOrigin} https://lh3.googleusercontent.com https://i.ytimg.com${extraImg}`,
     `media-src 'self' blob: ${apiOrigin}`,
     `connect-src 'self' ${apiOrigin} https://accounts.google.com https://www.googleapis.com${extraConnect}`,
-    "frame-src https://accounts.google.com",
+    // MyDoctor Library plays YouTube videos. Site-wide because in-app navigation keeps the
+    // policy of the first page that was opened.
+    "frame-src https://accounts.google.com https://www.youtube-nocookie.com",
     "font-src 'self' data:",
     "worker-src 'self' blob:",
     "manifest-src 'self'",

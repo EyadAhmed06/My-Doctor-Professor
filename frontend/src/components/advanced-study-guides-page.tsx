@@ -20,6 +20,7 @@ import {
 import { courseRouteKey, lectureRouteKey, resourceRouteKey } from "@/lib/routes";
 import { useAuth } from "./auth-provider";
 import { EmptyState, ErrorState, PageSkeleton } from "./async-state";
+import { LectureVideos } from "./library-videos";
 import { ProductShell } from "./product-shell";
 import { useUx } from "./ux-provider";
 import "./product-pages.css";
@@ -323,6 +324,8 @@ export function AdvancedStudyGuidesPage() {
         <article className="guide-content">{selected ? <>
           <section className="guide-hero"><span className="guide-hero-icon"><FiBookOpen /></span><div><small>WEEK {selectedWeek?.weekNumber ?? "—"} · LECTURE {selected.lectureNumber}</small><h1>{selected.title}</h1><p>{selected.description || "The instructor has not published a written lecture description yet."}</p></div></section>
 
+
+          <LectureVideos lectureId={selected.id} />
 
           <section className="guide-resource-section"><div className="guide-section-heading"><div><span className="pp-eyebrow">Published by your instructor</span><h2>Files and materials</h2></div><span className="guide-resource-total">{filteredResources.length} {filteredResources.length === 1 ? "resource" : "resources"}</span></div>
             {loadingResources ? <PageSkeleton variant="list" label="Loading lecture resources" /> : filteredResources.length ? <div className="guide-resource-grid">{filteredResources.map((resource) => {

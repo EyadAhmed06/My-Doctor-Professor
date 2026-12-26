@@ -25,9 +25,11 @@ import {
   FiSearch,
   FiSettings,
   FiX,
+  FiYoutube,
 } from "react-icons/fi";
 import { apiAssetUrl } from "@/lib/api";
 import { ThemeToggle } from "./app-theme";
+import { libraryText, useLibraryOpen } from "./library-model";
 import { BrandLockup } from "./brand";
 import { useAuth, type UserRole } from "./auth-provider";
 const CommandPalette = dynamic(() => import("./command-palette").then(module => module.CommandPalette), { ssr: false });
@@ -80,6 +82,7 @@ const adminNav: NavItem[] = [
   { label: "Overview", href: "/admin", Icon: FiGrid },
   { label: "Users", href: "/admin/users", Icon: FiUsers },
   { label: "Feedback & support", href: "/admin/feedback", Icon: FiMessageSquare },
+  { label: "MyDoctor Library", href: "/library", Icon: FiYoutube },
   { label: "Audit", href: "/admin/audit", Icon: FiShield },
   { label: "Settings", href: "/settings", Icon: FiSettings },
 ];
@@ -118,6 +121,7 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
   const { translate, locale } = useLocale();
   const { startNavigation, notify, confirm } = useUx();
   const { user, loading, logout, request } = useAuth();
+  const libraryOpen = useLibraryOpen();
   const [open, setOpen] = useState(false);
   const [adminCollapsed, setAdminCollapsed] = useState(false);
   useEffect(() => { try { setAdminCollapsed(localStorage.getItem("mdp:admin-sidebar-collapsed") === "true"); } catch {} }, []);
@@ -362,6 +366,7 @@ export function ProductShell({ children, search = "Search cases, topics, or conc
           <Link prefetch={false} href={scopedTeachingHref("/instructor/questions",teachingScope)} aria-current={[...instructorContentPaths].some(href=>isNavActive(path,href))?"page":undefined} onClick={()=>{setOpen(false);startNavigation();}}><FiLayers className="pp-nav-icon" aria-hidden="true"/><span>{translate("Teaching content")}</span></Link>
           {nav.filter(item=>item.href==='/instructor/assessments'||item.href==='/bundles').map(item=><Link key={item.href} prefetch={false} href={scopedTeachingHref(item.href,teachingScope)} aria-current={isNavActive(path,item.href)?'page':undefined} onClick={()=>{setOpen(false);startNavigation();}}>{item.Icon&&<item.Icon className="pp-nav-icon" aria-hidden="true"/>}<span>{translate(item.label)}</span></Link>)}
         </> : nav.map(item => <Link key={item.href} prefetch={true} aria-current={isNavActive(path, item.href) ? "page" : undefined} className={isNavActive(path, item.href) ? "active" : ""} href={user.role === "INSTRUCTOR" ? scopedTeachingHref(item.href, teachingScope) : item.href} onClick={() => { if (path !== item.href) startNavigation(); if (open) setOpen(false); }}>{item.Icon && <item.Icon aria-hidden="true" />}<span>{translate(item.label)}</span></Link>)}
+        {libraryOpen && user.role !== "SYSTEM_ADMIN" && <Link prefetch={false} href="/library" aria-current={isNavActive(path,"/library")?"page":undefined} onClick={()=>setOpen(false)}><FiYoutube className="pp-nav-icon" aria-hidden="true"/><span>{libraryText(locale,"Library")}</span></Link>}
         <div className="pp-drawer-tools">{user.role === "STUDENT" && <Link href="/support" onClick={()=>setOpen(false)}><FiHelpCircle/>{feedbackText(locale,"Help & support")}</Link>}{user.role === "STUDENT" && <Link href="/feedback" onClick={()=>setOpen(false)}><FiMessageSquare/>{feedbackText(locale,"Feedback & ideas")}</Link>}<button type="button" onClick={()=>{setOpen(false);openPalette();}}><FiSearch/>{translate("Search")}</button>{!admin&&<Link href="/settings" onClick={()=>setOpen(false)}><FiSettings/>{translate("Settings")}</Link>}</div>
       </nav>
       <button className="pp-search-command" type="button" onClick={openPalette} aria-label={`${translate("Open command palette")}. ${translate(search)}`}><FiSearch /><span>{translate(search)}</span><kbd>⌘ K</kbd></button>
