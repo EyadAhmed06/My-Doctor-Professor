@@ -4,6 +4,7 @@ import { ApiError } from "@/lib/api";
 import { useAuth } from "./auth-provider";
 import { Panel, ProductShell, Progress } from "./product-shell";
 import { ResultSummary } from "./result-summary";
+import { useReviewFilter } from "./review-filter";
 import { TutorOptionReview, type StructuredTutorFeedback } from "./tutor-option-review";
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
@@ -51,6 +52,7 @@ type ReviewAssignment = Omit<Assignment, "question"> & {
   answer: { selectedOptionId: string | null; isCorrect: boolean | null } | null;
 };
 type Review = { attempt: Attempt; questions: ReviewAssignment[] };
+const NO_QUESTIONS: ReviewAssignment[] = [];
 type HighlightColor = "yellow" | "green" | "blue" | "pink";
 type HighlightRange = { start: number; end: number; color?: HighlightColor };
 type DrawingPoint = { x: number; y: number };
@@ -216,6 +218,7 @@ export function ConnectedAssessmentSession({ attemptId, testId, source = "assess
   const [eraserMode, setEraserMode] = useState<"highlight" | "pen" | null>(null);
   const [drawings, setDrawings] = useState<DrawingState>({});
   const [review, setReview] = useState<Review | null>(null);
+  const { filter, visible } = useReviewFilter(review?.questions ?? NO_QUESTIONS);
   const [overviewOpen, setOverviewOpen] = useState(false);
   const [hideTime, setHideTime] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -704,7 +707,8 @@ export function ConnectedAssessmentSession({ attemptId, testId, source = "assess
     {loading ? <div className="product-auth-loading">Loading assessment…</div> : error && !attempt ? <Panel title="Could not load assessment"><p>{error}</p><button className="pp-button" type="button" onClick={() => window.location.reload()}>Retry</button></Panel> : review ? <Panel title="Assessment submitted" className="exam-review-panel">
       <h2>{review.attempt.test?.title || "Assessment complete"}</h2><p>Your submitted answers are saved. Detailed explanations are shown below.</p>
       <ResultSummary questions={review.questions} />
-      {review.questions.map((item, i) => {
+      {filter}
+      {visible.map(({ item, index: i }) => {
         const selectedOption = item.question.options.find((option) => option.id === item.answer?.selectedOptionId);
         const correctOption = item.question.options.find((option) => option.isCorrect);
         const resultLabel = item.answer?.isCorrect === true ? "Correct" : item.answer?.isCorrect === false ? "Incorrect" : "Not answered / pending grading";

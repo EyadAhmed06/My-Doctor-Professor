@@ -5,8 +5,18 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "./auth-provider";
 import { Panel, ProductShell } from "./product-shell";
 import { ResultSummary } from "./result-summary";
+import { useReviewFilter } from "./review-filter";
 import { TutorOptionReview } from "./tutor-option-review";
 import "./assessment-session.css";
+
+/** Back to the same session in the library, in the bundle it was opened from. */
+function libraryPath(testId?: string) {
+  const query = new URLSearchParams();
+  const bundle = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("bundle");
+  if (bundle) query.set("bundle", bundle);
+  if (testId) query.set("test", testId);
+  return query.size ? `/past-exams?${query}` : "/past-exams";
+}
 
 type HighlightRange = { start: number; end: number; color?: "yellow" | "green" | "blue" | "pink" };
 type HighlightState = Record<string, { stem?: HighlightRange[]; options?: Record<string, HighlightRange[]> }>;
@@ -57,12 +67,15 @@ type ReviewAssignment = {
 type Review = {
   attempt: {
     id: string;
+    testId?: string;
     status: string;
     testMode: "TUTOR" | "TIMED";
     test?: { title?: string | null };
   };
   questions: ReviewAssignment[];
 };
+
+const NO_QUESTIONS: ReviewAssignment[] = [];
 
 export function AssessmentReview({ attemptId, source = "assessments" }: { attemptId: string; source?: string }) {
   const { user, request } = useAuth();
@@ -72,6 +85,7 @@ export function AssessmentReview({ attemptId, source = "assessments" }: { attemp
   const [annotations, setAnnotations] = useState<SavedAnnotationPayload>({});
   const [notes, setNotes] = useState<Record<string,string>>({});
   const [error, setError] = useState<string | null>(null);
+  const { filter, visible } = useReviewFilter(review?.questions ?? NO_QUESTIONS);
 
   useEffect(() => {
     let active = true;
@@ -92,7 +106,7 @@ export function AssessmentReview({ attemptId, source = "assessments" }: { attemp
     return () => { active = false; };
   }, [attemptId, request]);
 
-  const exitPath = source === "rounds" ? "/rounds" : source === "past-exams" ? "/past-exams" : "/assessments";
+  const exitPath = source === "rounds" ? "/rounds" : source === "past-exams" ? libraryPath(review?.attempt.testId) : "/assessments";
 
   if (error) {
     return <ProductShell><Panel title="Could not load review"><p>{error}</p><button className="pp-button" type="button" onClick={() => window.location.reload()}>Retry</button></Panel></ProductShell>;
@@ -103,7 +117,8 @@ export function AssessmentReview({ attemptId, source = "assessments" }: { attemp
     <h2>{review.attempt.test?.title || "Assessment complete"}</h2>
     <p>Your submitted answers and saved annotations are shown below.</p>
     <ResultSummary questions={review.questions} />
-    {review.questions.map((item, index) => {
+    {filter}
+    {visible.map(({ item, index }) => {
       const selectedOption = item.question.options.find((option) => option.id === item.answer?.selectedOptionId);
       const correctOption = item.question.options.find((option) => option.isCorrect);
       const resultLabel = item.answer?.isCorrect === true ? "Correct" : item.answer?.isCorrect === false ? "Incorrect" : "Not answered / pending grading";
