@@ -16,7 +16,7 @@ type ThemeContextValue = {
 };
 
 type ViewTransitionDocument = Document & {
-  startViewTransition?: (update: () => void) => { ready: Promise<void>; finished: Promise<void> };
+  startViewTransition?: (update: () => void) => { ready: Promise<void>; skipTransition: () => void; finished: Promise<void> };
 };
 // How long the moon or sun is on screen; matches theme-motion.css.
 const SKY_MS = 1900;
@@ -128,7 +128,24 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
         { duration: REVEAL_MS, easing: "cubic-bezier(.45,.05,.2,1)", fill: "both", pseudoElement: "::view-transition-new(root)" },
       );
     }).catch(() => undefined);
-    transition.finished.finally(finish);
+    // The page under a view transition takes no taps, so a tap ends the movement
+    // at once and is passed on to whatever sits at that point.
+    const tapped = (event: MouseEvent) => {
+      if (event.target !== root) return;
+      const { clientX, clientY } = event;
+      transition.skipTransition();
+      transition.finished.then(() => {
+        const target = document.elementFromPoint(clientX, clientY);
+        if (!(target instanceof HTMLElement || target instanceof SVGElement)) return;
+        target.closest<HTMLElement>("input, textarea, select, button, a, [tabindex]")?.focus({ preventScroll: true });
+        target.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window, clientX, clientY }));
+      }).catch(() => undefined);
+    };
+    document.addEventListener("click", tapped);
+    transition.finished.finally(() => {
+      document.removeEventListener("click", tapped);
+      finish();
+    });
   };
 
   const setTheme = (value: ThemePreference) => {

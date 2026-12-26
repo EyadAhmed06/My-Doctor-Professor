@@ -47,14 +47,17 @@ test('reduced motion switches instantly and keeps the sun and moon still', async
   expect(await toggle.locator('.theme-halo, .theme-sun-body').evaluateAll(parts => parts.map(part => getComputedStyle(part).animationName))).toEqual(['none', 'none']);
 });
 
-test('the sky moves only by transform and opacity, and leaves a clean page', async ({ page }) => {
+test('the page stays visible while the sky moves only by transform and opacity', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/login');
   const html = page.locator('html');
   await expect(html).toHaveAttribute('data-theme', 'light');
   await page.locator('.global-theme-toggle:visible').first().click();
   await expect(page.locator('.theme-sky-moon')).toHaveCount(1);
-  const animated = await page.locator('.theme-sky').evaluate(sky => [...new Set(sky.getAnimations({ subtree: true })
+  // Nothing covers the page: the sky holds only its three moving parts.
+  expect(await page.locator('.theme-sky > *').evaluateAll(parts => parts.map(part => part.className))).toEqual(['theme-sky-back', 'theme-sky-body', 'theme-sky-front']);
+  const animated = await page.evaluate(() => [...new Set(document.getAnimations()
+    .filter(animation => (animation as CSSAnimation).animationName?.startsWith('mdp-sky-'))
     .flatMap(animation => (animation.effect as KeyframeEffect).getKeyframes().flatMap(frame => Object.keys(frame))))]
     .filter(key => !['offset', 'computedOffset', 'easing', 'composite'].includes(key)).sort());
   expect(animated).toEqual(['opacity', 'transform']);
@@ -63,23 +66,22 @@ test('the sky moves only by transform and opacity, and leaves a clean page', asy
   await expect(html).not.toHaveClass(/theme-switching/);
 });
 
-test('the page takes clicks while the moon is still on screen', async ({ page }) => {
+test('a tap while the moon is passing ends the movement and reaches the page', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/login');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await page.evaluate(() => {
-    // Record whether the sky was still there at the moment the page took a click.
-    document.addEventListener('click', event => {
-      if ((event.target as Element).closest('input')) document.documentElement.dataset.skyAtClick = String(document.querySelectorAll('.theme-sky').length);
-    });
-    new MutationObserver((_, observer) => {
-      if (!document.querySelector('.theme-sky') || document.documentElement.classList.contains('theme-switching')) return;
-      observer.disconnect();
-      const box = document.querySelector('input[type=email]')!.getBoundingClientRect();
-      (document.elementFromPoint(box.x + 20, box.y + box.height / 2) as HTMLElement).click();
-    }).observe(document.documentElement, { subtree: true, childList: true, attributes: true });
-  });
+  const email = page.locator('input[type=email]');
+  const box = (await email.boundingBox())!;
+  await page.evaluate(() => document.addEventListener('click', event => {
+    if ((event.target as Element).closest('input')) document.body.dataset.inputClicks = String(Number(document.body.dataset.inputClicks || 0) + 1);
+  }));
   await page.locator('.global-theme-toggle:visible').first().click();
-  await expect(page.locator('html')).toHaveAttribute('data-sky-at-click', '1');
-  await expect(page.locator('.theme-sky')).toHaveCount(0);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.waitForTimeout(300);
+  await expect(page.locator('.theme-sky')).toHaveCount(1);
+  await page.mouse.click(box.x + 20, box.y + box.height / 2);
+  await expect(page.locator('.theme-sky')).toHaveCount(0, { timeout: 700 });
+  await expect(email).toBeFocused();
+  await expect(page.locator('body')).toHaveAttribute('data-input-clicks', '1');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
