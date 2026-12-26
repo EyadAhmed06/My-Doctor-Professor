@@ -1,3 +1,5 @@
+> **Historical document.** It does not describe the current project. See [AI handoff](AI_HANDOFF.md) for current status.
+
 # 📚 DOCUMENTATION INDEX
 
 **Project:** My Doctor Professor  

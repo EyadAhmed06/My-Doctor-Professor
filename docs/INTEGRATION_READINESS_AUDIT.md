@@ -1,3 +1,5 @@
+> **Historical document.** It does not describe the current project. See [AI handoff](AI_HANDOFF.md) for current status.
+
 # My Doctor & The Professor — Frontend/Backend/Database Integration Audit
 
 **Audit date:** 2026-08-03  
