@@ -21,7 +21,6 @@ import {
   FiTrash2,
   FiUnlock,
   FiUserCheck,
-  FiUsers,
 } from "react-icons/fi";
 import type { IconType } from "react-icons";
 import { PageSkeleton } from "./async-state";
@@ -31,7 +30,6 @@ import { Panel, ProductShell } from "./product-shell";
 import { useUx } from "./ux-provider";
 import "./product-pages.css";
 import "./role-workspace.css";
-import "./admin-overview-redesign.css";
 
 type PageResponse<T> = {
   data: T[];
@@ -136,11 +134,6 @@ type QuickLink = {
   tone?: "teal" | "violet" | "orange" | "red";
 };
 
-const adminLinks: QuickLink[] = [
-  { title: "User administration", description: "Create accounts, manage roles, suspend access, and trigger password resets.", href: "/admin/users", Icon: FiUsers },
-  { title: "Audit trail", description: "Inspect privileged actions and operational changes.", href: "/admin/audit", Icon: FiShield, tone: "red" },
-];
-
 const instructorLinks: QuickLink[] = [
   { title: "Course studio", description: "Structure your courses into weeks, lectures, topics, and resources.", href: "/instructor/courses", Icon: FiBookOpen },
   { title: "Question bank", description: "Write MCQs and essays, configure answers, and reuse questions.", href: "/instructor/questions", Icon: FiEdit3, tone: "violet" },
@@ -189,11 +182,11 @@ export function RoleDashboardPage() {
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    if (!user || user.role === "STUDENT") return;
+    if (user?.role !== "INSTRUCTOR") return;
     setLoading(true);
     setError(null);
     try {
-      setStats(await request<DashboardStats>(user.role === "SYSTEM_ADMIN" ? "/dashboard/admin" : "/dashboard/instructor"));
+      setStats(await request<DashboardStats>("/dashboard/instructor"));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to load dashboard data.");
     } finally {
@@ -203,37 +196,13 @@ export function RoleDashboardPage() {
 
   useEffect(() => { void load(); }, [load]);
 
-  const isAdmin = user?.role === "SYSTEM_ADMIN";
-  const links = isAdmin ? adminLinks : instructorLinks;
-  const name = user?.fullName || user?.full_name || user?.email || (isAdmin ? "Administrator" : "Instructor");
+  const name = user?.fullName || user?.full_name || user?.email || "Instructor";
   const firstName = name.split(/\s+/)[0];
 
-  if (isAdmin) {
-    const entries = Object.entries(stats || {});
-    const priority = ["total_users", "active_users", "students", "instructors", "total_students", "total_instructors", "courses", "total_courses"];
-    const ordered = [...entries].sort(([a], [b]) => (priority.includes(a) ? priority.indexOf(a) : 99) - (priority.includes(b) ? priority.indexOf(b) : 99));
-    const primary = ordered.slice(0, 4);
-    const inventory = ordered.slice(4);
-    const metricIcon = (label: string) => /user|student|instructor|admin/i.test(label) ? FiUsers : /course/i.test(label) ? FiBookOpen : /question/i.test(label) ? FiFileText : /test|attempt|assessment/i.test(label) ? FiClipboard : /flashcard/i.test(label) ? FiLayers : FiActivity;
-    const destinations = [...adminLinks, { title: "Notifications", description: "Review incoming platform updates.", href: "/notifications", Icon: FiActivity, tone: "violet" }, { title: "Settings", description: "Manage your profile and account preferences.", href: "/settings", Icon: FiLock, tone: "teal" }];
-    return <RoleBoundary roles={["SYSTEM_ADMIN"]}><ProductShell search="Search users or audit records"><main className="pp-page role-workspace admin-overview">
-      <WorkspaceHeading eyebrow="SYSTEM CONTROL CENTER" title="Platform overview" description={`Welcome back, ${firstName}. Monitor platform activity and manage administrative operations.`} actions={<button className="pp-button secondary" type="button" disabled={loading} onClick={() => void load()}><FiRefreshCw /> Refresh</button>} />
-      {error && <p className="form-error" role="alert">{error}</p>}
-      {loading ? <LoadingBlock label="Loading live dashboard totals" /> : <section className="admin-kpis" aria-label="Platform metrics">{primary.map(([label, value]) => { const Icon = metricIcon(label); return <Panel key={label} className="role-metric-card"><span><Icon aria-hidden="true" /></span><div><b>{value}</b><small>{humanize(label)}</small></div></Panel>; })}</section>}
-      <div className="admin-overview-grid">
-        <Panel title="Platform inventory">{loading ? <PageSkeleton variant="list" label="Loading inventory" /> : inventory.length ? <dl className="admin-inventory">{inventory.map(([label, value]) => { const Icon = metricIcon(label); return <div key={label}><dt><Icon aria-hidden="true" />{humanize(label)}</dt><dd>{value}</dd></div>; })}</dl> : <p>{error ? "Inventory unavailable." : "No additional metrics available."}</p>}</Panel>
-        <Panel title="Administrative workflows"><div className="admin-action-list">{destinations.map(({title, description, href, Icon, tone}) => <Link key={href} href={href} className={`role-command-card ${tone || "teal"}`}><span><Icon aria-hidden="true" /></span><div><h2>{title}</h2><p>{description}</p></div><FiChevronRight aria-hidden="true" /></Link>)}</div></Panel>
-      </div>
-      <p className="admin-scope-note"><FiShield aria-hidden="true" /> Teaching content remains restricted to instructors. Platform metrics are loaded from backend records.</p>
-    </main></ProductShell></RoleBoundary>;
-  }
-
-  return <RoleBoundary roles={["INSTRUCTOR", "SYSTEM_ADMIN"]}><ProductShell search={isAdmin ? "Search users or audit records" : "Search courses, questions, or assessments"}><main className="pp-page role-workspace"><WorkspaceHeading eyebrow={isAdmin ? "SYSTEM CONTROL CENTER" : "TEACHING CONTROL CENTER"} title={`Welcome back, ${firstName}`} description={isAdmin ? "Monitor the platform, administer users, and review audit evidence from a focused operations workspace." : "Plan content, publish learning material, assess students, and close the grading loop from one workspace."} actions={<button className="pp-button secondary" type="button" onClick={() => void load()}><FiRefreshCw /> Refresh</button>} />
+  return <RoleBoundary roles={["INSTRUCTOR"]}><ProductShell search="Search courses, questions, or assessments"><main className="pp-page role-workspace"><WorkspaceHeading eyebrow="TEACHING CONTROL CENTER" title={`Welcome back, ${firstName}`} description="Plan content, publish learning material, assess students, and close the grading loop from one workspace." actions={<button className="pp-button secondary" type="button" onClick={() => void load()}><FiRefreshCw /> Refresh</button>} />
     {error && <p className="form-error" role="alert">{error}</p>}
-    {loading ? <LoadingBlock label="Loading live dashboard totals" /> : <div className="role-metric-grid">{Object.entries(stats || {}).filter(([label]) => isAdmin || label !== "pending_essay_answers").map(([label, value]) => <Panel className="role-metric-card" key={label}><span><FiActivity /></span><div><b>{value}</b><small>{humanize(label)}</small></div></Panel>)}</div>}
-    <section className="role-command-grid">{links.map(({ title, description, href, Icon, tone = "teal" }) => <Link href={href} className={`role-command-card ${tone}`} key={href}><span><Icon /></span><div><h2>{title}</h2><p>{description}</p><b>Open workflow <FiChevronRight /></b></div></Link>)}</section>
-    {isAdmin && <div className="role-dashboard-lower"><Panel title="Administrative operating loop"><ol className="role-steps">{["Review platform status", "Create or maintain user accounts", "Resolve access issues", "Review notifications", "Inspect audit evidence"].map((step, index) => <li key={step}><span>{index + 1}</span><div><b>{step}</b><small>{index === 0 ? "Start with the operational overview." : "Continue only within the administrator's operational scope."}</small></div></li>)}</ol></Panel>
-      <Panel title="Live backend coverage"><div className="role-coverage"><div><b>Platform operations</b><span>Overview · users · notifications · audit · settings</span></div><div><b>RBAC</b><span>Teaching content remains restricted to instructors.</span></div><div><b>Source</b><span>Every total and list is loaded from current backend records.</span></div></div></Panel></div>}
+    {loading ? <LoadingBlock label="Loading live dashboard totals" /> : <div className="role-metric-grid">{Object.entries(stats || {}).filter(([label]) => label !== "pending_essay_answers").map(([label, value]) => <Panel className="role-metric-card" key={label}><span><FiActivity /></span><div><b>{value}</b><small>{humanize(label)}</small></div></Panel>)}</div>}
+    <section className="role-command-grid">{instructorLinks.map(({ title, description, href, Icon, tone = "teal" }) => <Link href={href} className={`role-command-card ${tone}`} key={href}><span><Icon /></span><div><h2>{title}</h2><p>{description}</p><b>Open workflow <FiChevronRight /></b></div></Link>)}</section>
   </main></ProductShell></RoleBoundary>;
 }
 

@@ -113,6 +113,9 @@ export class AuditService {
     if(query.action) builder.andWhere('audit.action = :action',{action:query.action});
     if(query.entity_name) builder.andWhere('audit.entity_name = :entityName',{entityName:query.entity_name.trim()});
     if(query.entity_id) builder.andWhere('audit.entity_id = :entityId',{entityId:query.entity_id});
+    if(query.meaningful) builder.andWhere(`audit.action<>'VIEW_REPORTS' AND COALESCE(audit.description,'') !~ :noise`,{
+      noise:'/(auth/refresh|notifications|workspace-state)',
+    });
     if(query.date_from) builder.andWhere('audit.created_at >= :dateFrom',{dateFrom:new Date(query.date_from)});
     if(query.date_until) builder.andWhere('audit.created_at <= :dateUntil',{dateUntil:new Date(query.date_until)});
     return builder;

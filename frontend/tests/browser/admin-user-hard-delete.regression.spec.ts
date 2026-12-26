@@ -46,9 +46,14 @@ async function installAdminApi(page: Page) {
     if (endpoint === '/auth/me') return respond(admin);
     if (endpoint === '/notifications/unread/count') return respond({ count: 0 });
     if (endpoint.startsWith('/notifications')) return respond({ data: [] });
+    if (endpoint === '/admin/insights/students/student-1') return respond({ last_studied_at: null, answered: 0, correct: 0, favourite_course: null, paid_at: null, devices: 2, max_devices: 2, access: [] });
     if (endpoint === '/admin/users' && request.method() === 'GET') {
       const data = deleted ? [admin] : [admin, target];
       return respond({ data, page: 1, limit: 20, total: data.length, total_pages: 1 });
+    }
+    if (endpoint === '/admin/users/student-1/status' && request.method() === 'PATCH') {
+      target.status = 'SUSPENDED';
+      return respond(target);
     }
     if (endpoint === '/admin/users/student-1' && request.method() === 'DELETE') {
       deleted = true;
@@ -60,19 +65,24 @@ async function installAdminApi(page: Page) {
   return { getDeleteRequests: () => deleteRequests };
 }
 
-test('admin bin permanently deletes an account and removes its row', async ({ page }) => {
+test('an account can be deleted only after it is suspended', async ({ page }) => {
   const api = await installAdminApi(page);
   await page.goto('/admin/users');
 
-  const targetRow = page.getByRole('row').filter({ hasText: 'Delete Me' });
-  await expect(targetRow).toBeVisible();
-  await targetRow.getByRole('button', { name: 'Delete user' }).click();
+  const targetRow = page.getByRole('button', { name: /Delete Me/ });
+  await targetRow.click();
+  const sheet = page.getByRole('dialog', { name: 'Delete Me' });
+  await expect(sheet.getByRole('button', { name: 'Suspend account' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Delete account' })).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'Suspend account' }).click();
+  await page.getByRole('alertdialog', { name: 'Suspend this account?' }).getByRole('button', { name: 'Suspend account' }).click();
+  await sheet.getByRole('button', { name: 'Delete account' }).click();
 
   const confirmation = page.getByRole('alertdialog', { name: 'Permanently delete account?' });
   await expect(confirmation).toBeVisible();
   await confirmation.getByRole('button', { name: 'Delete permanently' }).click();
 
   await expect(targetRow).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: '1 accounts' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '1 person' })).toBeVisible();
   expect(api.getDeleteRequests()).toBe(1);
 });

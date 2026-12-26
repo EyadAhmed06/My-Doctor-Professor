@@ -64,7 +64,7 @@ const coreArabic = new Map<string, string>([
   ["My Bundles", "حُزمي التعليمية"], ["Bundles", "الحزم التعليمية"], ["Flashcards", "البطاقات التعليمية"], ["Notebook", "دفتر الملاحظات"],
   ["Study Guides", "أدلة المذاكرة"], ["Analytics", "التحليلات"], ["Analytics Dashboard", "لوحة التحليلات"], ["Study Plan", "خطة المذاكرة"],
   ["Overview", "نظرة عامة"], ["Courses", "المقررات"], ["Questions", "الأسئلة"], ["Assessments", "الاختبارات"], ["Grading", "التصحيح"],
-  ["Users", "المستخدمون"], ["Academics", "الهيكل الأكاديمي"], ["Audit", "سجل التدقيق"], ["Resources", "الموارد"],
+  ["Users", "المستخدمون"], ["People", "الأشخاص"], ["Content", "المحتوى"], ["Messages", "الرسائل"], ["Collapse", "تصغير"], ["Academics", "الهيكل الأكاديمي"], ["Audit", "سجل التدقيق"], ["Resources", "الموارد"],
   ["Studio", "الاستوديو"], ["Mock Exams", "الاختبارات التجريبية"], ["Essay Cases", "حالات المقال السريري"], ["Rounds", "الجولات"],
   ["Question Bank", "بنك الأسئلة"], ["Question Banks", "بنوك الأسئلة"], ["Course Studio", "استوديو المقرر"],
   ["Help", "المساعدة"], ["Achievements", "الإنجازات"], ["Progress", "التقدم"],

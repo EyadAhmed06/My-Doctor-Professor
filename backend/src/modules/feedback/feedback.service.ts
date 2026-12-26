@@ -1,3 +1,4 @@
+import { AWAITING_ADMIN_SQL } from '../admin/admin-insights.sql';
 import {
   BadRequestException,
   ConflictException,
@@ -134,6 +135,7 @@ export class FeedbackService implements OnModuleInit, OnModuleDestroy {
       params.push(query.kind);
       where.push(`r.kind=$${params.length}`);
     }
+    if (query.waiting) where.push(AWAITING_ADMIN_SQL);
     if (query.search?.trim()) {
       params.push(`%${query.search.trim().replace(/[\\%_]/g, '\\$&')}%`);
       where.push(

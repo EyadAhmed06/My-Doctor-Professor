@@ -2,6 +2,7 @@ import { Transform, Type } from 'class-transformer';
 import {
   IsEmail,
   IsEnum,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -138,6 +139,7 @@ export class FeedbackQueryDto {
   @IsOptional() @IsEnum(FeedbackChannel) channel?: FeedbackChannel;
   @IsOptional() @IsEnum(FeedbackStatus) status?: FeedbackStatus;
   @IsOptional() @IsEnum(FeedbackKind) kind?: FeedbackKind;
+  @IsOptional() @IsIn(['true']) waiting?: 'true';
   @IsOptional() @IsString() @MaxLength(120) search?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(10000) page = 1;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(50) limit = 20;

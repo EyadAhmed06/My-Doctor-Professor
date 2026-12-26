@@ -7,18 +7,18 @@ import {
   FiActivity,
   FiCalendar,
   FiAward,
-  FiBell,
   FiBookOpen,
   FiCheck,
   FiChevronRight,
   FiClipboard,
+  FiClock,
   FiCommand,
   FiEdit3,
   FiHelpCircle,
   FiHome,
   FiLayers,
   FiList,
-  FiShield,
+  FiMessageSquare,
   FiUsers,
   FiX,
 } from "react-icons/fi";
@@ -49,10 +49,10 @@ const roleDock: Record<UserRole, DockItem[]> = {
     { label: "Tests", href: "/instructor/assessments", Icon: FiClipboard },
   ],
   SYSTEM_ADMIN: [
-    { label: "Home", href: "/admin", Icon: FiHome },
-    { label: "Users", href: "/admin/users", Icon: FiUsers },
-    { label: "Notifications", href: "/notifications", Icon: FiBell },
-    { label: "Audit", href: "/admin/audit", Icon: FiShield },
+    { label: "Today", href: "/admin", Icon: FiClock },
+    { label: "People", href: "/admin/users", Icon: FiUsers },
+    { label: "Content", href: "/admin/content", Icon: FiBookOpen },
+    { label: "Messages", href: "/admin/feedback", Icon: FiMessageSquare },
   ],
 };
 
@@ -245,9 +245,9 @@ export function RoleWorkflowCoach({ path, role }: { path: string; role: UserRole
   return <section className="phase5-coach"><header><div><small>{role === "SYSTEM_ADMIN" ? "ADMIN OPERATING LOOP" : "INSTRUCTOR TEACHING LOOP"}</small><h2>{loading ? "Mapping your current workflow…" : next ? `Next best action: ${next.label}` : "The full workflow is connected"}</h2><p>{next?.description || "All major stages have live records. Continue operating from the relevant workspace."}</p></div><button type="button" onClick={toggle}>Collapse</button></header><div className="phase5-coach-progress"><span style={{ width: `${steps.length ? complete * 100 / steps.length : 0}%` }} /></div><ol>{steps.map((step, index) => <li className={step.complete ? "complete" : step.id === next?.id ? "current" : ""} key={step.id}><span>{step.complete ? <FiCheck /> : index + 1}</span><div><b>{step.label}</b><small>{step.description}</small></div><Link href={step.href} aria-label={`Open ${step.label}`}><FiChevronRight /></Link></li>)}</ol></section>;
 }
 
-export function MobileRoleDock({ path, role }: { path: string; role: UserRole }) {
+export function MobileRoleDock({ path, role, waiting = 0 }: { path: string; role: UserRole; waiting?: number }) {
   const { scope } = useTeachingScope();
-  return <nav className="phase5-mobile-dock" aria-label="Mobile workspace navigation">{roleDock[role].map(({ label, href, Icon }) => <Link className={path === href || path.startsWith(`${href}/`) ? "active" : ""} href={role === "INSTRUCTOR" ? scopedTeachingHref(href, scope) : href} key={href}><Icon /><span>{label}</span></Link>)}</nav>;
+  return <nav className="phase5-mobile-dock" aria-label="Mobile workspace navigation">{roleDock[role].map(({ label, href, Icon }) => <Link className={path === href || (href !== "/admin" && path.startsWith(`${href}/`)) ? "active" : ""} aria-current={role === "SYSTEM_ADMIN" && path === href ? "page" : undefined} href={role === "INSTRUCTOR" ? scopedTeachingHref(href, scope) : href} key={href}><Icon /><span>{label}</span>{href === "/admin/feedback" && waiting > 0 && <small className="adm-dock-count">{waiting}</small>}</Link>)}</nav>;
 }
 
 export function PhaseFiveMilestones({ path, role }: { path: string; role: UserRole }) {

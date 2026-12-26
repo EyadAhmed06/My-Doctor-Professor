@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { PageSkeleton } from "./async-state";
 import { useAuth } from "./auth-provider";
 import { ConnectedDashboardPage } from "./connected-dashboard-page";
+import { AdminTodayPage } from "./admin-today-page";
 import { RoleDashboardPage } from "./management-workspaces";
 import { ProductShell } from "./product-shell";
 
@@ -54,5 +55,5 @@ export function RoleAwareDashboardEntry() {
     return <ProductShell search="Search cases, topics, or concepts"><ConnectedDashboardPage /></ProductShell>;
   }
 
-  return <RoleDashboardPage />;
+  return user.role === "SYSTEM_ADMIN" ? <AdminTodayPage /> : <RoleDashboardPage />;
 }
