@@ -307,6 +307,7 @@ export class GoogleAuthService {
 
     // 2. Enforce single live session if policy applies to user role.
     if (this.isSingleSessionEnforced(user.role, user.email)) {
+      if (trustedDeviceId) await this.usersService.revokeDeviceSessions(user.id, trustedDeviceId);
       if (await this.usersService.hasActiveSession(user.id)) {
         throw new ConflictException({
           statusCode: HttpStatus.CONFLICT,

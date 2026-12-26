@@ -441,6 +441,7 @@ export class AuthService {
     await this.usersService.revokeExpiredSessions(user.id);
 
     if (this.isSingleSessionEnforced(user.role, user.email)) {
+      if (trustedDeviceId) await this.usersService.revokeDeviceSessions(user.id, trustedDeviceId);
       if (await this.usersService.hasActiveSession(user.id)) {
         throw new ConflictException({
           statusCode: HttpStatus.CONFLICT,

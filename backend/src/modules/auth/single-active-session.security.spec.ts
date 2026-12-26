@@ -124,6 +124,7 @@ describe('Single Active Session Policy', () => {
         const s = mockSessions.find((session) => session.id === id);
         if (s) s.revokedAt = new Date();
       }),
+      revokeDeviceSessions: jest.fn(),
       revokeAllSessions: jest.fn(async (userId: string) => {
         const now = new Date();
         mockSessions.forEach((s) => {
