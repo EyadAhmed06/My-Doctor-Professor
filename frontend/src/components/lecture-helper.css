@@ -57,6 +57,9 @@ html[dir="rtl"] :is(.lh-forward,.lh-back svg){transform:scaleX(-1)}
 .lh-face b{font-size:clamp(20px,3vw,24px);font-weight:600;line-height:1.35;overflow-wrap:anywhere}
 .lh-face small{color:var(--p-muted);font-size:15px}
 .lh-backface{transform:rotateY(180deg);border-color:var(--p-teal);background:var(--lh-soft)}
+.lh-backface.list b{display:grid;gap:9px;margin-inline:auto;text-align:start;font-size:18px;line-height:1.4}
+.lh-backface.list span{position:relative;padding-inline-start:18px}
+.lh-backface.list span::before{content:"";position:absolute;inset-inline-start:0;top:.55em;width:6px;height:6px;border-radius:50%;background:var(--p-teal)}
 .lh-progress{height:4px;border-radius:9px;background:var(--p-line);overflow:hidden}
 .lh-progress i{display:block;height:100%;background:var(--p-teal);transition:width .3s}
 .lh-sources{display:grid;gap:12px;justify-items:center}

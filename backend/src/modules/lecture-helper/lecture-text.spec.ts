@@ -40,6 +40,7 @@ describe('lecture text', () => {
           { ...card, front: 'From a picture slide', slides: [3] },
           { ...card, front: 'No source', slides: [] },
           { ...card, back: '45 mg' },
+          { ...card, back: ' Stroke \n\n Brain   injury\r\n' },
         ],
       },
       pages,
@@ -48,6 +49,13 @@ describe('lecture text', () => {
     expect(deck.cards).toEqual([
       { ...card, slides: [4], words: [1], check: false },
       { ...card, back: '45 mg', slides: [4], words: [], check: true },
+      {
+        ...card,
+        back: 'Stroke\nBrain injury',
+        slides: [4],
+        words: [],
+        check: false,
+      },
     ]);
     expect(deck.unused_slides).toEqual([1, 2]);
     expect(deck.picture_slides).toEqual([3]);

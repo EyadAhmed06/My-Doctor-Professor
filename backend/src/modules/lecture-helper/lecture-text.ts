@@ -75,6 +75,18 @@ const text = (value: unknown, maximum: number): string => {
     ? `${clean.slice(0, maximum - 1).trimEnd()}…`
     : clean;
 };
+/** Like `text`, but a list keeps one item on each line. */
+const lines = (value: unknown, maximum: number): string => {
+  if (typeof value !== 'string') return '';
+  const clean = value
+    .split(/\r?\n/)
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .join('\n');
+  return clean.length > maximum
+    ? `${clean.slice(0, maximum - 1).trimEnd()}…`
+    : clean;
+};
 const known = (value: unknown, allowed: Set<number>): number[] =>
   [...new Set(list(value).map(Number))]
     .filter((item) => allowed.has(item))
@@ -114,7 +126,7 @@ export function checkDeck(
     .map((item): LectureCard => {
       const card = object(item);
       const front = text(card.front, 400);
-      const back = text(card.back, 700);
+      const back = lines(card.back, 700);
       const cited = known(card.slides, slides);
       const quoted = known(card.doctor_words, wordIds).slice(0, 2);
       return {

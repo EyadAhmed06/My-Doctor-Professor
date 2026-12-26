@@ -56,6 +56,7 @@ const RULES = [
   'Copy every number, unit, dose and drug name exactly as written. If the lecture looks wrong, keep its wording.',
   'Every card must list the slide numbers it comes from.',
   'Write in simple English, in the order of the lecture: one clear question on the front, a short complete answer on the back, one idea per card.',
+  'When the answer is a list, put each item on its own line, without bullets or numbers.',
   'Cover every slide that teaches something, with 100 cards at most. Skip title, thank-you and reference slides, and never ask the same thing twice.',
   'In doctor_words, list the numbers of the parts where the doctor explains that card’s idea or says it matters for the exam. Leave it empty when nothing fits. Never write the doctor’s words yourself.',
 ];

@@ -10,7 +10,7 @@ const words = [{ id: 1, time: '12:05', text: 'Remember this number' }];
 const cards = {
   cards: [
     { front: 'What counts as reduced?', back: '40% or less', slides: [2], words: [1], check: false },
-    { front: 'Second question', back: '55% or more', slides: [2], words: [], check: true },
+    { front: 'Second question', back: 'First line\nSecond line', slides: [2], words: [], check: true },
   ],
   unused_slides: [1],
   picture_slides: [3],
@@ -104,6 +104,7 @@ test('a lecture becomes flashcards that lead back to its slides', async ({ page 
   await expect(card).toContainText('Second question');
   await card.click();
   await expect(page.getByText('Check this number on the slide')).toBeVisible();
+  await expect(page.locator('.lh-backface span')).toHaveText(['First line', 'Second line']);
   await expect(page.locator('.lh-doctor')).toHaveCount(0);
   await knew.click();
   // The card that was not known comes back.

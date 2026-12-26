@@ -234,6 +234,7 @@ function Cards({ lecture, say, openSlide }: { lecture: Lecture; say: Say; openSl
   const [turned, setTurned] = useState(false);
   const card = cards[queue[0]];
   if (!card) return <section className="lh-box lh-done"><h2>{say("You knew every card.")}</h2><button type="button" className="pp-button" onClick={() => setQueue(cards.map((_, index) => index))}>{say("Start over")}</button></section>;
+  const answer = card.back.split("\n");
   const next = (knew: boolean) => { setTurned(false); setQueue(([first, ...rest]) => knew ? rest : [...rest, first]); };
   return <div className="lh-cards">
     <p className="lh-muted" role="status">{say("Card {n} of {m}", { n: cards.length - queue.length + 1, m: cards.length })}</p>
@@ -241,7 +242,7 @@ function Cards({ lecture, say, openSlide }: { lecture: Lecture; say: Say; openSl
     {/* A new card starts face up at once, so its answer never shows while turning back. */}
     <button key={`${queue.length}-${queue[0]}`} type="button" className={`lh-card ${turned ? "turned" : ""}`} aria-pressed={turned} onClick={() => setTurned(value => !value)}>
       <span className="lh-face" aria-hidden={turned}><b data-academic-content dir="auto">{card.front}</b><small>{say("Tap to turn")}</small></span>
-      <span className="lh-face lh-backface" aria-hidden={!turned}><b data-academic-content dir="auto">{card.back}</b></span>
+      <span className={`lh-face lh-backface ${answer.length > 1 ? "list" : ""}`} aria-hidden={!turned}><b data-academic-content dir="auto">{answer.length > 1 ? answer.map((line, index) => <span key={index}>{line}</span>) : card.back}</b></span>
     </button>
     <div className="lh-rate"><button type="button" disabled={!turned} onClick={() => next(false)}>{say("Again")}</button><button type="button" disabled={!turned} className="knew" onClick={() => next(true)}>{say("I knew it")}</button></div>
     {turned && <div className="lh-sources">
