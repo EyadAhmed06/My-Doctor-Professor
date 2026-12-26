@@ -263,6 +263,10 @@ export function NeuronField() {
       const waited = now - drawnAt;
       if (scrollY !== drawnScroll) {
         if (waited >= pace.scrolling - 4) { drawnAt = now; show(); }
+      } else if (root.classList.contains("theme-switching")) {
+        // Rest while the theme changes, and carry on from the same moment after it.
+        drawnAt = now;
+        counted = total = 0;
       } else if (waited >= pace.resting - 4) {
         // A long pause, such as a hidden tab, must not make the branches jump.
         time += Math.min(120, waited) / 1000;

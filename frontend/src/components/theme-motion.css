@@ -1,4 +1,14 @@
-/* Theme switch motion: the new colour spreads from the toggle, with a living sun and moon. */
+/* Theme switch motion: a circular reveal from the toggle, plus a living sun and moon. */
+
+/* The reveal itself is driven from app-theme.tsx; keep the default cross-fade off. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) { z-index: 2; }
+/* The page underneath keeps taking taps while the sky passes. */
+::view-transition { pointer-events: none; }
 
 /* The moon or sun that travels from the toggle while the theme changes, with
    its own surroundings behind and in front. The layers are on the page only
@@ -10,35 +20,21 @@
   position: fixed;
   inset: 0;
   z-index: 2147483000;
-  overflow: hidden;
-  contain: strict;
   pointer-events: none;
 }
 .theme-sky i { position: absolute; display: block; }
 .theme-sky > i { will-change: transform, opacity; }
 .theme-sky > i > i { inset: 0; }
 
-/* A soft-edged circle, drawn small and scaled up to stay light on memory. */
-.theme-sky .theme-sky-cover {
-  --size: calc(var(--theme-r) * .56);
-  left: calc(var(--theme-x) - var(--size) / 2);
-  top: calc(var(--theme-y) - var(--size) / 2);
-  width: var(--size);
-  height: var(--size);
-  background: radial-gradient(circle closest-side, var(--cover) 96%, transparent);
-  animation: mdp-sky-cover .56s cubic-bezier(.45, .05, .35, 1) both;
-}
-.theme-sky-moon { --cover: #0b111b; }
-.theme-sky-sun { --cover: #f6f8fb; }
-.theme-sky.theme-sky-clear .theme-sky-cover {
-  animation: mdp-sky-cover .56s cubic-bezier(.45, .05, .35, 1) both, mdp-sky-clear .52s ease-in-out both;
-}
 .theme-sky .theme-sky-body {
   left: calc(50% - var(--sky) / 2);
   top: calc(46% - var(--sky) / 2);
   width: var(--sky);
   height: var(--sky);
+  view-transition-name: theme-sky-body;
 }
+.theme-sky .theme-sky-back { view-transition-name: theme-sky-back; }
+.theme-sky .theme-sky-front { view-transition-name: theme-sky-front; }
 
 /* Night: a field of stars and a shooting star. */
 .theme-sky-moon .theme-sky-body > i {
@@ -123,20 +119,24 @@
     url("./theme-orbs/cloud.webp") 14% 34% / 31% no-repeat;
 }
 
-/* Sideways and upward travel run on different curves, which bends the path. */
-.theme-sky-body {
-  animation:
-    mdp-sky-across 1.9s cubic-bezier(.22, .7, .2, 1) both,
-    mdp-sky-fade 1.9s ease-in-out both;
-}
-.theme-sky-body > i { will-change: transform; animation: mdp-sky-rise 1.9s cubic-bezier(.3, .3, .15, 1) both; }
-.theme-sky-moon .theme-sky-back { animation: mdp-sky-stars 1.9s cubic-bezier(.2, .6, .3, 1) both, mdp-sky-fade 1.9s ease-in-out both; }
-.theme-sky-moon .theme-sky-front { animation: mdp-sky-shoot .8s 1.08s cubic-bezier(.35, .1, .5, 1) both; }
-.theme-sky-sun .theme-sky-back { animation: mdp-sky-rays 1.9s cubic-bezier(.2, .6, .3, 1) both, mdp-sky-fade 1.9s ease-in-out both; }
-.theme-sky-sun .theme-sky-front { animation: mdp-sky-drift 1.9s cubic-bezier(.2, .5, .5, 1) both, mdp-sky-fade 1.9s ease-in-out both; }
+::view-transition-group(theme-sky-back) { z-index: 3; animation: none; }
+::view-transition-group(theme-sky-body) { z-index: 4; animation: mdp-sky-across 1.9s cubic-bezier(.22, .7, .2, 1) both; }
+::view-transition-group(theme-sky-front) { z-index: 5; animation: none; }
 
-@keyframes mdp-sky-cover { from { transform: scale(0); } to { transform: scale(3.75); } }
-@keyframes mdp-sky-clear { from { opacity: 1; } to { opacity: 0; } }
+/* Sideways and upward travel run on different curves, which bends the path. The
+   same movement runs on the page itself where view transitions are missing. */
+.theme-sky-live .theme-sky-body { animation: mdp-sky-across 1.9s cubic-bezier(.22, .7, .2, 1) both; }
+.theme-sky-live .theme-sky-body > i,
+::view-transition-new(theme-sky-body) { animation: mdp-sky-rise 1.9s cubic-bezier(.3, .3, .15, 1) both, mdp-sky-fade 1.9s ease-in-out both; }
+.theme-sky-live.theme-sky-moon .theme-sky-back,
+html[data-theme=dark]::view-transition-new(theme-sky-back) { animation: mdp-sky-stars 1.9s cubic-bezier(.2, .6, .3, 1) both, mdp-sky-fade 1.9s ease-in-out both; }
+.theme-sky-live.theme-sky-moon .theme-sky-front,
+html[data-theme=dark]::view-transition-new(theme-sky-front) { animation: mdp-sky-shoot .8s 1.08s cubic-bezier(.35, .1, .5, 1) both; }
+.theme-sky-live.theme-sky-sun .theme-sky-back,
+html[data-theme=light]::view-transition-new(theme-sky-back) { animation: mdp-sky-rays 1.9s cubic-bezier(.2, .6, .3, 1) both, mdp-sky-fade 1.9s ease-in-out both; }
+.theme-sky-live.theme-sky-sun .theme-sky-front,
+html[data-theme=light]::view-transition-new(theme-sky-front) { animation: mdp-sky-drift 1.9s cubic-bezier(.2, .5, .5, 1) both, mdp-sky-fade 1.9s ease-in-out both; }
+
 @keyframes mdp-sky-across { from { transform: translateX(calc(var(--theme-x) - 50vw)); } to { transform: translateX(0); } }
 @keyframes mdp-sky-rise {
   from { transform: translateY(calc(var(--theme-y) - 46vh)) scale(.1) rotate(-24deg); }
@@ -158,7 +158,7 @@
 }
 @keyframes mdp-sky-drift { from { transform: translateX(-16%); } to { transform: translateX(9%); } }
 
-/* Colour transitions would drag behind the new colour, so pause them while it clears. */
+/* Colour transitions would fight the reveal, so pause them while it runs. */
 html.theme-switching *,
 html.theme-switching *::before,
 html.theme-switching *::after {

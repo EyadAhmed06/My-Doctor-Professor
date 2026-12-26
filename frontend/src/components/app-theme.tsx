@@ -15,11 +15,12 @@ type ThemeContextValue = {
   toggleTheme: (origin?: { x: number; y: number }) => void;
 };
 
+type ViewTransitionDocument = Document & {
+  startViewTransition?: (update: () => void) => { ready: Promise<void>; finished: Promise<void> };
+};
 // How long the moon or sun is on screen; matches theme-motion.css.
 const SKY_MS = 1900;
-// The new theme's colour spreads over the page, the colours change underneath, then it clears.
-const SPREAD_MS = 560;
-const CLEAR_MS = 520;
+const REVEAL_MS = 1000;
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 // Initial render must be identical on the server and during client hydration.
@@ -69,8 +70,6 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem("mdp-theme", preference);
   }, [preference, ready, theme]);
 
-  // The choice waiting for the colour to finish spreading; a newer choice replaces it.
-  const pending = useRef<ThemePreference | null>(null);
   const switching = useRef(false);
 
   // Fetch the pictures early so the first switch already has them.
@@ -78,49 +77,58 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
     for (const picture of [moonPicture, sunPicture, cloudPicture]) new Image().src = picture.src;
   }, []);
 
-  // Everything that moves here is a layer of its own that changes only transform
-  // and opacity, so the browser keeps it going even while the page is busy
-  // working out its new colours. Reduced motion switches instantly.
+  // The new theme opens as a circle from the toggle while the page stays visible.
+  // Nothing starts moving until the page has worked out its new colours, and from
+  // then on the page rests, so every frame of the movement arrives on time.
+  // Reduced motion switches instantly.
   const switchTo = (value: ThemePreference, next: Theme, origin?: { x: number; y: number }) => {
-    if (pending.current) { pending.current = value; return; }
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.reducedMotion === "true";
-    if (still || switching.current || next === theme) { setPreference(value); return; }
-    pending.current = value;
-    switching.current = true;
+    const doc = document as ViewTransitionDocument;
     const root = document.documentElement;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches || root.dataset.reducedMotion === "true";
+    if (still || switching.current || next === theme) { setPreference(value); return; }
+    switching.current = true;
     const x = origin?.x ?? innerWidth - 40, y = origin?.y ?? 40;
     const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    root.style.setProperty("--theme-x", `${x}px`);
+    root.style.setProperty("--theme-y", `${y}px`);
+    root.classList.add("theme-switching");
     // The dark theme arrives with a moon, stars and a shooting star; the light one
     // with a sun, turning rays and passing clouds.
     const sky = document.createElement("div");
     sky.className = `theme-sky theme-sky-${next === "dark" ? "moon" : "sun"}`;
     sky.setAttribute("aria-hidden", "true");
-    sky.style.setProperty("--theme-x", `${x}px`);
-    sky.style.setProperty("--theme-y", `${y}px`);
-    sky.style.setProperty("--theme-r", `${radius}px`);
-    for (const part of ["cover", "back", "body", "front"]) {
+    for (const part of ["back", "body", "front"]) {
       const layer = document.createElement("i");
       layer.className = `theme-sky-${part}`;
-      if (part !== "cover") layer.append(document.createElement("i"));
+      layer.append(document.createElement("i"));
       sky.append(layer);
     }
-    document.querySelectorAll(".theme-sky").forEach((previous) => previous.remove());
-    document.body.append(sky);
-    setTimeout(() => sky.remove(), SKY_MS);
-
-    setTimeout(() => {
-      const chosen = pending.current ?? value;
-      pending.current = null;
-      root.classList.add("theme-switching");
-      flushSync(() => setPreference(chosen));
-      root.dataset.theme = resolveTheme(chosen);
-      root.dataset.themePreference = chosen;
-      // Clear the colour only once the page behind it has been drawn again.
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        sky.classList.add("theme-sky-clear");
-        setTimeout(() => { root.classList.remove("theme-switching"); switching.current = false; }, CLEAR_MS);
-      }));
-    }, SPREAD_MS);
+    const finish = () => {
+      sky.remove();
+      root.classList.remove("theme-switching");
+      switching.current = false;
+    };
+    if (!doc.startViewTransition) {
+      // Older browsers change colours at once, with the sky passing over the page.
+      sky.classList.add("theme-sky-live");
+      document.body.append(sky);
+      setPreference(value);
+      setTimeout(finish, SKY_MS);
+      return;
+    }
+    const transition = doc.startViewTransition(() => {
+      document.body.append(sky);
+      flushSync(() => setPreference(value));
+      root.dataset.theme = next;
+      root.dataset.themePreference = value;
+    });
+    transition.ready.then(() => {
+      root.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+        { duration: REVEAL_MS, easing: "cubic-bezier(.45,.05,.2,1)", fill: "both", pseudoElement: "::view-transition-new(root)" },
+      );
+    }).catch(() => undefined);
+    transition.finished.finally(finish);
   };
 
   const setTheme = (value: ThemePreference) => {
