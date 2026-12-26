@@ -1,43 +1,53 @@
-/* Theme switch motion: a circular reveal from the toggle, plus a living sun and moon. */
-
-/* The reveal itself is driven from app-theme.tsx; keep the default cross-fade off. */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-::view-transition-new(root) { z-index: 2; }
+/* Theme switch motion: the new colour spreads from the toggle, with a living sun and moon. */
 
 /* The moon or sun that travels from the toggle while the theme changes, with
    its own surroundings behind and in front. The layers are on the page only
-   during the switch, never take clicks, and move by transform and opacity only,
-   each on one long curve, so the movement never stops and restarts. */
+   during the switch and never take clicks. The outer parts move by transform and
+   opacity only; the picture, mask or shape sits on the inner part, so it is drawn
+   once and then only moved. */
 .theme-sky {
   --sky: min(76vmin, 520px);
   position: fixed;
   inset: 0;
   z-index: 2147483000;
+  overflow: hidden;
+  contain: strict;
   pointer-events: none;
 }
-.theme-sky > i { position: absolute; display: block; }
+.theme-sky i { position: absolute; display: block; }
+.theme-sky > i { will-change: transform, opacity; }
+.theme-sky > i > i { inset: 0; }
+
+/* A soft-edged circle, drawn small and scaled up to stay light on memory. */
+.theme-sky .theme-sky-cover {
+  --size: calc(var(--theme-r) * .56);
+  left: calc(var(--theme-x) - var(--size) / 2);
+  top: calc(var(--theme-y) - var(--size) / 2);
+  width: var(--size);
+  height: var(--size);
+  background: radial-gradient(circle closest-side, var(--cover) 96%, transparent);
+  animation: mdp-sky-cover .56s cubic-bezier(.45, .05, .35, 1) both;
+}
+.theme-sky-moon { --cover: #0b111b; }
+.theme-sky-sun { --cover: #f6f8fb; }
+.theme-sky.theme-sky-clear .theme-sky-cover {
+  animation: mdp-sky-cover .56s cubic-bezier(.45, .05, .35, 1) both, mdp-sky-clear .52s ease-in-out both;
+}
 .theme-sky .theme-sky-body {
   left: calc(50% - var(--sky) / 2);
   top: calc(46% - var(--sky) / 2);
   width: var(--sky);
   height: var(--sky);
-  view-transition-name: theme-sky-body;
 }
-.theme-sky .theme-sky-back { view-transition-name: theme-sky-back; }
-.theme-sky .theme-sky-front { view-transition-name: theme-sky-front; }
 
 /* Night: a field of stars and a shooting star. */
-.theme-sky-moon .theme-sky-body {
+.theme-sky-moon .theme-sky-body > i {
   background:
     url("./theme-orbs/moon.webp") center / 42% no-repeat,
     radial-gradient(circle, rgb(150 130 255 / .5) 26%, transparent 62%);
 }
-.theme-sky-moon .theme-sky-back {
-  inset: -4%;
+.theme-sky-moon .theme-sky-back { inset: -4%; }
+.theme-sky-moon .theme-sky-back > i {
   background:
     radial-gradient(circle at 70.3% 70.1%, #fff 0 1px, transparent 2px),
     radial-gradient(circle at 68.5% 44.3%, #cfc4ff 0 2px, transparent 3px),
@@ -75,13 +85,16 @@
   top: 12%;
   width: min(46vmin, 300px);
   height: 5px;
+}
+.theme-sky-moon .theme-sky-front > i {
+  transform: rotate(-32deg);
   border-radius: 9px;
   background: linear-gradient(90deg, #fff, #cfc4ff 12%, rgb(150 130 255 / .45) 45%, transparent);
   clip-path: polygon(0 50%, 3% 0, 100% 50%, 3% 100%);
 }
 
 /* Day: slowly turning rays and warm clouds drifting past. */
-.theme-sky-sun .theme-sky-body {
+.theme-sky-sun .theme-sky-body > i {
   background:
     url("./theme-orbs/sun.webp") center / 50% no-repeat,
     radial-gradient(circle, rgb(255 190 70 / .6) 24%, transparent 60%);
@@ -92,6 +105,8 @@
   top: calc(46% - var(--rays) / 2);
   width: var(--rays);
   height: var(--rays);
+}
+.theme-sky-sun .theme-sky-back > i {
   background: repeating-conic-gradient(rgb(255 178 50 / .5) 0 3deg, transparent 10deg 20deg, rgb(255 178 50 / .5) 27deg 30deg);
   -webkit-mask: radial-gradient(circle, #000 18%, transparent 68%);
   mask: radial-gradient(circle, #000 18%, transparent 68%);
@@ -101,61 +116,41 @@
   top: calc(46% - var(--sky) * .3);
   width: calc(var(--sky) * 1.44);
   height: calc(var(--sky) * .72);
+}
+.theme-sky-sun .theme-sky-front > i {
   background:
     url("./theme-orbs/cloud.webp") 78% 86% / 46% no-repeat,
     url("./theme-orbs/cloud.webp") 14% 34% / 31% no-repeat;
 }
 
-::view-transition-group(theme-sky-back) { z-index: 3; animation: none; }
-::view-transition-group(theme-sky-body) { z-index: 4; animation: mdp-sky-across 1.9s cubic-bezier(.22, .7, .2, 1) both; }
-::view-transition-group(theme-sky-front) { z-index: 5; animation: none; }
-
-/* Without view transitions the same movement runs on the page itself. */
-.theme-sky-live .theme-sky-body {
+/* Sideways and upward travel run on different curves, which bends the path. */
+.theme-sky-body {
   animation:
     mdp-sky-across 1.9s cubic-bezier(.22, .7, .2, 1) both,
-    mdp-sky-rise 1.9s cubic-bezier(.3, .3, .15, 1) both,
     mdp-sky-fade 1.9s ease-in-out both;
 }
+.theme-sky-body > i { will-change: transform; animation: mdp-sky-rise 1.9s cubic-bezier(.3, .3, .15, 1) both; }
+.theme-sky-moon .theme-sky-back { animation: mdp-sky-stars 1.9s cubic-bezier(.2, .6, .3, 1) both, mdp-sky-fade 1.9s ease-in-out both; }
+.theme-sky-moon .theme-sky-front { animation: mdp-sky-shoot .8s 1.08s cubic-bezier(.35, .1, .5, 1) both; }
+.theme-sky-sun .theme-sky-back { animation: mdp-sky-rays 1.9s cubic-bezier(.2, .6, .3, 1) both, mdp-sky-fade 1.9s ease-in-out both; }
+.theme-sky-sun .theme-sky-front { animation: mdp-sky-drift 1.9s cubic-bezier(.2, .5, .5, 1) both, mdp-sky-fade 1.9s ease-in-out both; }
 
-/* Sideways and upward travel run on different curves, which bends the path. */
-::view-transition-new(theme-sky-body) {
-  animation:
-    mdp-sky-rise 1.9s cubic-bezier(.3, .3, .15, 1) both,
-    mdp-sky-fade 1.9s ease-in-out both;
-}
-.theme-sky-live.theme-sky-moon .theme-sky-back,
-html[data-theme=dark]::view-transition-new(theme-sky-back) {
-  animation: mdp-sky-stars 1.9s cubic-bezier(.2, .6, .3, 1) both, mdp-sky-fade 1.9s ease-in-out both;
-}
-.theme-sky-live.theme-sky-moon .theme-sky-front,
-html[data-theme=dark]::view-transition-new(theme-sky-front) {
-  transform: rotate(-32deg);
-  animation: mdp-sky-shoot .8s 1.08s cubic-bezier(.35, .1, .5, 1) both;
-}
-.theme-sky-live.theme-sky-sun .theme-sky-back,
-html[data-theme=light]::view-transition-new(theme-sky-back) {
-  animation: mdp-sky-rays 1.9s cubic-bezier(.2, .6, .3, 1) both, mdp-sky-fade 1.9s ease-in-out both;
-}
-.theme-sky-live.theme-sky-sun .theme-sky-front,
-html[data-theme=light]::view-transition-new(theme-sky-front) {
-  animation: mdp-sky-drift 1.9s cubic-bezier(.2, .5, .5, 1) both, mdp-sky-fade 1.9s ease-in-out both;
-}
-
-@keyframes mdp-sky-across { from { translate: calc(var(--theme-x) - 50vw) 0; } }
+@keyframes mdp-sky-cover { from { transform: scale(0); } to { transform: scale(3.75); } }
+@keyframes mdp-sky-clear { from { opacity: 1; } to { opacity: 0; } }
+@keyframes mdp-sky-across { from { transform: translateX(calc(var(--theme-x) - 50vw)); } to { transform: translateX(0); } }
 @keyframes mdp-sky-rise {
   from { transform: translateY(calc(var(--theme-y) - 46vh)) scale(.1) rotate(-24deg); }
-  to { transform: none; }
+  to { transform: translateY(0) scale(1) rotate(0deg); }
 }
 @keyframes mdp-sky-fade {
   0%, 100% { opacity: 0; }
   22%, 66% { opacity: 1; }
 }
-@keyframes mdp-sky-stars { from { transform: translateY(3%) scale(1.06); } }
+@keyframes mdp-sky-stars { from { transform: translateY(3%) scale(1.06); } to { transform: translateY(0) scale(1); } }
 @keyframes mdp-sky-shoot {
-  0% { opacity: 0; translate: 26vmin -16.2vmin; }
+  0% { opacity: 0; transform: translate(26vmin, -16.2vmin); }
   25%, 60% { opacity: 1; }
-  100% { opacity: 0; translate: -52vmin 32.5vmin; }
+  100% { opacity: 0; transform: translate(-52vmin, 32.5vmin); }
 }
 @keyframes mdp-sky-rays {
   from { transform: rotate(-20deg) scale(.5); }
@@ -163,7 +158,7 @@ html[data-theme=light]::view-transition-new(theme-sky-front) {
 }
 @keyframes mdp-sky-drift { from { transform: translateX(-16%); } to { transform: translateX(9%); } }
 
-/* Colour transitions would fight the reveal, so pause them while it runs. */
+/* Colour transitions would drag behind the new colour, so pause them while it clears. */
 html.theme-switching *,
 html.theme-switching *::before,
 html.theme-switching *::after {
@@ -252,8 +247,17 @@ button.global-theme-toggle.icon-only:has(> .theme-orb) {
   pointer-events: none;
 }
 
-/* The movement itself is stepped by useRestingMotion in app-theme.tsx. */
-.global-theme-toggle .theme-orb > * { animation: none; transition: none; }
+/* Each part is a layer of its own, so the graphics chip turns it without redrawing. */
+.global-theme-toggle .theme-orb > * { will-change: transform; transition: none; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduced-motion=true]) .global-theme-toggle .theme-sun-body { animation: mdp-orb-turn 26s linear infinite; }
+  html:not([data-reduced-motion=true]) .global-theme-toggle .theme-moon-body { animation: mdp-orb-sway 3.5s ease-in-out infinite alternate; }
+  html:not([data-reduced-motion=true]) .global-theme-toggle .theme-halo { animation: mdp-orb-glow 2.25s ease-in-out infinite alternate; }
+}
+
+@keyframes mdp-orb-turn { to { transform: rotate(360deg); } }
+@keyframes mdp-orb-sway { from { transform: rotate(-8.5deg); } to { transform: rotate(8.5deg); } }
+@keyframes mdp-orb-glow { from { opacity: .1; transform: scale(.88); } to { opacity: .34; transform: scale(1.08); } }
 
 @keyframes mdp-theme-icon {
   0% { opacity: 0; transform: rotate(-120deg) scale(.3); }
