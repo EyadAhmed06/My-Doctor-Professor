@@ -670,8 +670,16 @@ export function ConnectedAssessmentSession({ attemptId, testId, source = "assess
         }
         if (serverAnnotationsReady && snapshot !== annotationCommitted.current) {
           try {
-            const result = await request<{revision:number}>(`/tests/attempts/${attemptId}/annotations`, {
+            const save = () => request<{revision:number}>(`/tests/attempts/${attemptId}/annotations`, {
               method: "PUT", body: { payload: JSON.parse(snapshot), revision: annotationRevision.current },
+            });
+            const result = await save().catch(async (cause) => {
+              if (!(cause instanceof ApiError) || cause.status !== 409) throw cause;
+              // Saved from another tab in between. The tab that ends the exam wins,
+              // as it would after a reload.
+              const latest = await request<{revision:number}>(`/tests/attempts/${attemptId}/annotations`);
+              annotationRevision.current = latest.revision;
+              return save();
             });
             annotationRevision.current = result.revision;
             annotationCommitted.current = snapshot;

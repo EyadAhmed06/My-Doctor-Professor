@@ -107,7 +107,7 @@ export class EssayImportSessionsService {
     }
     const payload = JSON.stringify(review);
     if (payload.length > 2 * 1024 * 1024) throw new BadRequestException('Review data is too large');
-    const updated = await this.db.query<Array<{ revision: number; updated_at: Date }>>(`
+    const [updated] = await this.db.query<[Array<{ revision: number; updated_at: Date }>, number]>(`
       UPDATE essay_import_sessions
       SET review = $4::jsonb, revision = revision + 1, updated_at = now()
       WHERE id = $1 AND owner_id = $2 AND revision = $3 AND expires_at > now()
