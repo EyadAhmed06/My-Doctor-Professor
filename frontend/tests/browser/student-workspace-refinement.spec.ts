@@ -145,3 +145,11 @@ test('long bundle names leave the label and refresh control clear',async({page})
    })).toBe(true);
  }
 });
+
+test('opening bundles settles its address once without loading the page again',async({page})=>{
+ await install(page,'light');let documents=0,moves=0;
+ page.on('request',request=>{if(request.isNavigationRequest())documents++;else if(request.url().includes('tab=overview'))moves++;});
+ await page.goto('/bundles');await expect(page).toHaveURL(/tab=overview/);
+ await expect(page.locator('.bundle-switcher select')).toBeVisible();await page.waitForLoadState('networkidle');
+ expect(documents).toBe(1);expect(moves).toBe(1);
+});
