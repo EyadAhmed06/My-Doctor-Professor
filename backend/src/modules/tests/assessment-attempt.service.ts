@@ -50,7 +50,8 @@ export class AssessmentAttemptService {
         "INSERT INTO assessment_annotations (attempt_id) VALUES ($1) ON CONFLICT (attempt_id) DO NOTHING",
         [attemptId],
       );
-      const updated: Array<{ revision: number }> = await manager.query(
+      // For UPDATE, the driver returns the rows together with their count.
+      const [updated]: [Array<{ revision: number }>, number] = await manager.query(
         'UPDATE assessment_annotations SET payload=$2::jsonb, revision=revision+1, updated_at=now() WHERE attempt_id=$1 AND revision=$3 RETURNING revision',
         [attemptId, content, revision],
       );

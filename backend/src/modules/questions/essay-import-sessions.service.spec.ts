@@ -30,12 +30,12 @@ describe('EssayImportSessionsService access and pagination', () => {
   });
 
   it('rejects conflicting review edits rather than overwriting another revision', async () => {
-    query.mockResolvedValueOnce([]).mockResolvedValueOnce([{id:session}]);
+    query.mockResolvedValueOnce([[],0]).mockResolvedValueOnce([{id:session}]);
     await expect(service.saveReview(owner,session,3,{candidates:[]})).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('increments the optimistic revision when saving authorized review changes', async () => {
-    query.mockResolvedValue([{revision:4,updated_at:new Date()}]);
+    query.mockResolvedValue([[{revision:4,updated_at:new Date()}],1]);
     const value = await service.saveReview(owner,session,3,{published:['question-1']});
     expect(value.revision).toBe(4);
     expect(query).toHaveBeenCalledWith(expect.stringContaining('revision = $3'),[session,owner,3,JSON.stringify({published:['question-1']})]);

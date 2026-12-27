@@ -544,10 +544,10 @@ export class UsersService {
   }
 
   async rejectDeviceAccessRequest(userId:string,requestId:string,actorUserId:string) {
-    const rows=await this.dataSource.query(
+    const [rows]=await this.dataSource.query(
       `UPDATE device_access_requests SET status='REJECTED',reviewed_at=CURRENT_TIMESTAMP,reviewed_by=$3 WHERE id=$1 AND user_id=$2 AND status='PENDING' RETURNING id`,
       [requestId,userId,actorUserId],
-    ) as Array<{id:string}>;
+    ) as [Array<{id:string}>,number];
     if(!rows.length) throw new ConflictException('Device access request is missing or has already been reviewed');
     await this.dataSource.query(
       `INSERT INTO audit_logs (user_id,action,entity_name,entity_id,description,new_values)
