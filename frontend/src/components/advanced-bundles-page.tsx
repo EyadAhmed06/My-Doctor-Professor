@@ -3,7 +3,7 @@ import { useTeachingScope, scopedTeachingHref, emptyTeachingScope } from "./teac
 
 import Link from "next/link";
 import { PiBooksLight, PiCardsLight, PiClipboardTextLight, PiFolderOpenLight, PiListChecksLight } from "react-icons/pi";
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   FiArrowRight,
@@ -182,6 +182,9 @@ export function AdvancedBundlesPage() {
     return matchesStage(bundle);
   }, [studentSemester, requestedSemester, matchesStage]);
 
+  const pendingReplace = useRef<string | null>(null);
+  // Once the address has changed, the same request is allowed again.
+  useEffect(() => { pendingReplace.current = null; }, [pathname, searchParams]);
   const setUrl = useCallback((bundleRef: string | null, nextTab: Tab, week: string | null = null, replace = false) => {
     const params = new URLSearchParams(searchParams.toString());
     const targetBundle = bundleRef
@@ -195,6 +198,10 @@ export function AdvancedBundlesPage() {
     if (week) params.set("week", week);
     else params.delete("week");
     const href = `${pathname}?${params.toString()}`;
+    // The address changes a moment after it is requested. Asking again for the same
+    // one meanwhile makes the router give up and load the whole page a second time.
+    if (replace && pendingReplace.current === href) return;
+    pendingReplace.current = replace ? href : null;
     startNavigation();
     if (replace) router.replace(href, { scroll: false });
     else router.push(href, { scroll: false });
