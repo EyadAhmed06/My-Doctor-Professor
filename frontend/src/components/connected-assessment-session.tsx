@@ -1,6 +1,7 @@
 "use client";
 
 import { ApiError } from "@/lib/api";
+import { compactDrawings, roundPoint, simplifyPoints, strokeTouches } from "@/lib/pen-strokes";
 import { useAuth } from "./auth-provider";
 import { Panel, ProductShell, Progress } from "./product-shell";
 import { ResultSummary } from "./result-summary";
@@ -277,6 +278,7 @@ export function ConnectedAssessmentSession({ attemptId, testId, source = "assess
         };
         dirty = Object.keys(snapshot.highlights).length > 0 || Object.keys(snapshot.struck).length > 0 || Object.keys(snapshot.drawings).length > 0;
       }
+      snapshot.drawings = compactDrawings(snapshot.drawings);
     } catch { /* Missing or corrupt recovery data is treated as empty. */ }
     annotationLocalDirty.current = dirty;
     annotationRendered.current = JSON.stringify(snapshot);
@@ -527,7 +529,7 @@ export function ConnectedAssessmentSession({ attemptId, testId, source = "assess
   function drawingPoint(event: ReactPointerEvent<HTMLDivElement>): DrawingPoint | null {
     const box = drawingSurfaceRef.current?.getBoundingClientRect();
     if (!box || !box.width || !box.height) return null;
-    return { x: ((event.clientX - box.left) / box.width) * 1000, y: ((event.clientY - box.top) / box.height) * 1000 };
+    return roundPoint({ x: ((event.clientX - box.left) / box.width) * 1000, y: ((event.clientY - box.top) / box.height) * 1000 });
   }
   function startDrawing(event: ReactPointerEvent<HTMLDivElement>) {
     if (!current || expired) return;
@@ -544,11 +546,21 @@ export function ConnectedAssessmentSession({ attemptId, testId, source = "assess
     const point = drawingPoint(event); if (!point) return;
     setDrawings((value) => { const strokes = [...(value[current.question.id] || [])]; const stroke = strokes[activeStroke.current!]; if (!stroke) return value; strokes[activeStroke.current!] = { ...stroke, points: [...stroke.points, point] }; return { ...value, [current.question.id]: strokes }; });
   }
-  function stopDrawing() { activeStroke.current = null; }
+  function stopDrawing() {
+    const finished = activeStroke.current;
+    activeStroke.current = null;
+    if (!current || finished === null) return;
+    const questionId = current.question.id;
+    setDrawings((value) => {
+      const strokes = value[questionId];
+      if (!strokes?.[finished]) return value;
+      return { ...value, [questionId]: strokes.map((stroke, index) => index === finished ? { ...stroke, points: simplifyPoints(stroke.points) } : stroke) };
+    });
+  }
   function eraseDrawingAt(event: ReactPointerEvent<HTMLDivElement>) {
     if (!current) return; const point = drawingPoint(event); if (!point) return;
     const radius = 34;
-    setDrawings((value) => ({ ...value, [current.question.id]: (value[current.question.id] || []).filter((stroke) => !stroke.points.some((candidate) => Math.hypot(candidate.x - point.x, candidate.y - point.y) <= radius)) }));
+    setDrawings((value) => ({ ...value, [current.question.id]: (value[current.question.id] || []).filter((stroke) => !strokeTouches(stroke.points, point, radius)) }));
   }
   function clearQuestionDrawings(questionId: string) { setDrawings((value) => { const next = { ...value }; delete next[questionId]; return next; }); }
 
@@ -645,21 +657,33 @@ export function ConnectedAssessmentSession({ attemptId, testId, source = "assess
       // An exam must not close while the last edits are still only in the browser.
       // Auto-expiry still proceeds, but its local recovery drafts are retained.
       if (!auto) {
+        // Give a save that is already on its way time to finish.
+        for (let waited = 0; waited < 10_000 && (annotationInFlight.current || noteAutoSaveInFlight.current); waited += 100) {
+          await new Promise((resolve) => window.setTimeout(resolve, 100));
+        }
         if (annotationInFlight.current || noteAutoSaveInFlight.current) {
           throw new Error("Notes or highlights are still saving. Try submitting again after saving finishes.");
         }
-        const snapshot = JSON.stringify({ highlights, struck, drawings });
+        const snapshot = annotationRendered.current;
         if (annotationHydrationPending.current !== null) {
           throw new Error("Your highlights are still being restored. Please try again.");
         }
         if (serverAnnotationsReady && snapshot !== annotationCommitted.current) {
-          const result = await request<{revision:number}>(`/tests/attempts/${attemptId}/annotations`, {
-            method: "PUT", body: { payload: JSON.parse(snapshot), revision: annotationRevision.current },
-          });
-          annotationRevision.current = result.revision;
-          annotationCommitted.current = snapshot;
-          annotationLatest.current = snapshot;
-          setAnnotationSaveStatus("saved");
+          try {
+            const result = await request<{revision:number}>(`/tests/attempts/${attemptId}/annotations`, {
+              method: "PUT", body: { payload: JSON.parse(snapshot), revision: annotationRevision.current },
+            });
+            annotationRevision.current = result.revision;
+            annotationCommitted.current = snapshot;
+            annotationLatest.current = snapshot;
+            setAnnotationSaveStatus("saved");
+          } catch (cause) {
+            // Retrying cannot help when the server refuses the marks themselves,
+            // and they must never keep a finished exam from being submitted.
+            if (!(cause instanceof ApiError) || ![400, 413, 429].includes(cause.status)) throw cause;
+            setAnnotationSaveStatus("error");
+            if (!window.confirm("Your latest pen marks and highlights could not be saved. Your answers are saved. Submit without those marks?")) return;
+          }
         } else if (!serverAnnotationsReady) {
           throw new Error("Your annotations could not be loaded. Please retry when the connection is restored.");
         }
@@ -682,7 +706,7 @@ export function ConnectedAssessmentSession({ attemptId, testId, source = "assess
       }
       setError(cause instanceof Error ? cause.message : "Unable to submit the assessment.");
     } finally { setSubmitting(false); }
-  }, [answers, attemptId, celebrate, items, notify, pendingAnswers, request, totalAnswered, tutor, highlights, struck, drawings, serverAnnotationsReady, noteDraftKey]);
+  }, [answers, attemptId, celebrate, items, notify, pendingAnswers, request, totalAnswered, tutor, serverAnnotationsReady, noteDraftKey]);
 
   function endBlock() {
     if (tutor || blockIndex === blockCount - 1) { void finalize(Boolean(expired)); return; }

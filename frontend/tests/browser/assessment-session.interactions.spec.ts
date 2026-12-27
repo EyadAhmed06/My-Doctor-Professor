@@ -72,6 +72,7 @@ async function installAssessmentMock(page: Page, mode: 'TUTOR' | 'TIMED', deadli
   const flags = new Set<string>();
   let annotationRevision = 0;
   let dropAnnotationReply = false;
+  let annotationLimit = Infinity;
   let annotations: Record<string, unknown> = {};
 
 
@@ -126,6 +127,7 @@ async function installAssessmentMock(page: Page, mode: 'TUTOR' | 'TIMED', deadli
       if (request.method() === 'GET') return respond({ payload: annotations, revision: annotationRevision });
       if (request.method() === 'PUT') {
         const body = request.postDataJSON() as { payload: Record<string, unknown>; revision: number };
+        if ((request.postData() || '').length > annotationLimit) return respond({ message: 'request entity too large' }, 413);
         if (body.revision !== annotationRevision) return respond({ message: 'Revision conflict' }, 409);
         annotations = body.payload;
         annotationRevision += 1;
@@ -186,6 +188,7 @@ async function installAssessmentMock(page: Page, mode: 'TUTOR' | 'TIMED', deadli
   return {
     getAnnotationRevision: () => annotationRevision,
     dropNextAnnotationReply: () => { dropAnnotationReply = true; },
+    limitAnnotations: (bytes: number) => { annotationLimit = bytes; },
     getSavedNote: () => savedNote,
     isFlagged: () => flags.has(q1),
     getSubmissionCount: () => submissionCount,
@@ -515,4 +518,43 @@ test('annotations are reported saved when a refresh cut off the reply to the sav
   await page.reload();
   await expect(page.locator('.exam-question-stem-text mark')).toHaveCount(1);
   await expect(page.getByText('Annotations saved')).toBeVisible();
+});
+
+// A tablet pen records hundreds of points a second, each with 13 decimals.
+async function storeLongPenSession(page: Page) {
+  const wavy = (offset: number) => ({ color: 'red', points: Array.from({ length: 700 }, (_, i) => ({ x: 100.1234567890123 + i / 1.0101010101, y: offset + 0.1234567890123 + Math.sin(i / 40) * 12 })) });
+  const drawings = { [q1]: Array.from({ length: 8 }, (_, i) => wavy(80 + i * 90)), [q2]: [wavy(300)] };
+  const size = JSON.stringify(drawings).length;
+  await page.addInitScript(([key, payload]) => {
+    if (!localStorage.getItem(key)) localStorage.setItem(key, payload);
+  }, [`mdp:assessment-annotations:${student.id}:${attemptId}`, JSON.stringify({ dirty: true, payload: { highlights: {}, struck: {}, drawings } })]);
+  return size;
+}
+
+test('a long pen session that was too large to save is saved and the exam can end', async ({ page }) => {
+  const state = await installAssessmentMock(page, 'TIMED');
+  state.limitAnnotations(100 * 1024);
+  expect(await storeLongPenSession(page)).toBeGreaterThan(250 * 1024);
+  await page.goto(`/mock-exam/session?attempt=${attemptId}&test=${testId}&source=rounds`);
+  await expect(page.locator('.exam-pen-layer polyline')).toHaveCount(8);
+  await expect(page.getByText('Annotations saved')).toBeVisible();
+  const points = await page.locator('.exam-pen-layer polyline').first().getAttribute('points');
+  expect(points!.split(' ').length).toBeGreaterThan(10);
+  expect(points!.split(' ').length).toBeLessThan(120);
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Submit exam', exact: true }).click();
+  await expect.poll(state.getSubmissionCount).toBe(1);
+});
+
+test('pen marks the server refuses never keep an exam from being submitted', async ({ page }) => {
+  const state = await installAssessmentMock(page, 'TIMED');
+  state.limitAnnotations(10);
+  await storeLongPenSession(page);
+  const asked: string[] = [];
+  page.on('dialog', async dialog => { asked.push(dialog.message()); await dialog.accept(); });
+  await page.goto(`/mock-exam/session?attempt=${attemptId}&test=${testId}&source=rounds`);
+  await expect(page.getByText(/Annotations not synced/)).toBeVisible();
+  await page.getByRole('button', { name: 'Submit exam', exact: true }).click();
+  await expect.poll(state.getSubmissionCount).toBe(1);
+  expect(asked.at(-1)).toContain('Submit without those marks?');
 });

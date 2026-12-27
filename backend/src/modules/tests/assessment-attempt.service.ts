@@ -40,7 +40,7 @@ export class AssessmentAttemptService {
     if (!Number.isInteger(revision) || revision < 0) throw new BadRequestException('Invalid annotation revision');
     if (!payload || Array.isArray(payload) || typeof payload !== 'object') throw new BadRequestException('Invalid annotation content');
     const content = JSON.stringify(payload);
-    if (Buffer.byteLength(content, 'utf8') > 256 * 1024) throw new BadRequestException('Annotation data exceeds the 256 KB limit');
+    if (Buffer.byteLength(content, 'utf8') > 1024 * 1024) throw new BadRequestException('Annotation data exceeds the 1 MB limit');
     return this.dataSource.transaction(async manager => {
       const attempt = await manager.findOne(TestAttempt, { where: { id: attemptId }, lock: { mode: 'pessimistic_write' } });
       if (!attempt) throw new NotFoundException('Test attempt not found');

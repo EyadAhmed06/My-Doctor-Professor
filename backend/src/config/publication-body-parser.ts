@@ -3,6 +3,11 @@ import { json } from 'express';
 
 export function configurePublicationBodyParser(app: INestApplication): void {
   const publishParser = json({ limit: '32mb' });
+  // Pen marks on an exam exceed the default 100 KB; the service enforces its own cap.
+  const annotationParser = json({ limit: '2mb' });
+  app.use('/api/v1/tests/attempts/:attemptId/annotations', (request, response, next) => {
+    annotationParser(request, response, next);
+  });
   // Nest detects a middleware named jsonParser and skips its default JSON
   // parser globally. Wrap this route-only parser so normal routes still parse.
   for (const path of [
