@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useAuth } from "./auth-provider";
 import { Modal } from "./content-modal";
+import { WeekNumberChoice } from "./week-number-choice";
 
 type Props = {
   kind: string;
@@ -10,6 +11,8 @@ type Props = {
   description: string | null;
   endpoint: string;
   nameField: string;
+  /** Weeks only: the name may be empty, and "Week N" can be shown or left out. */
+  weekNumber?: { value: number; shown: boolean };
   removable?: boolean;
   afterChange: (removed: boolean) => Promise<void>;
 };
@@ -26,13 +29,13 @@ export function ContentRecordActions(props: Props) {
     const fields = new FormData(event.currentTarget);
     const removing = action === "delete";
     const name = String(fields.get("name") || "").trim();
-    if (!removing && !name) { setError("Enter a name."); return; }
+    if (!removing && !name && !props.weekNumber) { setError("Enter a name."); return; }
     setBusy(true);
     setError("");
     try {
       await request(props.endpoint, removing ? { method: "DELETE" } : {
         method: "PUT",
-        body: { [props.nameField]: name, description: String(fields.get("description") || "").trim() },
+        body: { [props.nameField]: name, description: String(fields.get("description") || "").trim(), ...(props.weekNumber ? { show_number: fields.get("show_number") === "on" } : {}) },
       });
       setAction(null);
       await props.afterChange(removing);
@@ -51,7 +54,8 @@ export function ContentRecordActions(props: Props) {
     {action && <Modal open title={action === "edit" ? `Edit ${props.kind}` : `Delete ${props.kind}?`} onClose={() => { if (!busy) setAction(null); }}>
       <form className="role-form" onSubmit={submit}>
         {action === "edit" ? <>
-          <label>Name<input name="name" required defaultValue={props.name} /></label>
+          <label>Name<input name="name" required={!props.weekNumber} defaultValue={props.name} /></label>
+          {props.weekNumber && <WeekNumberChoice number={props.weekNumber.value} shown={props.weekNumber.shown} />}
           <label>Description<textarea name="description" defaultValue={props.description || ""} /></label>
         </> : <p>Permanently delete “{props.name}”?</p>}
         {error && <p role="alert" className="form-error">{error}</p>}

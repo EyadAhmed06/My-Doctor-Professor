@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import type { ReviewCandidate } from "./essay-import-model";
+import { weekHeading } from "@/lib/week-label";
 
 type Topic={id:string;label:string};
 type Course={id:string;courseCode:string;courseName:string;weeks?:Array<{id:string;weekNumber:number;title:string|null}>};
@@ -41,7 +42,7 @@ return <section className="essay-v3-organization" aria-label="Organize essay pub
       <label>Bulk topic<select aria-label="Bulk destination topic" value={bulkTopic} disabled={!courseId||busy} onChange={e=>setBulkTopic(e.target.value)}><option value="">Choose a topic…</option>{filteredTopics.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></label>
       <button type="button" className="essay-v3-secondary" disabled={!bulkTopic||busy} onClick={()=>{for(const [id,rows] of groups)if(rows.some(q=>q.approved)&&["QUESTION_BANK","BOTH"].includes(groupDestinations[id]||"QUESTION_BANK"))onGroupTopic(id,bulkTopic);}}>Apply topic to selected sections</button>
     </>:<>
-      <label>Bulk week<select aria-label="Bulk Case Studio week" value={bulkWeek} disabled={!courseId||busy} onChange={e=>setBulkWeek(e.target.value)}><option value="">Choose a week…</option>{(course?.weeks||[]).map(w=><option key={w.id} value={w.id}>Week {w.weekNumber}{w.title?` · ${w.title}`:""}</option>)}</select></label>
+      <label>Bulk week<select aria-label="Bulk Case Studio week" value={bulkWeek} disabled={!courseId||busy} onChange={e=>setBulkWeek(e.target.value)}><option value="">Choose a week…</option>{(course?.weeks||[]).map(w=><option key={w.id} value={w.id}>{weekHeading(w)}</option>)}</select></label>
       <button type="button" className="essay-v3-secondary" disabled={!bulkWeek||busy} onClick={()=>{
         // The Studio tab can route both clinical cases and lecture practice sets.
         // Default routing is QUESTION_BANK, so filtering on existing Studio
@@ -61,7 +62,7 @@ return <section className="essay-v3-organization" aria-label="Organize essay pub
   {groups.map(([id,rows])=>{const first=rows[0];const n=rows.filter(q=>q.approved).length;const isCase=first.block_type!=="LECTURE";const target=groupDestinations[id]||"QUESTION_BANK";const needBank=target==="QUESTION_BANK"||target==="BOTH";const needStudio=target==="CASE_STUDIO"||target==="BOTH";const assigned=target==="SKIP"||(!needBank||!!(groupTopics[id]||globalTopicId))&&(!needStudio||!!caseWeeks[id]);const valid=n>0&&rows.filter(q=>q.approved).every(q=>q.status!=="INVALID"&&Boolean(q.model_answer?.trim()));return <tr key={id}><td><strong>{isCase?`Case ${first.case_number}`:first.section}</strong><small>{rows.length} questions · {isCase?first.section:"Lecture"}</small></td><td><span>{n}/{rows.length}</span><div className="essay-v3-row-actions"><button type="button" disabled={busy||rows.every(q=>q.status==="INVALID"||q.approved)} onClick={()=>onSelectGroup(id,true)}>{rows.every(q=>q.status==="INVALID"||q.approved)?"All ready selected":"Select ready"}</button><button type="button" disabled={busy} onClick={()=>onSelectGroup(id,false)}>Clear</button></div></td><td><label className="essay-v3-destination-label">Publish to <select aria-label={`Destination for ${first.section} ${first.case_number}`} value={target} disabled={busy} onChange={e=>onGroupDestination(id,e.target.value as GroupDestination)}>
 <option value="QUESTION_BANK">Question Bank</option>{allowCaseStudio&&<option value="CASE_STUDIO">Case Studio</option>}{allowCaseStudio&&<option value="BOTH">Both</option>}<option value="SKIP">Neither</option></select></label>
 {needBank&&<label>Topic <select aria-label={`Topic for ${first.section} ${first.case_number}`} disabled={busy||!courseId} value={groupTopics[id]??""} onChange={e=>onGroupTopic(id,e.target.value)}><option value="">{globalTopicId?"Use default topic":"Choose topic…"}</option>{topics.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></label>}
-{needStudio&&<label>Studio week <select aria-label={`Case Studio week for ${first.section} ${first.case_number}`} disabled={busy||!courseId} value={caseWeeks[id]??""} onChange={e=>onCaseWeek(id,e.target.value)}><option value="">Choose week…</option>{(course?.weeks||[]).map(w=><option key={w.id} value={w.id}>Week {w.weekNumber}{w.title?` · ${w.title}`:""}</option>)}</select></label>}
+{needStudio&&<label>Studio week <select aria-label={`Case Studio week for ${first.section} ${first.case_number}`} disabled={busy||!courseId} value={caseWeeks[id]??""} onChange={e=>onCaseWeek(id,e.target.value)}><option value="">Choose week…</option>{(course?.weeks||[]).map(w=><option key={w.id} value={w.id}>{weekHeading(w)}</option>)}</select></label>}
 </td><td><span className={n===0?"essay-v3-neutral":!assigned||!valid?"essay-v3-warning":"essay-v3-ready"}>{n===0?"Not selected":target==="SKIP"?"Excluded":!valid?"Check selected answers":!assigned?"Assign destination":"Ready"}</span></td></tr>})}
   </tbody></table></div>
 

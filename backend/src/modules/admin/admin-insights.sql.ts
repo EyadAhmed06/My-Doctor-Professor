@@ -172,7 +172,8 @@ export const SUSPECT_ANSWERS_SQL = `
   ORDER BY choices.chosen::float/totals.answered DESC, totals.answered DESC LIMIT 20`;
 
 export const EMPTY_LECTURES_SQL = `
-  SELECT lecture.id, lecture.title, week.week_number, course.course_name AS course
+  SELECT lecture.id, lecture.title, week.week_number,
+    CASE WHEN week.show_number THEN NULL ELSE week.title END AS week_name, course.course_name AS course
   FROM lectures lecture
   JOIN weeks week ON week.id=lecture.week_id AND week.archived_at IS NULL
   JOIN courses course ON course.id=week.course_id AND course.is_active

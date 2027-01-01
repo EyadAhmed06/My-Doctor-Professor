@@ -23,9 +23,10 @@ import { EmptyState, ErrorState, PageSkeleton } from "./async-state";
 import { ProductShell } from "./product-shell";
 import { useUx } from "./ux-provider";
 import "./product-pages.css";
+import { weekLabel } from "@/lib/week-label";
 
 type Lecture = { id: string; lectureNumber: number; title: string; description: string | null; isPublished?: boolean };
-type Week = { id: string; weekNumber: number; title: string | null; lectures: Lecture[] };
+type Week = { id: string; weekNumber: number; showNumber?: boolean; title: string | null; lectures: Lecture[] };
 type Course = { id: string; courseName: string; courseCode: string; weeks: Week[] };
 type Bundle = { id: string; slug?: string; accessible?: boolean; title: string; status: "DRAFT" | "PUBLISHED" | "ARCHIVED"; read_only?: boolean };
 type BundleContent = { courses: Course[] };
@@ -307,7 +308,7 @@ export function AdvancedStudyGuidesPage() {
 
     {error && <ErrorState description={error} onRetry={() => globalThis.location.reload()} />}
     {loading ? <PageSkeleton variant="workspace" label="Loading your bundle curriculum" /> : !courses.length ? <EmptyState title="No lecture resources available" description="Your account does not currently have a published course in an accessible bundle." /> : <>
-      <nav className="workspace-breadcrumb" aria-label="Breadcrumb"><Link href={sourceBundle ? `/bundles?bundle=${encodeURIComponent(sourceBundle.slug || sourceBundle.id)}&tab=curriculum` : "/bundles"}>{sourceBundle?.title || "Bundles"}</Link><span>›</span><button type="button" onClick={() => course && chooseCourse(course.id)}>{course?.courseName}</button>{selectedWeek && <><span>›</span><span>Week {selectedWeek.weekNumber}</span></>}{selected && <><span>›</span><span aria-current="page">{selected.title}</span></>}</nav>
+      <nav className="workspace-breadcrumb" aria-label="Breadcrumb"><Link href={sourceBundle ? `/bundles?bundle=${encodeURIComponent(sourceBundle.slug || sourceBundle.id)}&tab=curriculum` : "/bundles"}>{sourceBundle?.title || "Bundles"}</Link><span>›</span><button type="button" onClick={() => course && chooseCourse(course.id)}>{course?.courseName}</button>{selectedWeek && <><span>›</span><span>{weekLabel(selectedWeek)}</span></>}{selected && <><span>›</span><span aria-current="page">{selected.title}</span></>}</nav>
       <div className="guide-global-search"><FiSearch /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search lectures or resources" />{query && <button type="button" onClick={() => setQuery("")}><FiX /></button>}</div>
 
       <div className="study-guide-layout">
@@ -316,12 +317,12 @@ export function AdvancedStudyGuidesPage() {
           <div className="guide-expand-actions"><button type="button" onClick={() => setAllWeeks(true)}>Expand all</button><button type="button" onClick={() => setAllWeeks(false)}>Collapse all</button></div>
           {filteredWeeks.length ? filteredWeeks.map((week) => {
             const open = expandedWeeks.has(week.id);
-            return <section className="guide-week" key={week.id}><button className="guide-week-toggle" type="button" onClick={() => toggleWeek(week.id)} aria-expanded={open}><span><small>WEEK {week.weekNumber}</small><strong>{week.title || `Week ${week.weekNumber}`}</strong></span><FiChevronDown className={open ? "expanded" : ""} /></button>{open && <div className="guide-lecture-list">{week.lectures.map((lecture) => <button className={selected?.id === lecture.id ? "active" : ""} type="button" onClick={() => chooseLecture(lecture)} key={lecture.id}><span className="guide-lecture-number">{lecture.lectureNumber}</span><span><strong>{lecture.title}</strong><small>{lecture.description ? "Lecture and resources" : "Resources"}</small></span></button>)}</div>}</section>;
+            return <section className="guide-week" key={week.id}><button className="guide-week-toggle" type="button" onClick={() => toggleWeek(week.id)} aria-expanded={open}><span>{(week.showNumber !== false || !week.title) && <small>{weekLabel(week, "WEEK")}</small>}<strong>{week.title || `Week ${week.weekNumber}`}</strong></span><FiChevronDown className={open ? "expanded" : ""} /></button>{open && <div className="guide-lecture-list">{week.lectures.map((lecture) => <button className={selected?.id === lecture.id ? "active" : ""} type="button" onClick={() => chooseLecture(lecture)} key={lecture.id}><span className="guide-lecture-number">{lecture.lectureNumber}</span><span><strong>{lecture.title}</strong><small>{lecture.description ? "Lecture and resources" : "Resources"}</small></span></button>)}</div>}</section>;
           }) : <p className="guide-nav-empty">No lecture matches this search.</p>}
         </aside>
 
         <article className="guide-content">{selected ? <>
-          <section className="guide-hero"><span className="guide-hero-icon"><FiBookOpen /></span><div><small>WEEK {selectedWeek?.weekNumber ?? "—"} · LECTURE {selected.lectureNumber}</small><h1>{selected.title}</h1><p>{selected.description || "The instructor has not published a written lecture description yet."}</p></div></section>
+          <section className="guide-hero"><span className="guide-hero-icon"><FiBookOpen /></span><div><small>{selectedWeek ? weekLabel(selectedWeek, "WEEK") : "WEEK —"} · LECTURE {selected.lectureNumber}</small><h1>{selected.title}</h1><p>{selected.description || "The instructor has not published a written lecture description yet."}</p></div></section>
 
 
           <section className="guide-resource-section"><div className="guide-section-heading"><div><span className="pp-eyebrow">Published by your instructor</span><h2>Files and materials</h2></div><span className="guide-resource-total">{filteredResources.length} {filteredResources.length === 1 ? "resource" : "resources"}</span></div>

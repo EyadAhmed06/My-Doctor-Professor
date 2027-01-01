@@ -342,3 +342,8 @@
 .role-fluid-shortcuts a:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 @media(max-width:600px){.role-fluid-shortcuts a{flex:1 1 46%;justify-content:center;text-align:center}}
 @media(prefers-reduced-motion:reduce){.role-fluid-shortcuts a{transition:none}}
+
+/* The choice to show "Week N" beside a section's own name. */
+.role-form .week-number-choice{align-items:flex-start;margin:14px 0 16px!important}
+.role-form .week-number-choice input{flex:0 0 auto;width:20px!important;height:20px;min-height:0!important;margin-top:2px!important}
+.role-form .week-number-choice small{display:block;margin-top:3px;font-size:14px;font-weight:400;color:var(--p-muted)}

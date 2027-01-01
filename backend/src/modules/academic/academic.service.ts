@@ -307,6 +307,7 @@ export class AcademicService {
       () => this.weeks.save(this.weeks.create({
         courseId,
         weekNumber: dto.week_number,
+        showNumber: dto.show_number ?? true,
         title: dto.title?.trim() || null,
         description: dto.description?.trim() || null,
         displayOrder: dto.display_order ?? dto.week_number,
@@ -395,6 +396,7 @@ export class AcademicService {
     await this.assertWeekManager(id, actor);
     const week = await this.requireWeek(id);
     if (dto.title !== undefined) week.title = dto.title.trim() || null;
+    if (dto.show_number !== undefined) week.showNumber = dto.show_number;
     if (dto.description !== undefined) week.description = dto.description.trim() || null;
     if (dto.is_locked !== undefined) week.isLocked = dto.is_locked;
     if (dto.display_order !== undefined) week.displayOrder = dto.display_order;

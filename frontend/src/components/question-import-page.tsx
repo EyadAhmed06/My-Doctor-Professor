@@ -29,7 +29,7 @@ import "./instructor-import-workflow.css";
 
 type Topic = { id: string; topicName: string };
 type Lecture = { id: string; title: string; topics?: Topic[] };
-type Week = { id: string; weekNumber: number; title: string | null; lectures?: Lecture[] };
+type Week = { id: string; weekNumber: number; showNumber?: boolean; title: string | null; lectures?: Lecture[] };
 type Course = { id: string; courseCode: string; courseName: string; weeks?: Week[] };
 
 type ImportIssue = {

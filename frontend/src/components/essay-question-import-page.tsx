@@ -18,11 +18,12 @@ import { Panel, ProductShell } from "./product-shell";
 import { useUx } from "./ux-provider";
 import "./question-import.css";
 import "./essay-practice.css";
+import { weekLabel } from "@/lib/week-label";
 
 
 type Topic = { id: string; topicName: string };
 type Lecture = { id: string; title: string; topics?: Topic[] };
-type Week = { id: string; weekNumber: number; title: string | null; lectures?: Lecture[] };
+type Week = { id: string; weekNumber: number; showNumber?: boolean; title: string | null; lectures?: Lecture[] };
 type Course = { id: string; courseCode: string; courseName: string; weeks?: Week[] };
 type GroupDestination = "QUESTION_BANK" | "CASE_STUDIO" | "BOTH" | "SKIP";
 type StoredEssayReview = {
@@ -50,7 +51,7 @@ type EssaySessionInspection = Inspection & {
 type ExistingCaseCurriculum = { weeks: Array<{ id:string; cases:Array<{ weekId:string; sourceCaseNumber:number|null; section:string|null; stem:string; id:string; isPublished:boolean }> }> };
 
 function topicsFor(course: Course | null) {
-  return (course?.weeks || []).flatMap((week) => (week.lectures || []).flatMap((lecture) => (lecture.topics || []).map((topic) => ({ ...topic, label: `Week ${week.weekNumber} · ${lecture.title} · ${topic.topicName}` }))));
+  return (course?.weeks || []).flatMap((week) => (week.lectures || []).flatMap((lecture) => (lecture.topics || []).map((topic) => ({ ...topic, label: `${weekLabel(week)} · ${lecture.title} · ${topic.topicName}` }))));
 }
 
 function canonicalReview(value:unknown):string {

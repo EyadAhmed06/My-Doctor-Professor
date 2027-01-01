@@ -28,7 +28,7 @@ import "./role-workspace.css";
 
 type PageResponse<T> = { data: T[]; total?: number; page?: number; limit?: number; total_pages?: number };
 type Course = { id: string; courseCode: string; courseName: string; weeks?: Week[] };
-type Week = { id: string; weekNumber: number; title: string | null; lectures?: Lecture[] };
+type Week = { id: string; weekNumber: number; showNumber?: boolean; title: string | null; lectures?: Lecture[] };
 type Lecture = { id: string; lectureNumber: number; title: string; topics?: Topic[] };
 type Topic = { id: string; topicName: string };
 type Question = {

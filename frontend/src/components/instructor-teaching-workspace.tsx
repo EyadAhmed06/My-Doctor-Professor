@@ -24,6 +24,7 @@ import {
   emptyTeachingScope, scopedTeachingHref, teachingDestinations, useTeachingScope,
   type TeachingCourse, type TeachingLecture, type TeachingScope, type TeachingWeek,
 } from "./teaching-scope";
+import { weekLabel, weekSubtitle } from "@/lib/week-label";
 
 type Bundle = { can_add_course?: boolean; id: string; title: string; slug?: string; description?: string | null; status: string; semesterNumber?: number; semester_number?: number };
 type BundleContent = { courses: TeachingCourse[]; past_exams?: Array<{ id: string; title: string }> };
@@ -143,7 +144,7 @@ export function InstructorTeachingWorkspace({ bundlesMode = false }: { bundlesMo
     (!scope.semester_id || item.semesterId === scope.semester_id || item.semester?.id === scope.semester_id)
     && `${item.courseName} ${item.courseCode}`.toLowerCase().includes(needle));
   const visibleWeeks = (course?.weeks || []).filter(item =>
-    !needle || `Week ${item.weekNumber} ${item.title || ""}`.toLowerCase().includes(needle)
+    !needle || `${weekLabel(item)} ${item.title || ""}`.toLowerCase().includes(needle)
     || item.lectures?.some(lesson => [lesson.title, ...(lesson.topics || []).map(topic => topic.topicName)].some(text => text.toLowerCase().includes(needle))));
   const contextName = bundlesMode ? bundle?.title || "Bundles" : course?.courseName || bundle?.title || "Your teaching";
   const scopeHref = (href: string, selected = scope) => scopedTeachingHref(href, selected);
@@ -155,7 +156,7 @@ export function InstructorTeachingWorkspace({ bundlesMode = false }: { bundlesMo
         const target = key === "cases" ? { ...selected, lecture_id: "", topic_id: "" } : selected;
         if (key === "resources" && !parentLecture) return null;
         return <Link className="teaching-identity" key={key} href={scopeHref(href, target)} onClick={key === "resources" && parentLecture ? event => { event.preventDefault(); setResourcesOpen(true); } : undefined}>
-          <Icon /><strong>{label}</strong><small>{key === "cases" ? parentWeek ? `Week ${parentWeek.weekNumber}` : "Course cases" : key === "resources" ? `${parentLecture?.resources?.length || 0} lecture files` : parentLecture ? "In this lecture" : parentWeek ? "In this week" : "In this course"}</small>
+          <Icon /><strong>{label}</strong><small>{key === "cases" ? parentWeek ? weekLabel(parentWeek) : "Course cases" : key === "resources" ? `${parentLecture?.resources?.length || 0} lecture files` : parentLecture ? "In this lecture" : parentWeek ? "In this week" : "In this course"}</small>
         </Link>;
       })}
     </nav>;
@@ -168,7 +169,7 @@ export function InstructorTeachingWorkspace({ bundlesMode = false }: { bundlesMo
       <div className="teaching-actions">
         {!bundlesMode && <Link className="teaching-quiet-button" href="/instructor/library"><FiFileText/> My PDF library</Link>}
         <button className="teaching-quiet-button" onClick={() => { refresh(); void loadBundles(); }}><FiRefreshCw /><span>Refresh</span></button>
-        {course && !bundlesMode ? <button className="pp-button" onClick={() => setAction({ kind: "week", parentId: course.id, parentName: course.courseName, number: Math.max(0, ...(course.weeks || []).map(item => item.weekNumber)) + 1 })}><FiPlus /> Add week</button>
+        {course && !bundlesMode ? <button className="pp-button" onClick={() => setAction({ kind: "week", parentId: course.id, parentName: course.courseName, number: Math.max(0, ...(course.weeks || []).map(item => item.weekNumber)) + 1, showNumber: [...(course.weeks || [])].sort((a, b) => b.weekNumber - a.weekNumber)[0]?.showNumber ?? false })}><FiPlus /> Add week</button>
           : !bundlesMode && <button className="pp-button" onClick={() => setAction({ kind: "course", parentId: term?.id, parentName: term ? `Semester ${term.semesterNumber}` : undefined })}><FiPlus /> New course</button>}
       </div>
     </header>
@@ -215,24 +216,24 @@ export function InstructorTeachingWorkspace({ bundlesMode = false }: { bundlesMo
         <nav className="teaching-outline" aria-label="Course weeks">
           <header><TeachingIdentity name={course.courseName} compact /><div><small>COURSE OUTLINE</small><strong>{course.courseCode}</strong></div></header>
           <ol>{visibleWeeks.map(item => <li key={item.id} className={week?.id === item.id ? "selected" : ""}>
-            <button className="teaching-outline-week" aria-current={week?.id === item.id ? "step" : undefined} onClick={() => chooseWeek(item)}><FiCalendar /><span><strong>Week {item.weekNumber}</strong><span>{item.title || "Untitled week"}</span><small>{item.isLocked ? "Locked" : `${item.lectures?.length || 0} lectures`}</small></span><FiChevronRight /></button>
+            <button className="teaching-outline-week" aria-current={week?.id === item.id ? "step" : undefined} onClick={() => chooseWeek(item)}><FiCalendar /><span><strong>{weekLabel(item)}</strong>{(weekSubtitle(item) || !item.title) && <span>{item.title || "Untitled week"}</span>}<small>{item.isLocked ? "Locked" : `${item.lectures?.length || 0} lectures`}</small></span><FiChevronRight /></button>
             {week?.id === item.id && <ol className="teaching-outline-lectures">{(item.lectures || []).filter(lesson => !needle || [lesson.title, ...(lesson.topics || []).map(topic => topic.topicName)].some(text => text.toLowerCase().includes(needle))).map(lesson => <li key={lesson.id}><button aria-pressed={lecture?.id === lesson.id} onClick={() => chooseLecture(lesson, item)}><FiMonitor /><span><strong>{lesson.title}</strong><small>{lesson.isPublished ? "Published" : "Draft"}{lesson.isLocked ? " · Locked" : ""}</small></span></button></li>)}</ol>}
           </li>)}</ol>
         </nav><div className="teaching-curriculum-stage">
         {week ? <>
-          <div className="teaching-section-heading"><div><p className="teaching-eyebrow">WEEK {week.weekNumber}</p><h2>{week.title || `Week ${week.weekNumber}`}</h2></div><div className="teaching-actions">
-            <button className="pp-button" onClick={() => setAction({ kind: "lecture", parentId: week.id, parentName: week.title || `Week ${week.weekNumber}`, number: Math.max(0, ...(week.lectures || []).map(item => item.lectureNumber)) + 1 })}><FiPlus /> Add lecture</button>
+          <div className="teaching-section-heading"><div>{(weekSubtitle(week) || !week.title) && <p className="teaching-eyebrow">{weekLabel(week, "WEEK")}</p>}<h2>{week.title || `Week ${week.weekNumber}`}</h2></div><div className="teaching-actions">
+            <button className="pp-button" onClick={() => setAction({ kind: "lecture", parentId: week.id, parentName: week.title || weekLabel(week), number: Math.max(0, ...(week.lectures || []).map(item => item.lectureNumber)) + 1 })}><FiPlus /> Add lecture</button>
             <details className="teaching-object-menu"><summary><FiMoreHorizontal /><span>Week actions</span></summary><div>
-              <ContentRecordActions kind="week" name={week.title || `Week ${week.weekNumber}`} nameField="title" description={week.description || null} endpoint={`/academic/weeks/${week.id}`} afterChange={() => { refresh(); return Promise.resolve(); }} />
+              <ContentRecordActions kind="week" name={week.title || ""} weekNumber={{ value: week.weekNumber, shown: week.showNumber !== false }} nameField="title" description={week.description || null} endpoint={`/academic/weeks/${week.id}`} afterChange={() => { refresh(); return Promise.resolve(); }} />
               <button disabled={mutationBusy} onClick={() => void changeAccess("week", week.id, Boolean(week.isLocked))}>{week.isLocked ? "Open week" : "Lock week"}</button>
               <button onClick={() => void removeWeek(week)}>Remove week from course</button>
             </div></details>
           </div></div>
           <div className="teaching-week-relations"><Link href={scopeHref("/instructor/essay-cases", { ...scope, lecture_id: "", topic_id: "" })}><FiEdit3 /> Week&apos;s essay cases <FiArrowRight /></Link><Link href={scopeHref("/instructor/flashcards", { ...scope, lecture_id: "", topic_id: "" })}><FiLayers /> Week&apos;s flashcard decks <FiArrowRight /></Link></div>
-          {!lecture && Boolean(week.lectures?.length) && <section className="teaching-week-intro"><FiMonitor /><h3>Choose a lecture</h3><p>Select a lecture under Week {week.weekNumber} in the outline to work with its topics and related content.</p></section>}
+          {!lecture && Boolean(week.lectures?.length) && <section className="teaching-week-intro"><FiMonitor /><h3>Choose a lecture</h3><p>Select a lecture under {weekLabel(week)} in the outline to work with its topics and related content.</p></section>}
           {!week.lectures?.length && <EmptyState title="No lectures in this week" description="Add a lecture to begin linking topics and files." />}
           {lecture && <section className="teaching-focus" aria-label="Lecture workspace">
-            <header><div><p className="teaching-eyebrow">LECTURE · WEEK {week.weekNumber}</p><h2>{lecture.title}</h2></div><div className="teaching-actions"><button disabled={mutationBusy} className="pp-button secondary" onClick={() => void publishLecture(lecture)}>{lecture.isPublished ? "Return to draft" : "Publish lecture"}</button>
+            <header><div><p className="teaching-eyebrow">LECTURE · {weekLabel(week, "WEEK")}</p><h2>{lecture.title}</h2></div><div className="teaching-actions"><button disabled={mutationBusy} className="pp-button secondary" onClick={() => void publishLecture(lecture)}>{lecture.isPublished ? "Return to draft" : "Publish lecture"}</button>
               <details className="teaching-object-menu"><summary><FiMoreHorizontal /><span>Lecture actions</span></summary><div><ContentRecordActions kind="lecture" name={lecture.title} nameField="title" description={lecture.description || null} endpoint={`/academic/lectures/${lecture.id}`} afterChange={removed => { if (removed) updateScope({ lecture_id: "" }); refresh(); return Promise.resolve(); }} removable /><button disabled={mutationBusy} onClick={() => void changeAccess("lecture", lecture.id, Boolean(lecture.isLocked))}>{lecture.isLocked ? "Open lecture" : "Lock lecture"}</button></div></details>
             </div></header>
             {lecture.description && <p className="teaching-description">{lecture.description}</p>}
@@ -253,7 +254,7 @@ export function InstructorTeachingWorkspace({ bundlesMode = false }: { bundlesMo
 function WeekIndex({ week, scopeFor, onSelect }: { week: TeachingWeek; scopeFor: (lecture: TeachingLecture) => TeachingScope; onSelect: (lecture: TeachingLecture) => void }) {
   const weekScope = scopeFor({ id: "", title: "", lectureNumber: 0 });
   return <>
-    <tr className="teaching-matrix-week"><th colSpan={5}><span>Week {week.weekNumber}</span> {week.title}<small>{week.isLocked ? "Locked" : "Open"}</small><Link href={scopedTeachingHref("/instructor/essay-cases", weekScope)}>Week&apos;s essay cases <FiArrowRight /></Link></th></tr>
+    <tr className="teaching-matrix-week"><th colSpan={5}><span>{weekLabel(week)}</span> {weekSubtitle(week)}<small>{week.isLocked ? "Locked" : "Open"}</small><Link href={scopedTeachingHref("/instructor/essay-cases", weekScope)}>Week&apos;s essay cases <FiArrowRight /></Link></th></tr>
     {week.lectures?.map(lecture => <tr key={lecture.id}><th><button onClick={() => onSelect(lecture)}><FiMonitor /><span>{lecture.title}<small>{lecture.isPublished ? "Published" : "Draft"}</small></span></button></th>
       <td><button onClick={() => onSelect(lecture)}>{lecture.topics?.length || 0}<span className="teaching-sr-only"> topics in {lecture.title}</span></button></td>
       <td><Link href={scopedTeachingHref("/instructor/questions", scopeFor(lecture))}>Open<span className="teaching-sr-only"> questions for {lecture.title}</span></Link></td>

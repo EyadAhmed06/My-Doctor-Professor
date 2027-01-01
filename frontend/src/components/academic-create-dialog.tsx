@@ -5,12 +5,13 @@ import styles from "./course-bundles.module.css";
 import { Modal } from "./content-modal";
 import { useAuth } from "./auth-provider";
 import { useTeachingScope } from "./teaching-scope";
+import { WeekNumberChoice } from "./week-number-choice";
 
-export type AcademicCreation = { kind: "semester" | "course" | "week" | "lecture" | "topic"; parentId?: string; parentName?: string; number?: number };
+export type AcademicCreation = { kind: "semester" | "course" | "week" | "lecture" | "topic"; parentId?: string; parentName?: string; number?: number; showNumber?: boolean };
 const fields = {
   semester: [{ name: "semester_number", label: "Semester number", type: "number", required: true }, { name: "title", label: "Title", type: "text" }],
   course: [{ name: "course_name", label: "Course name", type: "text", required: true }, { name: "course_code", label: "Course code", type: "text", required: true }, { name: "slug", label: "URL name", type: "text", required: true }],
-  week: [{ name: "week_number", label: "Week number", type: "number", required: true }, { name: "title", label: "Week title", type: "text" }],
+  week: [{ name: "week_number", label: "Order", type: "number", required: true }, { name: "title", label: "Name", type: "text" }],
   lecture: [{ name: "title", label: "Lecture title", type: "text", required: true }, { name: "lecture_number", label: "Lecture number", type: "number", required: true }, { name: "estimated_duration_minutes", label: "Duration in minutes", type: "number" }],
   topic: [{ name: "topic_name", label: "Topic name", type: "text", required: true }],
 } satisfies Record<AcademicCreation["kind"], Array<{ name: string; label: string; type: string; required?: boolean }>>;
@@ -42,12 +43,13 @@ export function AcademicCreateDialog({ action, onClose, onCreated, bundles, bund
     setBusy(true);
     setError("");
     const data = new FormData(event.currentTarget);
-    const body: Record<string, string | number | string[]> = {};
+    const body: Record<string, string | number | boolean | string[]> = {};
     if (current.kind === "course" && selected.length) body.bundle_ids = selected;
     for (const field of fields[current.kind]) {
       const value = String(data.get(field.name) || "").trim();
       if (value) body[field.name] = field.type === "number" ? Number(value) : value;
     }
+    if (current.kind === "week") body.show_number = data.get("show_number") === "on";
     if (data.get("description")) body.description = String(data.get("description")).trim();
     const parentId = current.parentId || String(data.get("semester_id") || "");
     const endpoints = {
@@ -73,6 +75,7 @@ export function AcademicCreateDialog({ action, onClose, onCreated, bundles, bund
         <option value="" disabled>Choose a semester</option>{semesters.map(term => <option key={term.id} value={term.id}>Semester {term.semesterNumber}</option>)}
       </select></label>}
       {fields[action.kind].map(field => <label key={field.name}>{field.label}<input name={field.name} type={field.type} required={"required" in field && field.required} min={field.type === "number" ? 1 : undefined} defaultValue={field.name.endsWith("_number") ? action.number : undefined} pattern={field.name === "slug" ? "[a-z0-9]+(-[a-z0-9]+)*" : undefined} placeholder={field.name === "slug" ? "e.g. clinical-anatomy" : undefined} /></label>)}
+      {action.kind === "week" && <WeekNumberChoice shown={action.showNumber ?? false} />}
       <label>Description<textarea name="description" rows={3} /></label>
       {action.kind === "course" && <fieldset className={styles.picker} disabled={busy}>
         <legend>Add to bundles {selected.length ? `(${selected.length} selected)` : "(optional)"}</legend>
