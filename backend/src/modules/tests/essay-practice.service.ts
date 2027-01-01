@@ -1,3 +1,4 @@
+import { weekLabel } from '../../common/week-label';
 import { randomInt } from 'crypto';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -135,6 +136,7 @@ export class EssayPracticeService {
           id: assignment.question.topic.lecture.id,
           title: assignment.question.topic.lecture.title,
           week_number: assignment.question.topic.lecture.week.weekNumber,
+          week_label: weekLabel(assignment.question.topic.lecture.week),
         },
         minimum_word_count: assignment.question.essayConfiguration?.minimumWordCount ?? null,
         maximum_word_count: assignment.question.essayConfiguration?.maximumWordCount ?? null,

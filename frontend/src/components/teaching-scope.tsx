@@ -37,7 +37,7 @@ export type TeachingLecture = {
   topics?: TeachingTopic[]; resources?: TeachingResource[];
 };
 export type TeachingWeek = {
-  id: string; weekNumber: number; title?: string | null; description?: string | null;
+  id: string; weekNumber: number; showNumber?: boolean; title?: string | null; description?: string | null;
   isLocked?: boolean; lectures?: TeachingLecture[];
 };
 export type TeachingCourse = {

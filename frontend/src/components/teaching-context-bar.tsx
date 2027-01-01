@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { FiArrowLeft, FiBox, FiChevronRight, FiX, FiChevronDown } from "react-icons/fi";
 import { emptyTeachingScope, scopedTeachingHref, teachingIdentities, teachingDestinations, useTeachingScope } from "./teaching-scope";
+import { weekHeading, weekLabel } from "@/lib/week-label";
 
 export function TeachingContextBar() {
   const pathname = usePathname();
@@ -26,7 +27,7 @@ export function TeachingContextBar() {
     ...(scope.bundle_id ? [{ label: "Bundle", Icon: FiBox, patch: { ...emptyTeachingScope, bundle_id: scope.bundle_id }, path: "/bundles" }] : []),
     ...(semester ? [{ label: `Semester ${semester.semesterNumber}`, Icon: teachingIdentities.semester, patch: { ...emptyTeachingScope, semester_id: semester.id }, path: "/instructor/courses" }] : []),
     ...(scope.course_id ? [{ label: course?.courseName || "Course", Icon: teachingIdentities.course, patch: { ...scope, week_id: "", lecture_id: "", topic_id: "" }, path: "/instructor/courses" }] : []),
-    ...(week ? [{ label: `Week ${week.weekNumber}`, Icon: teachingIdentities.week, patch: { ...scope, lecture_id: "", topic_id: "" }, path: "/instructor/courses" }] : []),
+    ...(week ? [{ label: weekLabel(week), Icon: teachingIdentities.week, patch: { ...scope, lecture_id: "", topic_id: "" }, path: "/instructor/courses" }] : []),
     ...(lecture ? [{ label: lecture.title, Icon: teachingIdentities.lecture, patch: { ...scope, topic_id: "" }, path: "/instructor/courses" }] : []),
     ...(topic ? [{ label: topic.topicName, Icon: teachingIdentities.topic, patch: scope, path: "/instructor/courses" }] : []),
   ];
@@ -40,7 +41,7 @@ export function TeachingContextBar() {
       <label>Find a course<input type="search" aria-label="Filter teaching destinations" value={courseSearch} onChange={event=>setCourseSearch(event.target.value)} placeholder="Course name or code"/></label>
       <label>Course<select aria-label="Teaching destination" value={scope.course_id} onChange={event=>updateScope({course_id:event.target.value,semester_id:courses.find(item=>item.id===event.target.value)?.semesterId||""})}><option value="">All courses</option>{courses.filter(item=>item.id===scope.course_id||`${item.courseName} ${item.courseCode}`.toLowerCase().includes(courseSearch.toLowerCase())).map(item=><option key={item.id} value={item.id}>{item.courseCode} · {item.courseName}</option>)}</select></label>
       {!courses.some(item=>`${item.courseName} ${item.courseCode}`.toLowerCase().includes(courseSearch.toLowerCase()))&&courseSearch&&<p>No courses match that search.</p>}
-      <label>Week<select aria-label="Week scope" disabled={!scope.course_id||loading} value={scope.week_id} onChange={event=>updateScope({week_id:event.target.value})}><option value="">All weeks</option>{course?.weeks?.map(item=><option key={item.id} value={item.id}>Week {item.weekNumber} · {item.title}</option>)}</select></label>
+      <label>Week<select aria-label="Week scope" disabled={!scope.course_id||loading} value={scope.week_id} onChange={event=>updateScope({week_id:event.target.value})}><option value="">All weeks</option>{course?.weeks?.map(item=><option key={item.id} value={item.id}>{weekHeading(item)}</option>)}</select></label>
       <label>Lecture<select aria-label="Lecture scope" disabled={!scope.week_id||loading} value={scope.lecture_id} onChange={event=>updateScope({lecture_id:event.target.value})}><option value="">All lectures</option>{week?.lectures?.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
       <label>Topic<select aria-label="Topic scope" disabled={!scope.lecture_id||loading} value={scope.topic_id} onChange={event=>updateScope({topic_id:event.target.value})}><option value="">All topics</option>{lecture?.topics?.map(item=><option key={item.id} value={item.id}>{item.topicName}</option>)}</select></label>
       {loading&&<p role="status">Loading curriculum…</p>}{error&&<p role="alert">{error} <button onClick={refresh}>Retry</button></p>}

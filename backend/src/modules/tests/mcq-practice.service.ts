@@ -1,3 +1,4 @@
+import { weekLabel } from '../../common/week-label';
 import { createHash, randomInt } from 'crypto';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -178,7 +179,7 @@ export class McqPracticeService {
           : `${lectures.length === 1 ? lectures[0].title : lectures[0].week.course.courseName} · ${dto.test_mode === TestMode.TIMED ? 'Timed' : 'Tutor'} practice`)).slice(0, 160),
         description: bundleFinal
           ? 'Generated as 40 MCQs from each of five courses.'
-          : `${lectures[0].week.course.courseName} · ${[...new Set(lectures.map(lecture => `Week ${lecture.week.weekNumber}`))].join(', ')} · ${lectures.length} lecture${lectures.length === 1 ? '' : 's'} · ${dto.question_count} MCQs`,
+          : `${lectures[0].week.course.courseName} · ${[...new Set(lectures.map(lecture => weekLabel(lecture.week)))].join(', ')} · ${lectures.length} lecture${lectures.length === 1 ? '' : 's'} · ${dto.question_count} MCQs`,
         testType: TestType.CUSTOM,
         courseId,
         weekId: null,

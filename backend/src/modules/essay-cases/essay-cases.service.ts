@@ -1,3 +1,4 @@
+import { weekLabel } from '../../common/week-label';
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import type { AuthenticatedUser } from '../auth/strategies/jwt.strategy';
@@ -33,21 +34,21 @@ export class EssayCasesService {
   async listCurriculum(courseId: string, actor: AuthenticatedUser) {
     await this.assertCourseAccess(courseId, actor, false);
     const rows: Row[] = await this.db.query(`
-        /* security-audit-reviewed: parameterized-or-allowlisted-fragments */SELECT w.id AS week_id,w.week_number,w.title AS week_title,c.id,c.title,c.stem,c.section,c.source_case_number,c.is_published,c.display_order,
+        /* security-audit-reviewed: parameterized-or-allowlisted-fragments */SELECT w.id AS week_id,w.week_number,w.show_number,w.title AS week_title,c.id,c.title,c.stem,c.section,c.source_case_number,c.is_published,c.display_order,
       COALESCE(json_agg(json_build_object('id',q.id,'prompt',q.prompt,'display_order',q.display_order) ORDER BY q.display_order) FILTER (WHERE q.id IS NOT NULL),'[]') AS questions
       FROM weeks w LEFT JOIN essay_cases c ON c.week_id=w.id ${actor.role === UserRole.STUDENT ? 'AND c.is_published=TRUE' : ''}
       LEFT JOIN essay_case_questions q ON q.case_id=c.id WHERE w.course_id=$1 AND w.archived_at IS NULL
-      GROUP BY w.id,w.week_number,w.title,c.id ORDER BY w.week_number,c.display_order,c.created_at`, [courseId]);
+      GROUP BY w.id,w.week_number,w.show_number,w.title,c.id ORDER BY w.week_number,c.display_order,c.created_at`, [courseId]);
     const weeks = new Map<string, any>();
     for (const row of rows) {
-      if (!weeks.has(row.week_id)) weeks.set(row.week_id, { id: row.week_id, weekNumber: row.week_number, title: row.week_title, cases: [] });
+      if (!weeks.has(row.week_id)) weeks.set(row.week_id, { id: row.week_id, weekNumber: row.week_number, showNumber: row.show_number, title: row.week_title, cases: [] });
       if (row.id) weeks.get(row.week_id).cases.push({ id: row.id, weekId: row.week_id, displayOrder: row.display_order, title: row.title, stem: row.stem, section: row.section, sourceCaseNumber: row.source_case_number, isPublished: row.is_published, questions: row.questions });
     }
     return { course_id: courseId, weeks: [...weeks.values()] };
   }
 
   async getCase(id: string, actor: AuthenticatedUser) {
-    const rows: Row[] = await this.db.query(`SELECT c.*,w.course_id,w.week_number FROM essay_cases c JOIN weeks w ON w.id=c.week_id WHERE c.id=$1`, [id]);
+    const rows: Row[] = await this.db.query(`SELECT c.*,w.course_id,w.week_number,w.show_number,w.title AS week_title FROM essay_cases c JOIN weeks w ON w.id=c.week_id WHERE c.id=$1`, [id]);
     const item = rows[0]; if (!item) throw new NotFoundException('Essay case not found');
     await this.assertCourseAccess(item.course_id, actor, false);
     if (actor.role === UserRole.STUDENT && !item.is_published) throw new NotFoundException('Essay case not found');
@@ -68,7 +69,7 @@ export class EssayCasesService {
     );
     const answerRows: Row[] = attempt ? await this.db.query(`SELECT question_id,answer_text FROM essay_case_answers WHERE attempt_id=$1`, [attempt.id]) : [];
     const answers = new Map(answerRows.map((row) => [row.question_id, row.answer_text]));
-    return { id: item.id, weekId: item.week_id, weekNumber: item.week_number, title: item.title, stem: item.stem, section: item.section, sourceCaseNumber: item.source_case_number, isPublished: item.is_published, attempt: attempt || null,
+    return { id: item.id, weekId: item.week_id, weekNumber: item.week_number, weekLabel: weekLabel({ weekNumber: item.week_number, title: item.week_title, showNumber: item.show_number }), title: item.title, stem: item.stem, section: item.section, sourceCaseNumber: item.source_case_number, isPublished: item.is_published, attempt: attempt || null,
       questions: questions.map((q) => ({ id: q.id, prompt: q.prompt, displayOrder: q.display_order, studentAnswer: answers.get(q.id) || null, ...(mayReveal ? { modelAnswer: q.model_answer } : {}) })) };
   }
 

@@ -13,11 +13,12 @@ import { useAuth } from "./auth-provider";
 import { EmptyState, ErrorState, PageSkeleton } from "./async-state";
 import { Panel, ProductShell, Progress } from "./product-shell";
 import { useUx } from "./ux-provider";
+import { weekHeading, weekLabel } from "@/lib/week-label";
 
 type ResourceType="PDF"|"IMAGE"|"VIDEO";
 type Resource={id:string;resourceName:string;resourceType:ResourceType;uploadStatus:string;fileSize:string|null;mimeType:string|null;description:string|null;originalFilename:string|null};
 type Lecture={id:string;lectureNumber:number;title:string;isPublished:boolean;resources?:Resource[]};
-type Week={id:string;weekNumber:number;title:string|null;lectures:Lecture[]};
+type Week={id:string;weekNumber:number; showNumber?: boolean;title:string|null;lectures:Lecture[]};
 type Semester={semesterNumber:number;title?:string|null};
 type Course={id:string;courseCode:string;courseName:string;semester?:Semester;weeks?:Week[]};
 type PageResponse<T>={data:T[]};
@@ -156,10 +157,10 @@ export function ResourceUploadPage({ embedded = false }: { embedded?: boolean })
 
   if(!user||!allowed)return embedded ? <ErrorState title="Instructor access required" description="Sign in as an instructor to manage lecture resources." /> : <ProductShell><main className="pp-page"><ErrorState title="Access restricted" description="Resource upload is available to instructors and system administrators."/></main></ProductShell>;
   const destination = <Panel title="Destination" className="resource-destination-panel">
-    <div className="resource-destination-heading"><FiLayers /><div><b>{selectedLecture?.title || "Choose a lecture"}</b><p>{course?.courseName || "Choose a course"}{selectedLecture ? ` / Week ${selectedLecture.week.weekNumber} / Lecture ${selectedLecture.lectureNumber}` : ""}</p></div>{selectedLecture && <Link className="teaching-back-link" href={scopedTeachingHref("/instructor/courses", { ...scope, course_id: courseId, week_id: selectedLecture.week.id, lecture_id: lectureId })}>Open lecture <FiArrowRight /></Link>}</div>
+    <div className="resource-destination-heading"><FiLayers /><div><b>{selectedLecture?.title || "Choose a lecture"}</b><p>{course?.courseName || "Choose a course"}{selectedLecture ? ` / ${weekLabel(selectedLecture.week)} / Lecture ${selectedLecture.lectureNumber}` : ""}</p></div>{selectedLecture && <Link className="teaching-back-link" href={scopedTeachingHref("/instructor/courses", { ...scope, course_id: courseId, week_id: selectedLecture.week.id, lecture_id: lectureId })}>Open lecture <FiArrowRight /></Link>}</div>
     <div className="resource-destination-grid">
       <label>Course<select value={courseId} disabled={embedded || uploading} onChange={event=>{setCourseId(event.target.value);setLectureId("");setResources([]);updateScope({course_id:event.target.value});}}>{courses.map(item=><option key={item.id} value={item.id}>{item.courseCode} · {item.courseName}{item.semester?.semesterNumber && !item.courseName.toLowerCase().includes(`semester ${item.semester.semesterNumber}`) ? ` · Semester ${item.semester.semesterNumber}` : ""}</option>)}</select></label>
-      <label>Week<select value={selectedLecture?.week.id || ""} disabled={embedded || detailLoading || uploading} onChange={event => { const next = course?.weeks?.find(item => item.id === event.target.value); const first = next?.lectures[0]?.id || ""; setLectureId(first); setResources([]); updateScope({ week_id: event.target.value, lecture_id: first, topic_id: "" }); }}><option value="" disabled>Select week</option>{course?.weeks?.map(item => <option key={item.id} value={item.id}>Week {item.weekNumber}{item.title ? ` · ${item.title}` : ""}</option>)}</select></label>
+      <label>Week<select value={selectedLecture?.week.id || ""} disabled={embedded || detailLoading || uploading} onChange={event => { const next = course?.weeks?.find(item => item.id === event.target.value); const first = next?.lectures[0]?.id || ""; setLectureId(first); setResources([]); updateScope({ week_id: event.target.value, lecture_id: first, topic_id: "" }); }}><option value="" disabled>Select week</option>{course?.weeks?.map(item => <option key={item.id} value={item.id}>{weekHeading(item)}</option>)}</select></label>
       <label>Lecture<select value={lectureId} onChange={event=>{setLectureId(event.target.value);setResources([]);updateScope({week_id:course?.weeks?.find(week=>week.lectures.some(lecture=>lecture.id===event.target.value))?.id||"",lecture_id:event.target.value,topic_id:""});}} disabled={embedded || detailLoading || uploading}>{lectures.filter(item => !selectedLecture || item.week.id === selectedLecture.week.id).map(item=><option key={item.id} value={item.id}>{item.lectureNumber}. {item.title}{item.isPublished?" · published":""}</option>)}</select></label>
     </div>
     {selectedLecture?.isPublished && <div className="resource-publish-warning"><FiBookOpen/><div><b>Lecture is published</b><p>Uploading returns this lecture to draft. Review its files before publishing again.</p></div><button className="pp-button secondary resource-draft-action" type="button" disabled={changingPublication||uploading} onClick={()=>void returnSelectedLectureToDraft()}><FiEdit3/>{changingPublication?"Changing status…":"Return to draft now"}</button></div>}

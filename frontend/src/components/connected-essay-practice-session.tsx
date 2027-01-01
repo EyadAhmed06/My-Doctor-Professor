@@ -14,7 +14,7 @@ type EssayQuestion = {
   marks: string;
   title: string | null;
   question_text: string;
-  lecture: { id: string; title: string; week_number: number };
+  lecture: { id: string; title: string; week_number: number; week_label?: string };
   minimum_word_count: number | null;
   maximum_word_count: number | null;
   submitted_answer: string | null;
@@ -93,7 +93,7 @@ export function ConnectedEssayPracticeSession() {
   return <ProductShell search="Search essay practice">
     <main className="pp-page essay-session-page">
       {loading ? <Panel><p>Loading your essay quiz…</p></Panel> : error && !current ? <Panel title="Unable to open essay practice"><p className="form-error">{error}</p></Panel> : current ? <>
-        <header className="essay-session-header"><div><span className="page-eyebrow">10-QUESTION ESSAY PRACTICE</span><h1>{current.title || "Case-based essay"}</h1><p>Week {current.lecture.week_number} · {current.lecture.title}</p></div><div><strong>{submittedCount}/10</strong><span>submitted</span></div></header>
+        <header className="essay-session-header"><div><span className="page-eyebrow">10-QUESTION ESSAY PRACTICE</span><h1>{current.title || "Case-based essay"}</h1><p>{current.lecture.week_label || `Week ${current.lecture.week_number}`} · {current.lecture.title}</p></div><div><strong>{submittedCount}/10</strong><span>submitted</span></div></header>
         <Progress value={questions.length ? Math.round(submittedCount / questions.length * 100) : 0}/>
         <div className="essay-session-layout">
           <aside className="essay-question-nav"><h2>Questions</h2><div>{questions.map((question, qIndex) => <button type="button" key={question.question_id} className={`${qIndex === index ? "current" : ""} ${question.submitted ? "done" : ""}`} onClick={() => setIndex(qIndex)}><span>{qIndex + 1}</span>{question.submitted ? <FiCheck/> : null}</button>)}</div><a className="pp-button secondary" href={bundleId ? `/essay-practice?bundle=${encodeURIComponent(bundleId)}` : "/essay-practice"}>Exit practice</a></aside>

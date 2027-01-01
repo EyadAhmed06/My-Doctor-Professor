@@ -89,6 +89,7 @@ export class McqPracticeCatalogService {
       weeks: weeks.map((week) => ({
         id: week.id,
         weekNumber: week.weekNumber,
+        showNumber: week.showNumber,
         title: week.title,
         isLocked: week.isLocked || !week.lectures.some(lecture => allowed.has(lecture.id)),
         lectures: week.lectures.map((lecture) => ({

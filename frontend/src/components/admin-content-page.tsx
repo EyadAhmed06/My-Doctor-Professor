@@ -13,7 +13,7 @@ type Suspect = {
 };
 type Content = {
   suspect_answers: Suspect[];
-  empty_lectures: Array<{ id: string; title: string; week_number: number; course: string }>;
+  empty_lectures: Array<{ id: string; title: string; week_number: number; week_name?: string | null; course: string }>;
   most_studied: Array<{ id: string; title: string; course: string; students: number }>;
 };
 const FIRST_LECTURES = 5;
@@ -62,7 +62,7 @@ export function AdminContentPage() {
       <div>{ready.empty_lectures.length > 0 && <section className="adm-section">
         <h2>{count(ready.empty_lectures.length, "lecture has no questions", "lectures have no questions", "محاضرة من غير أسئلة|محاضرات من غير أسئلة")}</h2>
         <p>{t("Students can open them, but there is nothing to practise.", "الطلبة يقدروا يفتحوها، بس مفيش حاجة يحلوها.")}</p>
-        <ul className="adm-rows">{lectures.map((item) => <li key={item.id}><div><b dir="auto">{item.title}</b><p>{t(`${item.course}, week ${item.week_number}`, `${item.course}، أسبوع ${number(item.week_number)}`)}</p></div></li>)}</ul>
+        <ul className="adm-rows">{lectures.map((item) => <li key={item.id}><div><b dir="auto">{item.title}</b><p>{item.week_name ? t(`${item.course}, ${item.week_name}`, `${item.course}، ${item.week_name}`) : t(`${item.course}, week ${item.week_number}`, `${item.course}، أسبوع ${number(item.week_number)}`)}</p></div></li>)}</ul>
         {ready.empty_lectures.length > FIRST_LECTURES && <button type="button" className="adm-text-button" aria-expanded={allLectures} onClick={() => setAllLectures((value) => !value)}>{allLectures ? t("Show fewer", "اعرض أقل") : t(`See all ${ready.empty_lectures.length}`, `شوف الـ${number(ready.empty_lectures.length)} كلهم`)}</button>}
       </section>}</div>
     </div>}

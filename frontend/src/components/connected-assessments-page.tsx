@@ -11,14 +11,15 @@ import "./student-questions.css";
 import { PracticeNameField } from "./practice-name-field";
 import { TeachingIdentity } from "./teaching-identity";
 import "./student-experience.css";
+import { weekLabel, weekSubtitle } from "@/lib/week-label";
 
 type Bundle={id:string;slug?:string;title:string;accessible?:boolean;read_only?:boolean};
-type Course={id:string;courseName:string;weeks:Week[];locked_weeks?:Array<{week_number:number}>};
+type Course={id:string;courseName:string;weeks:Week[];locked_weeks?:Array<{week_number:number;title?:string;showNumber?:boolean}>};
 type PastExam={id:string;title:string;description:string|null;durationMinutes:number|null;totalMarks:string|null;testType:string;availableFrom:string|null;availableUntil:string|null};
 type BundleContent={bundle:Bundle;courses:Course[];past_exams:PastExam[]};
 type Topic={id:string;topicName:string;mcq_count:number;isLocked?:boolean};
 type Lecture={isLocked?:boolean;id:string;title:string;lectureNumber:number;mcq_count:number;topics?:Topic[]};
-type Week={isLocked?:boolean;id:string;title:string|null;weekNumber:number;lectures:Lecture[]};
+type Week={isLocked?:boolean;id:string;title:string|null;weekNumber:number;showNumber?:boolean;lectures:Lecture[]};
 type Generated={test:{id:string};attempt:{id:string};question_count:number};
 
 function selectableTopics(lecture: Lecture) {
@@ -88,8 +89,8 @@ export function ConnectedAssessmentsPage(){
 
  const courses = bundleContent?.courses ?? [];
  const course = courses.find(item => item.id === courseId);
- const lockedWeeks: Week[] = (course?.locked_weeks ?? []).map(({ week_number }) => ({
-     id: `locked-${week_number}`, weekNumber: week_number, title: null, isLocked: true, lectures: [],
+ const lockedWeeks: Week[] = (course?.locked_weeks ?? []).map(({ week_number, title, showNumber }) => ({
+     id: `locked-${week_number}`, weekNumber: week_number, title: title ?? null, showNumber, isLocked: true, lectures: [],
  }));
  const weeks = [...(course?.weeks ?? []), ...lockedWeeks].sort((a, b) => a.weekNumber - b.weekNumber);
  const lectures = weeks.flatMap(week => week.lectures.map(lecture => ({ week, lecture })));
@@ -147,7 +148,7 @@ export function ConnectedAssessmentsPage(){
       const count = eligible.reduce((sum, lecture) => sum + lecture.mcq_count, 0);
       const selectedInWeek=eligible.filter(item=>selected.includes(item.id)).length;
       return <details className="academic-week" key={week.id}>
-        <summary><span><b>Week {week.weekNumber}</b>{week.title && <small>{week.title}</small>}</span><em>{week.isLocked ? "🔒 Locked" : selectedInWeek ? `${selectedInWeek} of ${eligible.length} lectures selected` : `${count} MCQs`}</em></summary>
+        <summary><span><b>{weekLabel(week)}</b>{weekSubtitle(week) && <small>{weekSubtitle(week)}</small>}</span><em>{week.isLocked ? "🔒 Locked" : selectedInWeek ? `${selectedInWeek} of ${eligible.length} lectures selected` : `${count} MCQs`}</em></summary>
         <label className="academic-select-all">
           <input type="checkbox" disabled={!eligible.length} checked={checked} onChange={() => updateSelection(eligible, !checked)} />
           Select all in this week
@@ -173,5 +174,5 @@ export function ConnectedAssessmentsPage(){
       </details>;
    })}</div></aside>
    <Panel id="practice-settings" className="quiz-builder" title="2 · Set up your practice">
-     <a className="practice-back" href="#practice-material">{available?"Edit selection":"Choose material"}</a>{course && <div className="student-practice-context"><TeachingIdentity name={course.courseName} compact /><b>{course.courseName}</b></div>}{chosen.length > 0 && <div className="selected-scope">{chosen.map(({week,lecture})=><article key={lecture.id}><span><FiBookOpen/></span><div><small>Week {week.weekNumber}</small><b>{lecture.title}</b><em>{selectableTopics(lecture).length ? selectableTopics(lecture).filter(t=>selectedTopics.includes(t.id)).reduce((sum,t)=>sum+t.mcq_count,0) : lecture.mcq_count} selected MCQs</em></div><button aria-label={`Remove ${lecture.title}`} onClick={() => updateSelection([lecture], false)}>×</button></article>)}</div>}<p>{available ? `${Math.min(available,200)} questions in this quiz · ${chosen.length} lectures selected` : "Select a lecture or topic to enable practice."}</p><PracticeNameField value={practiceName} onChange={setPracticeName} suggestion={`${chosen.length === 1 ? chosen[0].lecture.title : course?.courseName || "My practice"} · ${mode === "TUTOR" ? "Tutor" : "Timed"} practice`}/><label>Difficulty<select value={difficulty} onChange={event=>setDifficulty(event.target.value)}><option value="">Mixed</option><option>EASY</option><option>MEDIUM</option><option>HARD</option></select></label><label>Mode<select value={mode} onChange={event=>setMode(event.target.value)}><option value="TUTOR">Tutor</option><option value="TIMED">Timed</option></select></label><p className="mode-help">{mode==="TUTOR"?"See explanations after each answer.":"See results after you submit."}</p><button className="pp-button" disabled={generating||!course||!chosen.length||available<1||Boolean(bundleContent?.bundle.read_only)} onClick={()=>void generate()}>{generating?"Generating…":"Generate practice quiz"}<FiArrowRight/></button></Panel></div>}</main></ProductShell>;
+     <a className="practice-back" href="#practice-material">{available?"Edit selection":"Choose material"}</a>{course && <div className="student-practice-context"><TeachingIdentity name={course.courseName} compact /><b>{course.courseName}</b></div>}{chosen.length > 0 && <div className="selected-scope">{chosen.map(({week,lecture})=><article key={lecture.id}><span><FiBookOpen/></span><div><small>{weekLabel(week)}</small><b>{lecture.title}</b><em>{selectableTopics(lecture).length ? selectableTopics(lecture).filter(t=>selectedTopics.includes(t.id)).reduce((sum,t)=>sum+t.mcq_count,0) : lecture.mcq_count} selected MCQs</em></div><button aria-label={`Remove ${lecture.title}`} onClick={() => updateSelection([lecture], false)}>×</button></article>)}</div>}<p>{available ? `${Math.min(available,200)} questions in this quiz · ${chosen.length} lectures selected` : "Select a lecture or topic to enable practice."}</p><PracticeNameField value={practiceName} onChange={setPracticeName} suggestion={`${chosen.length === 1 ? chosen[0].lecture.title : course?.courseName || "My practice"} · ${mode === "TUTOR" ? "Tutor" : "Timed"} practice`}/><label>Difficulty<select value={difficulty} onChange={event=>setDifficulty(event.target.value)}><option value="">Mixed</option><option>EASY</option><option>MEDIUM</option><option>HARD</option></select></label><label>Mode<select value={mode} onChange={event=>setMode(event.target.value)}><option value="TUTOR">Tutor</option><option value="TIMED">Timed</option></select></label><p className="mode-help">{mode==="TUTOR"?"See explanations after each answer.":"See results after you submit."}</p><button className="pp-button" disabled={generating||!course||!chosen.length||available<1||Boolean(bundleContent?.bundle.read_only)} onClick={()=>void generate()}>{generating?"Generating…":"Generate practice quiz"}<FiArrowRight/></button></Panel></div>}</main></ProductShell>;
 }

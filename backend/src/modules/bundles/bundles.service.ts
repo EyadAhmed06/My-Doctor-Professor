@@ -479,7 +479,10 @@ export class BundlesService {
       }
       return ({
       ...link.course,
-      locked_weeks: [...lockedNumbers].filter(number => !effectiveWeeks.some(item => item.week.weekNumber === number)).sort((a, b) => a - b).map((week_number) => ({ week_number })),
+      locked_weeks: [...lockedNumbers].filter(number => !effectiveWeeks.some(item => item.week.weekNumber === number)).sort((a, b) => a - b).map((week_number) => {
+        const named = realWeeks.find((week) => week.weekNumber === week_number && week.showNumber === false && week.title);
+        return { week_number, ...(named ? { title: named.title, showNumber: false } : {}) };
+      }),
       weeks: effectiveWeeks
         .map((item) => {
           const essayVisible = !essayWeekIds || essayWeekIds.has(item.weekId);
@@ -623,6 +626,7 @@ export class BundlesService {
           .map((week) => ({
             id: week.id,
             weekNumber: week.weekNumber,
+            showNumber: week.showNumber,
             title: week.title,
             linked: linkedWeekIds.has(week.id),
             inFirstPlan: firstPlanWeekIds.has(week.id),

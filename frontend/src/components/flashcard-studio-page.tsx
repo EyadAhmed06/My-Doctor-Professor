@@ -11,10 +11,11 @@ import { useUx } from "./ux-provider";
 import "./product-pages.css";
 import "./role-workspace.css";
 import "./flashcard-studio-scope.css";
+import { weekHeading } from "@/lib/week-label";
 
 type PageResponse<T> = { data: T[] };
 type Lecture = { id: string; title: string; lectureNumber: number };
-type Week = { id: string; weekNumber: number; title: string | null; lectures?: Lecture[] };
+type Week = { id: string; weekNumber: number; showNumber?: boolean; title: string | null; lectures?: Lecture[] };
 type Course = { id: string; courseCode: string; courseName: string; weeks?: Week[] };
 type DeckScope = "COURSE" | "WEEK" | "LECTURE";
 type Deck = {
@@ -116,7 +117,7 @@ export function FlashcardStudioPage({ admin = false }: { admin?: boolean }) {
 
   function deckScope(deck: Deck) {
     if (deck.lectureId || deck.lecture) return `Lecture · ${deck.lecture?.title || "Scoped lecture"}`;
-    if (deck.weekId || deck.week) return `Week ${deck.week?.weekNumber || ""}${deck.week?.title ? ` · ${deck.week.title}` : ""}`.trim();
+    if (deck.weekId || deck.week) return weekHeading(deck.week ?? {});
     return `Course · ${deck.course?.courseName || "Unlinked"}`;
   }
 
@@ -242,7 +243,7 @@ export function FlashcardStudioPage({ admin = false }: { admin?: boolean }) {
     <div className="deck-scope-logic wide"><b>Academic location</b><p>This answers what the deck teaches. Bundle availability is configured separately after the deck exists.</p><div><span><b>Course</b> Broad whole-course review</span><span><b>Week</b> Weekly revision unit</span><span><b>Lecture</b> Focused lesson deck</span></div></div>
     <label>Academic scope<select disabled={Boolean(editingDeck?.isPublished)} value={deckForm.scope_type} onChange={(event) => setDeckForm((current) => ({ ...current, scope_type: event.target.value as DeckScope, week_id: "", lecture_id: "" }))}><option value="COURSE">Course</option><option value="WEEK">Week</option><option value="LECTURE">Lecture</option></select></label>
     <label>Course<select required disabled={Boolean(editingDeck?.isPublished)} value={deckForm.course_id} onChange={(event) => setDeckForm((current) => ({ ...current, course_id: event.target.value, week_id: "", lecture_id: "" }))}><option value="">Select course…</option>{courses.map((course) => <option key={course.id} value={course.id}>{course.courseCode} · {course.courseName}</option>)}</select></label>
-    {deckForm.scope_type !== "COURSE" && <label>Week<select required disabled={Boolean(editingDeck?.isPublished) || !deckForm.course_id || scopeLoading} value={deckForm.week_id} onChange={(event) => setDeckForm((current) => ({ ...current, week_id: event.target.value, lecture_id: "" }))}><option value="">{scopeLoading ? "Loading weeks…" : "Select week…"}</option>{scopeWeeks.map((week) => <option key={week.id} value={week.id}>Week {week.weekNumber}{week.title ? ` · ${week.title}` : ""}</option>)}</select></label>}
+    {deckForm.scope_type !== "COURSE" && <label>Week<select required disabled={Boolean(editingDeck?.isPublished) || !deckForm.course_id || scopeLoading} value={deckForm.week_id} onChange={(event) => setDeckForm((current) => ({ ...current, week_id: event.target.value, lecture_id: "" }))}><option value="">{scopeLoading ? "Loading weeks…" : "Select week…"}</option>{scopeWeeks.map((week) => <option key={week.id} value={week.id}>{weekHeading(week)}</option>)}</select></label>}
     {deckForm.scope_type === "LECTURE" && <label>Lecture<select required disabled={Boolean(editingDeck?.isPublished) || !deckForm.week_id || scopeLoading} value={deckForm.lecture_id} onChange={(event) => setDeckForm((current) => ({ ...current, lecture_id: event.target.value }))}><option value="">Select lecture…</option>{scopeLectures.map((lecture) => <option key={lecture.id} value={lecture.id}>{lecture.lectureNumber}. {lecture.title}</option>)}</select></label>}
     {editingDeck?.isPublished && <p className="deck-scope-lock wide">Return this deck to Draft before changing its academic scope. Title and description can remain editable while live.</p>}
   </>;

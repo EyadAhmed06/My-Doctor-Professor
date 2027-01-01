@@ -17,6 +17,7 @@ import { useLocale } from "./locale-provider";
 import { Panel } from "./product-shell";
 import { useUx } from "./ux-provider";
 import "./bundle-management.css";
+import { weekHeading } from "@/lib/week-label";
 
 type Bundle = {
   id: string;
@@ -30,7 +31,7 @@ type Bundle = {
   priceCurrency: string;
   availableUntil: string | null;
 };
-type ManagedWeek = { id: string; weekNumber: number; title: string | null; linked: boolean };
+type ManagedWeek = { id: string; weekNumber: number; showNumber?: boolean; title: string | null; linked: boolean };
 type ManagedCourse = {
   id: string;
   courseCode: string;
@@ -336,7 +337,7 @@ export function BundleManagementPanel({ bundleId, onChanged, onDeleted, initialS
                     )}
                   >
                     <span>{week.linked ? <FiCheck /> : <FiPlus />}</span>
-                    Week {week.weekNumber}{week.title ? ` · ${week.title}` : ""}
+                    {weekHeading(week)}
                   </button>,
                 )}
               </div>}

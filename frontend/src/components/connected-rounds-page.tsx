@@ -20,10 +20,11 @@ import { Panel, ProductShell, Progress } from "./product-shell";
 import "./product-pages.css";
 import "./practice-builder.css";
 import "./topic-practice-selection.css";
+import { weekLabel, weekSubtitle } from "@/lib/week-label";
 
 type Bundle = { id: string; title: string; read_only?: boolean };
 type Lecture = { id: string; title: string; description: string | null; lectureNumber: number; question_count: number; mcq_count: number; flashcard_deck_count: number; resource_count: number; topics: Array<{ id: string; topicName: string; mcq_count: number }> };
-type Week = { id: string; weekNumber: number; title: string | null; description: string | null; lectures: Lecture[] };
+type Week = { id: string; weekNumber: number; showNumber?: boolean; title: string | null; description: string | null; lectures: Lecture[] };
 type Course = { id: string; courseName: string; courseCode: string; description: string | null; weeks: Week[] };
 type Content = { bundle: Bundle; courses: Course[] };
 type Generated = { test: { id: string }; attempt: { id: string }; question_count: number };
@@ -243,7 +244,7 @@ export function ConnectedRoundsPage() {
                   <section key={week.id}>
                     <div className="practice-week-heading">
                       <button className="rounds-week-button" type="button" aria-expanded={isOpen} onClick={() => toggleWeek(week.id)}>
-                        <span><b>Week {week.weekNumber}</b><small>{week.title || "Untitled week"} · {weekMcqs} eligible MCQs</small></span><FiChevronDown className={isOpen ? "open" : ""} />
+                        <span><b>{weekLabel(week)}</b><small>{weekSubtitle(week) || !week.title ? `${week.title || "Untitled week"} · ` : ""}{weekMcqs} eligible MCQs</small></span><FiChevronDown className={isOpen ? "open" : ""} />
                       </button>
                       <button className={`practice-week-select ${allSelected ? "active" : ""}`} type="button" aria-label={`${allSelected ? "Deselect" : "Select"} Week ${week.weekNumber}`} aria-pressed={allSelected} disabled={!weekSelectionIds.length} onClick={() => toggleWholeWeek(week)}>{allSelected ? <FiCheck /> : "+"}</button>
                     </div>

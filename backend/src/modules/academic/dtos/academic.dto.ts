@@ -94,11 +94,13 @@ export class CourseQueryDto {
 export class CreateWeekDto {
   @IsInt() @Min(1) week_number: number;
   @IsOptional() @IsString() @MaxLength(150) title?: string;
+  @IsOptional() @IsBoolean() show_number?: boolean;
   @IsOptional() @IsString() description?: string;
   @IsOptional() @IsInt() @Min(1) display_order?: number;
 }
 
 export class UpdateWeekDto {
+  @IsOptional() @IsBoolean() show_number?: boolean;
   @IsOptional() @IsString() @MaxLength(150) title?: string;
   @IsOptional() @IsString() description?: string;
   @IsOptional() @IsBoolean() is_locked?: boolean;

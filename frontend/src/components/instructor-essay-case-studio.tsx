@@ -21,6 +21,7 @@ import "./pdf-essay-cases.css";
 import "./instructor-essay-case-studio.css";
 import "./product-pages.css";
 import "./role-workspace.css";
+import { weekHeading, weekLabel, weekSubtitle } from "@/lib/week-label";
 
 type Course = { id: string; courseCode: string; courseName: string };
 type Q = { id?: string; prompt: string; model_answer: string };
@@ -28,6 +29,7 @@ type CaseDetails = {
   id: string;
   weekId: string;
   weekNumber: number;
+  showNumber?: boolean;
   title: string;
   stem: string;
   section: string | null;
@@ -48,6 +50,7 @@ type CaseSummary = {
 type Week = {
   id: string;
   weekNumber: number;
+  showNumber?: boolean;
   title: string | null;
   cases: CaseSummary[];
 };
@@ -261,12 +264,12 @@ export function InstructorEssayCaseStudio() {
           </select>
         </label>
 
-        <div className="staff-essay-layout"><nav className="staff-week-list" aria-label="Essay case weeks">{curriculum?.weeks.filter(week => !scope.week_id || week.id === scope.week_id).map(week => <button type="button" key={week.id} data-drop-target={Boolean(draggingId)} onDragOver={event => { if (draggingId && !moving) event.preventDefault(); }} onDrop={event => drop(event, week.id, week.cases.length)} aria-pressed={week.id === (curriculum.weeks.find(item => item.id === activeWeekId && (!scope.week_id || item.id === scope.week_id))?.id || curriculum.weeks.find(item => !scope.week_id || item.id === scope.week_id)?.id)} onClick={() => setActiveWeekId(week.id)}><b>Week {week.weekNumber}</b><span>{week.title}</span><small>{week.cases.length} cases</small></button>)}</nav>
+        <div className="staff-essay-layout"><nav className="staff-week-list" aria-label="Essay case weeks">{curriculum?.weeks.filter(week => !scope.week_id || week.id === scope.week_id).map(week => <button type="button" key={week.id} data-drop-target={Boolean(draggingId)} onDragOver={event => { if (draggingId && !moving) event.preventDefault(); }} onDrop={event => drop(event, week.id, week.cases.length)} aria-pressed={week.id === (curriculum.weeks.find(item => item.id === activeWeekId && (!scope.week_id || item.id === scope.week_id))?.id || curriculum.weeks.find(item => !scope.week_id || item.id === scope.week_id)?.id)} onClick={() => setActiveWeekId(week.id)}><b>{weekLabel(week)}</b><span>{weekSubtitle(week)}</span><small>{week.cases.length} cases</small></button>)}</nav>
         <div className={`instructor-case-weeks ${moving ? "is-moving" : ""}`}>
           {curriculum?.weeks.map((week, weekIndex) => week.id === (curriculum.weeks.find(item => item.id === activeWeekId && (!scope.week_id || item.id === scope.week_id))?.id || curriculum.weeks.find(item => !scope.week_id || item.id === scope.week_id)?.id) && (
             <Panel
               key={week.id}
-              title={`Week ${week.weekNumber}${week.title ? ` · ${week.title}` : ""}`}
+              title={weekHeading(week)}
             >
               {!week.cases.length && <p className="staff-empty-copy">No cases in this week. Add a case below or move one here using its movement controls.</p>}
               <div className="instructor-case-list">
@@ -364,7 +367,7 @@ export function InstructorEssayCaseStudio() {
                 type="button"
                 onClick={() => create(week.id)}
               >
-                <FiPlus /> New case in Week {week.weekNumber}
+                <FiPlus /> New case in {weekLabel(week)}
               </button>
             </Panel>
           ))}
