@@ -46,7 +46,7 @@ for (const theme of ['dark', 'light'] as const) {
     await expect(rows.nth(2)).toContainText('Week 3'); await expect(rows.nth(2)).toContainText('Stroke');
     await expect(rows.nth(3)).toContainText('Finals'); await expect(rows.nth(3)).not.toContainText('Week');
     await expect(rows.nth(4)).toContainText('Week 5');
-    await rows.nth(0).evaluate(row => row.scrollIntoView({ block: 'start', behavior: 'instant' })); await page.mouse.wheel(0, -90); await page.waitForTimeout(200);
+    await rows.nth(0).evaluate(row => row.scrollIntoView({ block: 'center', behavior: 'instant' }));
     await page.screenshot({ path: test.info().outputPath(`student-${theme}.png`) });
 
     await page.goto('/bundles?bundle=free-trial&tab=curriculum');
