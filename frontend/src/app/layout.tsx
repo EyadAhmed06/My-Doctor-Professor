@@ -3,7 +3,7 @@ import "./globals.css";
 import "@/components/assessment-reading-polish.css";
 import "@/components/product-pages.css";
 import { AppThemeProvider } from "@/components/app-theme";
-import { BRAND_NAME, BRAND_TAGLINE } from "@/components/brand";
+import { BRAND_NAME, BRAND_SHORT_NAME, BRAND_TAGLINE } from "@/components/brand";
 import { AuthProvider } from "@/components/auth-provider";
 import { BundleQuizAvailabilityGuard } from "@/components/bundle-quiz-availability-guard";
 import { GlobalKeyboardShortcuts } from "@/components/global-keyboard-shortcuts";
@@ -63,6 +63,9 @@ import "@/components/neuron-field.css";
 export const metadata: Metadata = {
   title: BRAND_NAME,
   description: BRAND_TAGLINE,
+  // Name under the icon when the site is added to a phone's home screen. Left as a normal
+  // browser shortcut: a standalone app would have its own sign-in and use up a device.
+  appleWebApp: { capable: false, title: BRAND_SHORT_NAME },
 };
 
 export const viewport: Viewport = {

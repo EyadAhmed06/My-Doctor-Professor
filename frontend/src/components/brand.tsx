@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 export const BRAND_NAME = "My Doctor & The Professor";
+export const BRAND_SHORT_NAME = "MyDoctor";
 export const BRAND_TAGLINE = "The Professor’s Wisdom. The Doctor’s Precision.";
 export const BRAND_EMBLEM = "/brand/my-doctor-professor-emblem.png";
 
