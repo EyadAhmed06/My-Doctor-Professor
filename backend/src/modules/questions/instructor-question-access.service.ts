@@ -4,6 +4,7 @@ import { Brackets, Repository } from 'typeorm';
 import { Question } from '../../common/entities/question.entity';
 import type { AuthenticatedUser } from '../auth/strategies/jwt.strategy';
 import { QuestionQueryDto, SearchQuestionsDto } from './dtos/questions.dto';
+import { EXPLANATION_COMPLETE_SQL } from './explanation-complete.sql';
 
 @Injectable()
 export class InstructorQuestionAccessService {
@@ -26,17 +27,7 @@ export class InstructorQuestionAccessService {
 
     if (query.is_active !== undefined) builder.andWhere('question.is_active = :active', { active: query.is_active });
     if (query.has_explanation !== undefined) {
-      const complete = `(NULLIF(BTRIM(question.explanation), '') IS NOT NULL AND (
-        question.question_type <> 'MCQ' OR (
-          EXISTS (SELECT 1 FROM mcq_options explained_option WHERE explained_option.question_id = question.id)
-          AND NOT EXISTS (
-            SELECT 1 FROM mcq_options missing_option
-            WHERE missing_option.question_id = question.id
-              AND NULLIF(BTRIM(missing_option.explanation), '') IS NULL
-          )
-        )
-      ))`;
-      builder.andWhere(query.has_explanation ? complete : `NOT ${complete}`);
+      builder.andWhere(query.has_explanation ? EXPLANATION_COMPLETE_SQL : `NOT ${EXPLANATION_COMPLETE_SQL}`);
     }
     if (query.course_id) builder.andWhere('course.id = :courseId', { courseId: query.course_id });
     if (query.week_id) builder.andWhere('week.id = :weekId', { weekId: query.week_id });
