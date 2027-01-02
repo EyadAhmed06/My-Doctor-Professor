@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
+import { EXPLANATION_COMPLETE_SQL } from '../src/modules/questions/explanation-complete.sql';
 
 const expectStatuses = (
   responses: Array<{ status: number; body: unknown }>,
@@ -61,6 +62,33 @@ describe('Backend integration', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].definition).toMatch(/NOT IN\s*\(4,\s*5\)/i);
     expect(rows[0].definition).toMatch(/is_correct\s*=\s*true/i);
+  });
+
+  it('finds a question when its own or any single option explanation is missing or blank', async () => {
+    const blanks = [null, '', '   ', '\n', '\r\n', '\t', '\u00a0', '\u200b'];
+    const full = ['a', 'b', 'c', 'd', 'line one\nline two'];
+    const cases: Array<{ type: string; text: string | null; options: Array<string | null>; complete: boolean }> = [
+      { type: 'MCQ', text: 'why', options: full, complete: true },
+      { type: 'MCQ', text: 'why', options: full.slice(0, 4), complete: true },
+      { type: 'MCQ', text: 'why', options: [], complete: false },
+      { type: 'ESSAY', text: 'why', options: [], complete: true },
+      { type: 'ESSAY', text: null, options: [], complete: false },
+      ...blanks.flatMap((blank) => [
+        { type: 'MCQ', text: blank, options: full, complete: false },
+        ...full.map((_, index) => ({ type: 'MCQ', text: 'why', options: full.map((value, i) => (i === index ? blank : value)), complete: false })),
+      ]),
+    ];
+    // The names stand in for the real tables, so the same condition runs without stored data.
+    const rows = await dataSource.query(`
+      WITH question AS (
+        SELECT (item.position - 1)::int AS id, item.value->>'type' AS question_type, item.value->>'text' AS explanation, item.value->'options' AS options
+        FROM jsonb_array_elements($1::jsonb) WITH ORDINALITY AS item(value, position)
+      ), mcq_options AS (
+        SELECT question.id AS question_id, choice.value AS explanation
+        FROM question CROSS JOIN LATERAL jsonb_array_elements_text(question.options) AS choice(value)
+      )
+      SELECT id, ${EXPLANATION_COMPLETE_SQL} AS complete FROM question ORDER BY id`, [JSON.stringify(cases)]) as Array<{ complete: boolean }>;
+    expect(rows.map((row) => row.complete)).toEqual(cases.map((item) => item.complete));
   });
 
   it('reports liveness and database readiness', async () => {

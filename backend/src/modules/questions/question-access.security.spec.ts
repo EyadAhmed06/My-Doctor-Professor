@@ -1,3 +1,4 @@
+import { EXPLANATION_COMPLETE_SQL } from './explanation-complete.sql';
 import { BundleAccessService } from '../bundle-access/bundle-access.service';
 import { UserRole } from '../users/entities/user.entity';
 import { InstructorQuestionAccessService } from './instructor-question-access.service';
@@ -83,7 +84,7 @@ describe('question access security', () => {
       role: UserRole.INSTRUCTOR,
     });
 
-    expect(builder.andWhere).toHaveBeenCalledWith(expect.stringContaining('NOT (NULLIF(BTRIM(question.explanation)'));
+    expect(builder.andWhere).toHaveBeenCalledWith(`NOT ${EXPLANATION_COMPLETE_SQL}`);
     expect(builder.andWhere).toHaveBeenCalledWith('course.id = :courseId', {
       courseId: '55555555-5555-4555-8555-555555555555',
     });
