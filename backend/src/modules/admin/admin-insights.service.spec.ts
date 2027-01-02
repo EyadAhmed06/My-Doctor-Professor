@@ -4,17 +4,20 @@ import { BundlePlan } from '../../common/entities/bundle-plan-week.entity';
 import type { BundlesService } from '../bundles/bundles.service';
 import type { AuthenticatedUser } from '../auth/strategies/jwt.strategy';
 import type { NotificationsService } from '../notifications/notifications.service';
+import type { VisitsService } from '../visits/visits.service';
 import { AdminInsightsService } from './admin-insights.service';
 import * as sql from './admin-insights.sql';
 
 describe('AdminInsightsService', () => {
   const actor = { id: 'admin-1' } as AuthenticatedUser;
+  const visitors = { today: 2, last_7_days: 5, previous_7_days: 3, total: 9, since: '2027-01-02' };
   const create = jest.fn().mockResolvedValue(undefined);
   const service = (answers: Map<string, unknown[]>) =>
     new AdminInsightsService(
       { query: jest.fn((text: string) => Promise.resolve(answers.get(text) ?? [])) } as unknown as DataSource,
       { create } as unknown as NotificationsService,
       bundles as unknown as BundlesService,
+      { counts: () => Promise.resolve(visitors) } as unknown as VisitsService,
     );
 
   const bundles = { confirmPayment: jest.fn(), confirmPlanPayment: jest.fn(), revoke: jest.fn(), revokePlanGrant: jest.fn() };
@@ -42,6 +45,7 @@ describe('AdminInsightsService', () => {
         [sql.PAYERS_SQL, [{ ever, this_month: 2, last_month_same_day: 1 }]],
       ])).today();
       expect(today.payers).toEqual(expected);
+      expect(today.visitors).toEqual(visitors);
     },
   );
 

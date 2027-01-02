@@ -54,6 +54,8 @@ export class AuditInterceptor implements NestInterceptor {
   }
 
   private shouldAudit(method:string,path:string):boolean {
+    // Visitor counting stores no address; an audit row would keep one.
+    if(/^(\/api\/v1)?\/visits\/?$/.test(path)) return false;
     return ['POST','PUT','PATCH','DELETE'].includes(method)||
       (method==='GET'&&path.includes('/audit-logs'));
   }

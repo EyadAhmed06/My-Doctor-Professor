@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
+import { VisitsService } from '../src/modules/visits/visits.service';
 import { EXPLANATION_COMPLETE_SQL } from '../src/modules/questions/explanation-complete.sql';
 
 const expectStatuses = (
@@ -89,6 +90,31 @@ describe('Backend integration', () => {
       )
       SELECT id, ${EXPLANATION_COMPLETE_SQL} AS complete FROM question ORDER BY id`, [JSON.stringify(cases)]) as Array<{ complete: boolean }>;
     expect(rows.map((row) => row.complete)).toEqual(cases.map((item) => item.complete));
+  });
+
+  it('counts visitors without an account once each and keeps nothing else about them', async () => {
+    const [first, second, older] = [randomUUID(), randomUUID(), randomUUID()];
+    const visits = app.get(VisitsService);
+    const before = await visits.counts();
+    const visit = (body: object) => request(app.getHttpServer()).post('/api/v1/visits').send(body);
+    await visit({ visitor_id: first }).expect(204);
+    await visit({ visitor_id: first }).expect(204);
+    await visit({ visitor_id: second }).expect(204);
+    await visit({ visitor_id: 'not-an-id' }).expect(400);
+    for (const days of [1, 8]) {
+      await dataSource.query(
+        "INSERT INTO site_visits(visitor_id,visited_on) VALUES ($1,(CURRENT_TIMESTAMP AT TIME ZONE 'Africa/Cairo')::date - $2::int)", [older, days]);
+    }
+    const gained = async () => {
+      const now = await visits.counts();
+      return [now.today - before.today, now.last_7_days - before.last_7_days, now.previous_7_days - before.previous_7_days, now.total - before.total];
+    };
+    expect(await gained()).toEqual([2, 3, 1, 3]);
+    await visit({ visitor_id: older, has_account: true }).expect(204);
+    expect(await gained()).toEqual([2, 2, 0, 2]);
+    const logged = await dataSource.query("SELECT id FROM audit_logs WHERE description LIKE '%/visits %'") as unknown[];
+    expect(logged).toHaveLength(0);
+    await dataSource.query('DELETE FROM site_visits WHERE visitor_id=ANY($1)', [[first, second]]);
   });
 
   it('reports liveness and database readiness', async () => {

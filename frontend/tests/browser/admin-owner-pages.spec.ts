@@ -21,7 +21,7 @@ async function install(page: Page, options: { today?: object; locale?: string } 
     if (path === '/auth/me') return reply(admin);
     if (path === '/feedback') return reply({ data: [], page: 1, limit: 20, total: 3, total_pages: 1 });
     if (path === '/admin/insights/today') return reply({
-      weeks: [13, 18, 21, 24, 27, 32, 30, 35].map((students, index) => ({ weeks_ago: 7 - index, starts_at: '2026-01-01', students })), segments, ...(options.today || busy),
+      weeks: [13, 18, 21, 24, 27, 32, 30, 35].map((students, index) => ({ weeks_ago: 7 - index, starts_at: '2026-01-01', students })), segments, visitors: { today: 4, last_7_days: 31, previous_7_days: 22, total: 120, since: '2027-01-02' }, ...(options.today || busy),
     });
     if (path === '/admin/insights/segments') return reply(segments);
     if (path === '/admin/insights/payments') return reply(paid ? [] : [{ student_id: student.id, bundle_id: 'bundle-1', plan: 'FINAL', tier: null, requested_at: new Date().toISOString(), full_name: 'Ali Samir', email: 'ali@example.test', bundle_title: 'Neurology revision' }]);
@@ -54,6 +54,8 @@ test('today lists what is waiting and confirms a payment', async ({ page }) => {
   await expect(page.getByText('5 more than the 7 days before')).toBeVisible();
   await expect(page.getByRole('heading', { name: '11 students paid this month' })).toBeVisible();
   await expect(page.getByText('never started')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '31 people visited without signing up in the last 7 days' })).toBeVisible();
+  await expect(page.getByText('120 in total since 2 Jan 2027')).toBeVisible();
   await fits(page);
   await page.getByRole('button', { name: 'Review payments' }).click();
   const sheet = page.getByRole('dialog', { name: 'Payments to confirm' });

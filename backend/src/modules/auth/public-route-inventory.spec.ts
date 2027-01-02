@@ -25,6 +25,7 @@ describe('Explicit public route inventory', () => {
       ['modules/subscriptions/paymob-webhook.controller.ts', 1],
       ['modules/admin/admin-bootstrap.controller.ts', 1],
       ['modules/users/profile-pictures.controller.ts', 1],
+      ['modules/visits/visits.controller.ts', 1],
     ]);
 
     const actual = new Map<string, number>();
