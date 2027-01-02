@@ -14,6 +14,7 @@ type Today = {
   weeks: Array<{ weeks_ago: number; students: number }>;
   payers: { this_month: number; last_month_same_day: number } | null;
   segments: { students: number; stopped: number; never_started: number; ends_soon: number };
+  visitors?: { today: number; last_7_days: number; previous_7_days: number; total: number; since: string | null };
 };
 type Payment = {
   student_id: string; bundle_id: string; plan: string | null; tier: string | null;
@@ -33,6 +34,7 @@ export function AdminTodayPage() {
       </div>
       <div>
         <Studying weeks={data.weeks} students={data.segments.students} />
+        {data.visitors && <Visitors visitors={data.visitors} />}
         {data.payers && <section className="adm-section">
           <h2>{count(data.payers.this_month, "student paid this month", "students paid this month", "طالب دفع الشهر ده|طلبة دفعوا الشهر ده")}</h2>
           <p>{t(`${data.payers.last_month_same_day} by this day last month`, `${data.payers.last_month_same_day.toLocaleString("ar-EG")} لحد نفس اليوم من الشهر اللي فات`)}</p>
@@ -80,6 +82,16 @@ function Studying({ weeks, students }: { weeks: Today["weeks"]; students: number
           <span aria-hidden="true">{active ? number(week.students) : ""}</span><i aria-hidden="true" style={{ height: `calc((100% - 22px) * ${week.students / peak})` }} />
         </button></li>;
     })}</ol><p className="adm-axis">{picked === null ? <><span>{t("8 weeks ago", "من ٨ أسابيع")}</span><span>{label(0)}</span></> : <span>{label(picked)}</span>}</p></>}
+  </section>;
+}
+
+function Visitors({ visitors }: { visitors: NonNullable<Today["visitors"]> }) {
+  const { t, number, count, date } = useAdminText();
+  if (!visitors.since) return <section className="adm-section"><h2>{t("No visitors without an account yet", "لسه مفيش زوار من غير حساب")}</h2><p>{t("People who open the site and do not sign up will be counted here.", "اللي يفتح الموقع وما يعملش حساب هيتعدّ هنا.")}</p></section>;
+  return <section className="adm-section">
+    <h2>{count(visitors.last_7_days, "person visited without signing up in the last 7 days", "people visited without signing up in the last 7 days", "واحد دخل من غير ما يعمل حساب في آخر ٧ أيام|ناس دخلوا من غير ما يعملوا حساب في آخر ٧ أيام")}</h2>
+    <p>{t(`${number(visitors.today)} today, ${number(visitors.previous_7_days)} in the 7 days before`, `${number(visitors.today)} النهارده، و${number(visitors.previous_7_days)} في الـ٧ أيام اللي قبلهم`)}</p>
+    <p>{t(`${number(visitors.total)} in total since ${date(visitors.since)}`, `${number(visitors.total)} في المجموع من ${date(visitors.since)}`)}</p>
   </section>;
 }
 

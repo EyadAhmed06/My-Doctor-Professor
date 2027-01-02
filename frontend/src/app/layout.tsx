@@ -10,6 +10,7 @@ import { GlobalKeyboardShortcuts } from "@/components/global-keyboard-shortcuts"
 import { LocaleProvider } from "@/components/locale-provider";
 import { InstructorTeachingProvider } from "@/components/teaching-scope";
 import { UxProvider } from "@/components/ux-provider";
+import { VisitorCounter } from "@/components/visitor-counter";
 import "@/components/interaction-foundations.css";
 import "@/components/notification-interactions.css";
 import "@/components/continuity.css";
@@ -83,6 +84,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       {/* eslint-disable-next-line @next/next/no-sync-scripts */}
       <script src="/early-input.js" />
     </head>
-    <body><LocaleProvider><AppThemeProvider><AuthProvider><UxProvider><GlobalKeyboardShortcuts /><BundleQuizAvailabilityGuard /><InstructorTeachingProvider>{children}</InstructorTeachingProvider></UxProvider></AuthProvider></AppThemeProvider></LocaleProvider></body>
+    <body><LocaleProvider><AppThemeProvider><AuthProvider><VisitorCounter /><UxProvider><GlobalKeyboardShortcuts /><BundleQuizAvailabilityGuard /><InstructorTeachingProvider>{children}</InstructorTeachingProvider></UxProvider></AuthProvider></AppThemeProvider></LocaleProvider></body>
   </html>;
 }

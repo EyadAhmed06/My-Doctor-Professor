@@ -4,6 +4,7 @@ import { NotificationType } from '../../common/entities/notification.entity';
 import type { AuthenticatedUser } from '../auth/strategies/jwt.strategy';
 import { BundlesService } from '../bundles/bundles.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { VisitsService } from '../visits/visits.service';
 import type { PendingPaymentDto } from './dtos/admin.dto';
 import {
   EMPTY_LECTURES_SQL,
@@ -49,14 +50,16 @@ export class AdminInsightsService {
     private readonly db: DataSource,
     private readonly notifications: NotificationsService,
     private readonly bundles: BundlesService,
+    private readonly visits: VisitsService,
   ) {}
 
   async today() {
-    const [[needs], weeks, [payers], [segments]] = await Promise.all([
+    const [[needs], weeks, [payers], [segments], visitors] = await Promise.all([
       this.db.query<Row[]>(NEEDS_SQL),
       this.db.query<Row[]>(WEEKLY_ACTIVE_SQL),
       this.db.query<Array<{ ever: number; this_month: number; last_month_same_day: number }>>(PAYERS_SQL),
       this.db.query<Row[]>(SEGMENT_COUNTS_SQL),
+      this.visits.counts(),
     ]);
     return {
       needs,
@@ -64,6 +67,7 @@ export class AdminInsightsService {
       // A site that has never taken a payment should not show an empty sales figure.
       payers: payers.ever ? { this_month: payers.this_month, last_month_same_day: payers.last_month_same_day } : null,
       segments,
+      visitors,
     };
   }
 

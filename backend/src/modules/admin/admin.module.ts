@@ -12,12 +12,13 @@ import { AdminService } from './admin.service';
 import { AdminInsightsController } from './admin-insights.controller';
 import { AdminInsightsService } from './admin-insights.service';
 import { BundlesModule } from '../bundles/bundles.module';
+import { VisitsModule } from '../visits/visits.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
  imports:[
   TypeOrmModule.forFeature([User,Student,Instructor,SystemAdmin]),
-  UsersModule,AuthModule,NotificationsModule,BundlesModule,
+  UsersModule,AuthModule,NotificationsModule,BundlesModule,VisitsModule,
  ],
  controllers:[AdminInsightsController,AdminController,AdminBootstrapController],
  providers:[AdminService,AdminInsightsService],

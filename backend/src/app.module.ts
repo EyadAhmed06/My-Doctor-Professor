@@ -22,6 +22,7 @@ import { UsersModule } from './modules/users/users.module';
 import { WorkspaceModule } from './modules/workspace/workspace.module';
 import { BundlesModule } from './modules/bundles/bundles.module';
 import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module';
+import { VisitsModule } from './modules/visits/visits.module';
 import { EssayCasesModule } from './modules/essay-cases/essay-cases.module';
 
 @Module({
@@ -47,6 +48,7 @@ import { EssayCasesModule } from './modules/essay-cases/essay-cases.module';
     WorkspaceModule,
     BundlesModule,
     SubscriptionsModule,
+    VisitsModule,
     EssayCasesModule,
   ],
   controllers: [AppController],
