@@ -1,3 +1,5 @@
+> **Historical document.** It does not describe the current project. See [AI handoff](AI_HANDOFF.md) for current status.
+
 # ✅ COMPLETE BACKEND SPECIFICATION DELIVERED
 
 **Date:** July 29, 2026  

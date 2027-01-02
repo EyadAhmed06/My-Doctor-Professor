@@ -1,3 +1,5 @@
+> **Historical document.** It does not describe the current project. See [AI handoff](AI_HANDOFF.md) for current status.
+
 # IMPLEMENTATION ROADMAP: STEP-BY-STEP APPROACH
 
 **Project:** My Doctor Professor  

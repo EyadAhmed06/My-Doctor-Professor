@@ -4,6 +4,8 @@ This folder is the canonical home for project documentation.
 
 ## Start here
 
+**[AI handoff](AI_HANDOFF.md)** is the only current status document: branch, deployed commit, feature status, decisions, open work and release procedure.
+
 ### Canonical project documents
 
 - [Product definition](PRODUCT_DEFINITION.md)
@@ -26,10 +28,11 @@ This folder is the canonical home for project documentation.
 - [Frontend setup](frontend-setup.md)
 - [Repository overview](../README.md)
 
-### Status and delivery records
+### Historical status and delivery records
+
+These are kept for reference and do not describe the current project.
 
 - [Backend implementation status](backend-implementation-status.md)
-- [Project status](PROJECT_STATUS.md)
 - [Status](STATUS.md)
 - [Implementation summary](IMPLEMENTATION_SUMMARY.md)
 - [Delivery summary](DELIVERY_SUMMARY.md)
@@ -42,15 +45,3 @@ This folder is the canonical home for project documentation.
 - Put all additional Markdown specifications, decisions, workflows, API contracts, and implementation notes in this folder.
 - PostgreSQL schemas and executable migrations remain under `backend/database`; they are implementation artifacts, not documentation.
 - Source-code-local README files should exist only when a tool or isolated package genuinely requires one.
-
-## Current backend sequence
-
-1. Authentication and user foundation — implemented.
-2. Canonical PostgreSQL/TypeORM entities — implemented.
-3. Modules, controllers, and DTO foundations — implemented.
-4. Academic workflows — implemented.
-5. Question Bank workflows — implemented.
-6. Assessments and grading — implemented.
-7. Flashcards and spaced repetition — implemented.
-8. Progress, notifications, audit, and administration — implemented.
-9. Cross-module runtime validation and release gates — required; see the full backend audit.

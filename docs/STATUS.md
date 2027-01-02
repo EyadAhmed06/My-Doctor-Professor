@@ -1,3 +1,5 @@
+> **Historical document.** It does not describe the current project. See [AI handoff](AI_HANDOFF.md) for current status.
+
 # CURRENT PROJECT STATUS
 
 **Date:** July 29, 2026  
